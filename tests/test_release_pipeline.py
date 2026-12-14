@@ -141,6 +141,13 @@ def test_published_release_can_render_public_notes():
     assert f"## [{current_version}] -" in module.render_release_notes(current_version)
 
 
+def test_quality_workflow_runs_version_sync_checks():
+    workflow = (ROOT / ".github/workflows/quality.yml").read_text(encoding="utf-8")
+
+    assert "python scripts/ci/bump_version.py --check" in workflow
+    assert "python scripts/ci/bump_version.py --check-release-docs" in workflow
+
+
 def test_version_sync_tracks_release_identifiers_without_rewriting_history():
     module = _load_module(ROOT / "scripts/ci/bump_version.py", "bump_version")
     targets = {target[0] for target in module.TARGETS}

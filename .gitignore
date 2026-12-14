@@ -92,3 +92,6 @@ agents/_elefante-error.md
 
 # Local Claude Code IDE permissions — per-developer, not shared.
 .claude/
+
+# Local Kilo IDE agent state (node_modules-backed) — per-developer, not shared.
+.kilo/
