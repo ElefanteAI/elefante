@@ -2140,6 +2140,24 @@ def test_client_protocol_excludes_developer_workspace_routing(monkeypatch):
     assert "ordinary conversation" in rendered
 
 
+def test_protocol_blocks_deliver_once_per_session_and_reset_on_directive_change():
+    server = ElefanteMCPServer()
+
+    # First eligible response per session carries the static protocol blocks.
+    assert server._should_inject_protocol_blocks("elefante-Memory") is True
+    # Subsequent responses in the same session stay lean.
+    assert server._should_inject_protocol_blocks("elefante-Memory") is False
+    assert server._should_inject_protocol_blocks("elefante-SystemStatusGet") is False
+
+    # Directive mutations refresh delivery so updated directives reach the
+    # next response for that session.
+    server._reset_protocol_delivery()
+    assert server._should_inject_protocol_blocks("elefante-Memory") is True
+
+    # Minimal-response tools never carry protocol blocks.
+    assert server._should_inject_protocol_blocks("elefante-Recall") is False
+
+
 @pytest.mark.asyncio
 async def test_memory_write_lock_encloses_the_actual_store_operation(monkeypatch):
     from src.mcp import server as server_module
@@ -3173,6 +3191,40 @@ async def test_context_get_scrubs_nested_legacy_secrets(monkeypatch):
 
     assert secret not in json.dumps(response)
     assert response["privacy_redactions"] == 2
+
+
+@pytest.mark.asyncio
+async def test_context_get_defaults_are_bounded_and_null_fields_dropped(monkeypatch):
+    class Orchestrator:
+        async def get_context(self, **kwargs):
+            assert kwargs["limit"] == 10
+            return {
+                "memories": [
+                    {
+                        "content": "kept",
+                        "project": None,
+                        "metadata": {"score": None, "memory_type": "preference"},
+                    }
+                ],
+                "entities": [{"properties": {"token": None, "name": "entity"}}],
+                "relationships": None,
+            }
+
+    server = ElefanteMCPServer()
+    monkeypatch.setattr(server, "_get_orchestrator", lambda: _async_value(Orchestrator()))
+
+    response = await server._handle_get_context({})
+
+    rendered = json.dumps(response)
+    assert '"project"' not in rendered
+    assert '"score"' not in rendered
+    assert '"token"' not in rendered
+    assert "relationships" not in response["context"]
+    assert response["context"]["memories"][0]["content"] == "kept"
+    assert (
+        response["context"]["memories"][0]["metadata"]["memory_type"] == "preference"
+    )
+    assert response["context"]["entities"][0]["properties"]["name"] == "entity"
 
 
 @pytest.mark.asyncio

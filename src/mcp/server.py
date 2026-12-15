@@ -118,6 +118,17 @@ SAFE_TOOLS = {
     "elefante-DirectiveRemove",
 }
 
+# Directive mutations change the DIRECTIVES block, so the active session's
+# protocol delivery resets and the next response carries the updated set.
+_DIRECTIVE_MUTATION_TOOLS = {
+    "elefante-DirectiveAdd",
+    "elefante-DirectiveRemove",
+}
+
+# Upper bound on tracked protocol-delivery sessions for long-lived daemons;
+# a rare re-delivery after a clear is harmless compared with unbounded growth.
+_PROTOCOL_DELIVERY_KEY_LIMIT = 4096
+
 # Provenance comes from transport headers or the local process environment, so
 # it must stay safe to persist, log, and render. These limits deliberately
 # bound each independently useful field without imposing a host-name allowlist.
@@ -734,6 +745,26 @@ def answer_context_metadata(
     }
 
 
+def _compact_context_payload(value: Any) -> Any:
+    """Drop null-valued keys recursively from a ContextGet payload.
+
+    Null fields carry no evidence for the calling agent, but a default
+    ContextGet traversal serializes every null metadata field of every
+    memory, entity, and relationship — tens of thousands of wasted tokens
+    for large stores. Values that are present (including zeros and empty
+    strings) are preserved; only nulls are dropped.
+    """
+    if isinstance(value, dict):
+        return {
+            key: _compact_context_payload(item)
+            for key, item in value.items()
+            if item is not None
+        }
+    if isinstance(value, list):
+        return [_compact_context_payload(item) for item in value]
+    return value
+
+
 class ElefanteMCPServer:
     """
     MCP Server for Elefante Memory System
@@ -763,6 +794,11 @@ class ElefanteMCPServer:
 
         # Token intelligence ledger (per server lifecycle)
         self._token_ledger = SessionTokenLedger()
+        # Static protocol blocks (MANDATORY_PROTOCOLS, ENTRYPOINT_SEQUENCE,
+        # DIRECTIVES) are delivered once per MCP session; see
+        # _should_inject_protocol_blocks. Keyed by request provenance so one
+        # daemon instance serving many sessions delivers per session.
+        self._protocol_delivery_keys: set[str] = set()
         self._session_intelligence_capture = RuntimeUsageCapture()
         # A daemon is one async process serving many MCP sessions. Serialize
         # mutations here before entering the cross-process file lock; otherwise
@@ -1302,6 +1338,42 @@ class ElefanteMCPServer:
             self.logger.debug(f"Context injection skipped: {e}")
 
         return result
+
+    def _protocol_session_key(self) -> str:
+        """Return the stable protocol-delivery key for the active request."""
+        try:
+            provenance = self._request_provenance()
+        except Exception:
+            provenance = {}
+        return str(
+            provenance.get("session_id")
+            or provenance.get("instance_id")
+            or "default"
+        )
+
+    def _should_inject_protocol_blocks(self, tool_name: str) -> bool:
+        """Deliver static protocol blocks on the first eligible response only.
+
+        MANDATORY_PROTOCOLS, ENTRYPOINT_SEQUENCE, and DIRECTIVES are session
+        constants; resending them on every tool response spends roughly a
+        thousand tokens of the caller's context per call with no new signal.
+        The first eligible response per session carries them; later
+        responses stay lean. Keyed by request provenance so one daemon
+        instance can serve many sessions without cross-session suppression.
+        """
+        if tool_name in self._MINIMAL_RESPONSE_TOOLS:
+            return False
+        key = self._protocol_session_key()
+        if key in self._protocol_delivery_keys:
+            return False
+        if len(self._protocol_delivery_keys) >= _PROTOCOL_DELIVERY_KEY_LIMIT:
+            self._protocol_delivery_keys.clear()
+        self._protocol_delivery_keys.add(key)
+        return True
+
+    def _reset_protocol_delivery(self) -> None:
+        """Mark the active session eligible for protocol delivery again."""
+        self._protocol_delivery_keys.discard(self._protocol_session_key())
 
     def _inject_pitfalls(self, result: Dict[str, Any], tool_name: str) -> Dict[str, Any]:
         """
@@ -1890,10 +1962,10 @@ This development surface does not claim causal task improvement. Keep pilot deli
                             },
                             "limit": {
                                 "type": "integer",
-                                "default": 50,
+                                "default": 10,
                                 "minimum": 1,
                                 "maximum": 200,
-                                "description": "Maximum memories to retrieve"
+                                "description": "Maximum memories to retrieve (the default keeps a full traversal bounded)"
                             }
                         }
                     }
@@ -2595,9 +2667,13 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                         result = record_token_stats(result, include_in_payload=False)
                     else:
                         result = await self._inject_context(result, name, arguments)
-                        result = self._inject_pitfalls(result, name)
-                        result = self._inject_entrypoint_protocol(result)
-                        result = self._inject_directives(result)
+                        if name in _DIRECTIVE_MUTATION_TOOLS:
+                            # Directive changes must reach the next response.
+                            self._reset_protocol_delivery()
+                        if self._should_inject_protocol_blocks(name):
+                            result = self._inject_pitfalls(result, name)
+                            result = self._inject_entrypoint_protocol(result)
+                            result = self._inject_directives(result)
                         result = record_token_stats(result)
 
                 rendered_result = (
@@ -2636,9 +2712,10 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                         "tool": name,
                         "success": False,
                     }
-                    error_payload = self._inject_pitfalls(error_payload, name)
-                    error_payload = self._inject_entrypoint_protocol(error_payload)
-                    error_payload = self._inject_directives(error_payload)
+                    if self._should_inject_protocol_blocks(name):
+                        error_payload = self._inject_pitfalls(error_payload, name)
+                        error_payload = self._inject_entrypoint_protocol(error_payload)
+                        error_payload = self._inject_directives(error_payload)
                     error_payload = record_token_stats(error_payload)
                 rendered_error = (
                     _render_recall_payload(error_payload)
@@ -3710,7 +3787,7 @@ ritual for a self-contained question, and never store secrets or routine chat.""
         context = await orchestrator.get_context(
             session_id=session_id,
             depth=args.get("depth", 2),
-            limit=args.get("limit", 50)
+            limit=args.get("limit", 10)
         )
         
         scrubbed_context, privacy_redactions, privacy_types = (
@@ -3718,7 +3795,7 @@ ritual for a self-contained question, and never store secrets or routine chat.""
         )
         return {
             "success": True,
-            "context": scrubbed_context,
+            "context": _compact_context_payload(scrubbed_context),
             "privacy_redactions": privacy_redactions,
             "privacy_redacted_types": privacy_types,
         }
