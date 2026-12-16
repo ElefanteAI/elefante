@@ -281,8 +281,8 @@ def test_readme_and_install_guide_match_current_runtime_and_host_contract():
     normalized_docs_index = " ".join(docs_index.split())
     scripts_index = (ROOT / "scripts/README.md").read_text(encoding="utf-8")
 
-    assert "mcp==1.28.1" in _runtime_requirements()
-    assert "MCP 1.28.1" in readme
+    assert "mcp==1.30.0" in _runtime_requirements()
+    assert "MCP 1.30.0" in readme
     assert "SQLite vectors" in readme
     for document in (readme, install_guide, run_guide):
         assert "1.23.1" not in document
