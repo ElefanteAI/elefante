@@ -23,8 +23,9 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   on every non-Recall response.
 - `elefante-ContextGet` now defaults to `limit=10` (was 50) and omits embedding
   vectors and null fields from returned memories. The vectors were about 90% of
-  the payload and are not evidence. On a 24-memory store the default response
-  fell from about 22,500 to about 4,100 estimated tokens.
+  the payload and are not evidence. A default call returning three memories
+  fell from about 22,500 estimated tokens (isolated 4-memory store, before) to
+  about 4,100 (isolated 24-memory store, after).
 - The GitHub front door and customer guide now lead through one real-memory
   workflow before technical detail. The examples index is a five-minute
   Remember → Recall → inspect → back up demo; agent integration and legacy
