@@ -118,13 +118,6 @@ SAFE_TOOLS = {
     "elefante-DirectiveRemove",
 }
 
-# Directive mutations change the DIRECTIVES block, so the active session's
-# protocol delivery resets and the next response carries the updated set.
-_DIRECTIVE_MUTATION_TOOLS = {
-    "elefante-DirectiveAdd",
-    "elefante-DirectiveRemove",
-}
-
 # Upper bound on tracked protocol-delivery sessions for long-lived daemons;
 # a rare re-delivery after a clear is harmless compared with unbounded growth.
 _PROTOCOL_DELIVERY_KEY_LIMIT = 4096
@@ -746,19 +739,22 @@ def answer_context_metadata(
 
 
 def _compact_context_payload(value: Any) -> Any:
-    """Drop null-valued keys recursively from a ContextGet payload.
+    """Shrink a ContextGet payload without dropping any evidence.
 
-    Null fields carry no evidence for the calling agent, but a default
-    ContextGet traversal serializes every null metadata field of every
-    memory, entity, and relationship — tens of thousands of wasted tokens
-    for large stores. Values that are present (including zeros and empty
-    strings) are preserved; only nulls are dropped.
+    Two things made a default ContextGet one of the largest tool responses:
+
+    * Each memory carried its full embedding vector (768 floats), roughly 90% of
+      the bytes. A vector is a retrieval index, not evidence; the calling agent
+      cannot read it and nothing consumes it from this payload, so it is
+      removed from every memory.
+    * Null-valued fields serialize as noise. Present values, including zeros and
+      empty strings, are preserved; only nulls are dropped.
     """
     if isinstance(value, dict):
         return {
             key: _compact_context_payload(item)
             for key, item in value.items()
-            if item is not None
+            if item is not None and key != "embedding"
         }
     if isinstance(value, list):
         return [_compact_context_payload(item) for item in value]
@@ -795,10 +791,13 @@ class ElefanteMCPServer:
         # Token intelligence ledger (per server lifecycle)
         self._token_ledger = SessionTokenLedger()
         # Static protocol blocks (MANDATORY_PROTOCOLS, ENTRYPOINT_SEQUENCE,
-        # DIRECTIVES) are delivered once per MCP session; see
-        # _should_inject_protocol_blocks. Keyed by request provenance so one
-        # daemon instance serving many sessions delivers per session.
-        self._protocol_delivery_keys: set[str] = set()
+        # DIRECTIVES) are delivered once per MCP session and again whenever the
+        # active directive set changes; see _should_inject_protocol_blocks.
+        # Maps request-provenance session key -> directive fingerprint last
+        # delivered, so one daemon instance serving many sessions delivers per
+        # session and a directive change reaches every session, not only the
+        # one that made it.
+        self._protocol_delivery_keys: dict[str, str] = {}
         self._session_intelligence_capture = RuntimeUsageCapture()
         # A daemon is one async process serving many MCP sessions. Serialize
         # mutations here before entering the cross-process file lock; otherwise
@@ -1351,29 +1350,39 @@ class ElefanteMCPServer:
             or "default"
         )
 
+    def _directive_fingerprint(self) -> str:
+        """Return a stable digest of the active directive texts."""
+        digest = hashlib.sha256()
+        for text in self.directive_store.get_active_texts():
+            digest.update(text.encode("utf-8"))
+            digest.update(b"\x00")
+        return digest.hexdigest()
+
     def _should_inject_protocol_blocks(self, tool_name: str) -> bool:
-        """Deliver static protocol blocks on the first eligible response only.
+        """Deliver static protocol blocks once per session and on directive change.
 
         MANDATORY_PROTOCOLS, ENTRYPOINT_SEQUENCE, and DIRECTIVES are session
-        constants; resending them on every tool response spends roughly a
-        thousand tokens of the caller's context per call with no new signal.
-        The first eligible response per session carries them; later
-        responses stay lean. Keyed by request provenance so one daemon
-        instance can serve many sessions without cross-session suppression.
+        constants unless the active directive set changes; resending them on
+        every tool response spends roughly a thousand tokens of the caller's
+        context per call with no new signal. A session receives them on its
+        first eligible response and again whenever the directive fingerprint
+        differs from the one it last received. Keyed by request provenance so
+        one daemon instance can serve many sessions: a directive added by one
+        session reaches every other session on its next response.
         """
         if tool_name in self._MINIMAL_RESPONSE_TOOLS:
             return False
         key = self._protocol_session_key()
-        if key in self._protocol_delivery_keys:
+        fingerprint = self._directive_fingerprint()
+        if self._protocol_delivery_keys.get(key) == fingerprint:
             return False
-        if len(self._protocol_delivery_keys) >= _PROTOCOL_DELIVERY_KEY_LIMIT:
+        if (
+            key not in self._protocol_delivery_keys
+            and len(self._protocol_delivery_keys) >= _PROTOCOL_DELIVERY_KEY_LIMIT
+        ):
             self._protocol_delivery_keys.clear()
-        self._protocol_delivery_keys.add(key)
+        self._protocol_delivery_keys[key] = fingerprint
         return True
-
-    def _reset_protocol_delivery(self) -> None:
-        """Mark the active session eligible for protocol delivery again."""
-        self._protocol_delivery_keys.discard(self._protocol_session_key())
 
     def _inject_pitfalls(self, result: Dict[str, Any], tool_name: str) -> Dict[str, Any]:
         """
@@ -2667,9 +2676,6 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                         result = record_token_stats(result, include_in_payload=False)
                     else:
                         result = await self._inject_context(result, name, arguments)
-                        if name in _DIRECTIVE_MUTATION_TOOLS:
-                            # Directive changes must reach the next response.
-                            self._reset_protocol_delivery()
                         if self._should_inject_protocol_blocks(name):
                             result = self._inject_pitfalls(result, name)
                             result = self._inject_entrypoint_protocol(result)

@@ -13,11 +13,34 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Static protocol blocks (`MANDATORY_PROTOCOLS_READ_THIS_FIRST`,
+  `ENTRYPOINT_SEQUENCE_READ_THIS_FIRST`, `DIRECTIVES`) are delivered on a
+  session's first eligible tool response and again whenever the active
+  directive set changes, instead of on every response. A directive added
+  through one session reaches every other session on its next response. In a
+  measured stdio session this cut the constant per-call overhead from about
+  1,090 to 23 tokens after the first response. `TOKEN_STATS` is still returned
+  on every non-Recall response.
+- `elefante-ContextGet` now defaults to `limit=10` (was 50) and omits embedding
+  vectors and null fields from returned memories. The vectors were about 90% of
+  the payload and are not evidence. On a 24-memory store the default response
+  fell from about 22,500 to about 4,100 estimated tokens.
 - The GitHub front door and customer guide now lead through one real-memory
   workflow before technical detail. The examples index is a five-minute
   Remember → Recall → inspect → back up demo; agent integration and legacy
   showcase material are explicitly advanced or historical. All released
   feature groups remain documented with their use and behavior.
+
+### Fixed
+
+- Session Intelligence and Task Intelligence tests no longer pin fixtures to
+  fixed calendar dates. Both ledgers prune rows older than 30 days against the
+  real clock, so fixtures dated August 2026 aged out and nine tests began
+  failing; base times now derive from the current time.
+- Legacy ChromaDB searches that combine more than one filter (for example
+  category and minimum score) are wrapped in an explicit `$and` expression.
+  ChromaDB 1.x rejects a flat multi-key `where` dictionary. Fresh installs use
+  SQLite and are unaffected.
 
 ## [2.15.2] - 2026-09-04
 

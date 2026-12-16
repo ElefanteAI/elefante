@@ -2140,22 +2140,59 @@ def test_client_protocol_excludes_developer_workspace_routing(monkeypatch):
     assert "ordinary conversation" in rendered
 
 
-def test_protocol_blocks_deliver_once_per_session_and_reset_on_directive_change():
+def test_protocol_blocks_deliver_once_per_session_and_on_directive_change():
     server = ElefanteMCPServer()
+    active = {"provenance": None}
+    server._request_provenance = lambda: active["provenance"]
+    directives = {"texts": ["directive one"]}
+    server.directive_store.get_active_texts = lambda: list(directives["texts"])
+
+    session_a = {"tool": "codex", "instance_id": "inst-a", "session_id": "session-A"}
+    session_b = {"tool": "claude", "instance_id": "inst-b", "session_id": "session-B"}
 
     # First eligible response per session carries the static protocol blocks.
+    active["provenance"] = session_a
     assert server._should_inject_protocol_blocks("elefante-Memory") is True
     # Subsequent responses in the same session stay lean.
     assert server._should_inject_protocol_blocks("elefante-Memory") is False
     assert server._should_inject_protocol_blocks("elefante-SystemStatusGet") is False
 
-    # Directive mutations refresh delivery so updated directives reach the
-    # next response for that session.
-    server._reset_protocol_delivery()
+    # A second session is not suppressed by the first session's delivery.
+    active["provenance"] = session_b
+    assert server._should_inject_protocol_blocks("elefante-Memory") is True
+    assert server._should_inject_protocol_blocks("elefante-Memory") is False
+
+    # A directive change made through one session reaches the other session on
+    # its next response, and then both sessions stay lean again.
+    directives["texts"].append("directive two")
+    active["provenance"] = session_a
+    assert server._should_inject_protocol_blocks("elefante-Memory") is True
+    assert server._should_inject_protocol_blocks("elefante-Memory") is False
+    active["provenance"] = session_b
+    assert server._should_inject_protocol_blocks("elefante-Memory") is True
+    assert server._should_inject_protocol_blocks("elefante-Memory") is False
+
+    # Removing a directive is also a change.
+    directives["texts"].pop()
     assert server._should_inject_protocol_blocks("elefante-Memory") is True
 
     # Minimal-response tools never carry protocol blocks.
     assert server._should_inject_protocol_blocks("elefante-Recall") is False
+
+
+def test_protocol_delivery_tracking_stays_bounded(monkeypatch):
+    from src.mcp import server as server_module
+
+    monkeypatch.setattr(server_module, "_PROTOCOL_DELIVERY_KEY_LIMIT", 3)
+    server = ElefanteMCPServer()
+    active = {"provenance": None}
+    server._request_provenance = lambda: active["provenance"]
+
+    for index in range(10):
+        active["provenance"] = {"session_id": f"session-{index}"}
+        assert server._should_inject_protocol_blocks("elefante-Memory") is True
+
+    assert len(server._protocol_delivery_keys) <= 3
 
 
 @pytest.mark.asyncio
@@ -3203,6 +3240,7 @@ async def test_context_get_defaults_are_bounded_and_null_fields_dropped(monkeypa
                     {
                         "content": "kept",
                         "project": None,
+                        "embedding": [0.1] * 768,
                         "metadata": {"score": None, "memory_type": "preference"},
                     }
                 ],
@@ -3219,6 +3257,8 @@ async def test_context_get_defaults_are_bounded_and_null_fields_dropped(monkeypa
     assert '"project"' not in rendered
     assert '"score"' not in rendered
     assert '"token"' not in rendered
+    assert '"embedding"' not in rendered
+    assert "0.1" not in rendered
     assert "relationships" not in response["context"]
     assert response["context"]["memories"][0]["content"] == "kept"
     assert (
