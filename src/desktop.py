@@ -5,8 +5,11 @@
 # TOUCHED : When changing the system-tray menu, desktop notifications, or the
 #           OS-level integration. Agents never interact with this directly.
 # ─────────────────────────────────────────────────────────────────────────────
+import json
 import os
+import sys
 import tkinter as tk
+from pathlib import Path
 from tkinter import messagebox, ttk
 
 def get_elefante_command():
