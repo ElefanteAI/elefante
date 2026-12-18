@@ -1,6 +1,6 @@
 # Try Elefante With One Real Memory
 
-> Applies to v2.15.2 · Audience: first-time users and connected agents
+> Applies to v2.16.0 · Audience: first-time users and connected agents
 
 This five-minute demo proves the product loop with knowledge that matters to
 your work. It does not preload fake memories, modify Elefante's source, or claim
