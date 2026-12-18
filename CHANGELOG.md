@@ -11,6 +11,15 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `src/main.py` called `ensure_supported_python()` without importing it, so the
+  packaged entry point failed with `NameError` before dispatching. `src/desktop.py`
+  used `sys`, `json` and `Path` without importing them, so its helpers failed on
+  first use. Both modules now import what they use. `tests/test_runtime_entrypoints.py`
+  runs ruff's undefined-name check (F821) over all of `src/`; its four tests fail
+  on the previous code.
+
 ## [2.16.0] - 2026-12-18
 
 ### Changed
