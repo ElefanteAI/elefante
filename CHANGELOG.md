@@ -13,6 +13,12 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Smart Merge (merge and resolve of conflicting memories) is implemented. The
+  line "Smart UPDATE (merge) not yet implemented" in the 1.0.0 release notes
+  is out of date and is kept only as history. Use `elefante-Memory` with
+  `action=resolve` (dry-run by default). The behaviour is covered by
+  `tests/test_conflict_resolution.py` and `tests/test_verified_resolve.py`.
+
 - Static protocol blocks (`MANDATORY_PROTOCOLS_READ_THIS_FIRST`,
   `ENTRYPOINT_SEQUENCE_READ_THIS_FIRST`, `DIRECTIVES`) are delivered on a
   session's first eligible tool response and again whenever the active
