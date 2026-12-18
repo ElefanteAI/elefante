@@ -13,7 +13,7 @@ sessions one private, inspectable memory.
 
 **v2.15.2** — Current published release.
 
-Published v2.15.2: 18 tools · 2 prompts · Python 3.11–3.13 · MCP 1.28.1
+Published v2.15.2: 18 tools · 2 prompts · Python 3.11–3.13 · MCP 1.30.0
 
 ## Install
 
