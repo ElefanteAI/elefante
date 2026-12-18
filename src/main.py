@@ -7,6 +7,8 @@
 # ─────────────────────────────────────────────────────────────────────────────
 import sys
 
+from src.utils.version import ensure_supported_python
+
 def main():
     ensure_supported_python()
 
