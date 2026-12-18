@@ -118,6 +118,10 @@ SAFE_TOOLS = {
     "elefante-DirectiveRemove",
 }
 
+# Upper bound on tracked protocol-delivery sessions for long-lived daemons;
+# a rare re-delivery after a clear is harmless compared with unbounded growth.
+_PROTOCOL_DELIVERY_KEY_LIMIT = 4096
+
 # Provenance comes from transport headers or the local process environment, so
 # it must stay safe to persist, log, and render. These limits deliberately
 # bound each independently useful field without imposing a host-name allowlist.
@@ -734,6 +738,29 @@ def answer_context_metadata(
     }
 
 
+def _compact_context_payload(value: Any) -> Any:
+    """Shrink a ContextGet payload without dropping any evidence.
+
+    Two things made a default ContextGet one of the largest tool responses:
+
+    * Each memory carried its full embedding vector (768 floats), roughly 90% of
+      the bytes. A vector is a retrieval index, not evidence; the calling agent
+      cannot read it and nothing consumes it from this payload, so it is
+      removed from every memory.
+    * Null-valued fields serialize as noise. Present values, including zeros and
+      empty strings, are preserved; only nulls are dropped.
+    """
+    if isinstance(value, dict):
+        return {
+            key: _compact_context_payload(item)
+            for key, item in value.items()
+            if item is not None and key != "embedding"
+        }
+    if isinstance(value, list):
+        return [_compact_context_payload(item) for item in value]
+    return value
+
+
 class ElefanteMCPServer:
     """
     MCP Server for Elefante Memory System
@@ -763,6 +790,14 @@ class ElefanteMCPServer:
 
         # Token intelligence ledger (per server lifecycle)
         self._token_ledger = SessionTokenLedger()
+        # Static protocol blocks (MANDATORY_PROTOCOLS, ENTRYPOINT_SEQUENCE,
+        # DIRECTIVES) are delivered once per MCP session and again whenever the
+        # active directive set changes; see _should_inject_protocol_blocks.
+        # Maps request-provenance session key -> directive fingerprint last
+        # delivered, so one daemon instance serving many sessions delivers per
+        # session and a directive change reaches every session, not only the
+        # one that made it.
+        self._protocol_delivery_keys: dict[str, str] = {}
         self._session_intelligence_capture = RuntimeUsageCapture()
         # A daemon is one async process serving many MCP sessions. Serialize
         # mutations here before entering the cross-process file lock; otherwise
@@ -1302,6 +1337,52 @@ class ElefanteMCPServer:
             self.logger.debug(f"Context injection skipped: {e}")
 
         return result
+
+    def _protocol_session_key(self) -> str:
+        """Return the stable protocol-delivery key for the active request."""
+        try:
+            provenance = self._request_provenance()
+        except Exception:
+            provenance = {}
+        return str(
+            provenance.get("session_id")
+            or provenance.get("instance_id")
+            or "default"
+        )
+
+    def _directive_fingerprint(self) -> str:
+        """Return a stable digest of the active directive texts."""
+        digest = hashlib.sha256()
+        for text in self.directive_store.get_active_texts():
+            digest.update(text.encode("utf-8"))
+            digest.update(b"\x00")
+        return digest.hexdigest()
+
+    def _should_inject_protocol_blocks(self, tool_name: str) -> bool:
+        """Deliver static protocol blocks once per session and on directive change.
+
+        MANDATORY_PROTOCOLS, ENTRYPOINT_SEQUENCE, and DIRECTIVES are session
+        constants unless the active directive set changes; resending them on
+        every tool response spends roughly a thousand tokens of the caller's
+        context per call with no new signal. A session receives them on its
+        first eligible response and again whenever the directive fingerprint
+        differs from the one it last received. Keyed by request provenance so
+        one daemon instance can serve many sessions: a directive added by one
+        session reaches every other session on its next response.
+        """
+        if tool_name in self._MINIMAL_RESPONSE_TOOLS:
+            return False
+        key = self._protocol_session_key()
+        fingerprint = self._directive_fingerprint()
+        if self._protocol_delivery_keys.get(key) == fingerprint:
+            return False
+        if (
+            key not in self._protocol_delivery_keys
+            and len(self._protocol_delivery_keys) >= _PROTOCOL_DELIVERY_KEY_LIMIT
+        ):
+            self._protocol_delivery_keys.clear()
+        self._protocol_delivery_keys[key] = fingerprint
+        return True
 
     def _inject_pitfalls(self, result: Dict[str, Any], tool_name: str) -> Dict[str, Any]:
         """
@@ -1890,10 +1971,10 @@ This development surface does not claim causal task improvement. Keep pilot deli
                             },
                             "limit": {
                                 "type": "integer",
-                                "default": 50,
+                                "default": 10,
                                 "minimum": 1,
                                 "maximum": 200,
-                                "description": "Maximum memories to retrieve"
+                                "description": "Maximum memories to retrieve (the default keeps a full traversal bounded)"
                             }
                         }
                     }
@@ -2595,9 +2676,10 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                         result = record_token_stats(result, include_in_payload=False)
                     else:
                         result = await self._inject_context(result, name, arguments)
-                        result = self._inject_pitfalls(result, name)
-                        result = self._inject_entrypoint_protocol(result)
-                        result = self._inject_directives(result)
+                        if self._should_inject_protocol_blocks(name):
+                            result = self._inject_pitfalls(result, name)
+                            result = self._inject_entrypoint_protocol(result)
+                            result = self._inject_directives(result)
                         result = record_token_stats(result)
 
                 rendered_result = (
@@ -2636,9 +2718,10 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                         "tool": name,
                         "success": False,
                     }
-                    error_payload = self._inject_pitfalls(error_payload, name)
-                    error_payload = self._inject_entrypoint_protocol(error_payload)
-                    error_payload = self._inject_directives(error_payload)
+                    if self._should_inject_protocol_blocks(name):
+                        error_payload = self._inject_pitfalls(error_payload, name)
+                        error_payload = self._inject_entrypoint_protocol(error_payload)
+                        error_payload = self._inject_directives(error_payload)
                     error_payload = record_token_stats(error_payload)
                 rendered_error = (
                     _render_recall_payload(error_payload)
@@ -3710,7 +3793,7 @@ ritual for a self-contained question, and never store secrets or routine chat.""
         context = await orchestrator.get_context(
             session_id=session_id,
             depth=args.get("depth", 2),
-            limit=args.get("limit", 50)
+            limit=args.get("limit", 10)
         )
         
         scrubbed_context, privacy_redactions, privacy_types = (
@@ -3718,7 +3801,7 @@ ritual for a self-contained question, and never store secrets or routine chat.""
         )
         return {
             "success": True,
-            "context": scrubbed_context,
+            "context": _compact_context_payload(scrubbed_context),
             "privacy_redactions": privacy_redactions,
             "privacy_redacted_types": privacy_types,
         }

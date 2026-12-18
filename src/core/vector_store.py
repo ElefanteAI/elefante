@@ -445,7 +445,7 @@ class VectorStore:
                 self._collection.query,
                 query_embeddings=[query_embedding],
                 n_results=search_limit,
-                where=where_clause,
+                where=self._wrap_chroma_where(where_clause),
                 include=["documents", "metadatas", "distances"]
             )
             
@@ -528,6 +528,20 @@ class VectorStore:
             )
             raise
     
+    @staticmethod
+    def _wrap_chroma_where(
+        where_clause: Optional[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        """Combine multi-condition where clauses with $and.
+
+        ChromaDB >= 1.x rejects flat multi-key where dicts ("Expected where
+        to have exactly one operator"); AND semantics must be wrapped in an
+        explicit $and expression. Single-condition clauses stay unwrapped.
+        """
+        if where_clause and len(where_clause) > 1:
+            return {"$and": [{key: value} for key, value in where_clause.items()]}
+        return where_clause
+
     def _build_where_clause(self, filters: SearchFilters) -> Dict[str, Any]:
         """Build ChromaDB where clause from filters"""
         where = {}
@@ -1089,7 +1103,7 @@ class VectorStore:
             # Get all IDs first to support pagination
             all_results = await asyncio.to_thread(
                 self._collection.get,
-                where=where_clause,
+                where=self._wrap_chroma_where(where_clause),
                 include=["documents", "metadatas"]
             )
             

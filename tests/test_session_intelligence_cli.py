@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from scripts.pipeline import session_intelligence as cli
@@ -18,6 +19,9 @@ def _write_json(path: Path, value: dict) -> Path:
 
 
 def _event(path: Path) -> Path:
+    # Retention-relative timestamps: the CLI ledger prunes events older than
+    # its default 30-day retention window, so fixed calendar dates age out.
+    started = datetime.now(timezone.utc).replace(microsecond=0)
     return _write_json(
         path,
         {
@@ -25,8 +29,10 @@ def _event(path: Path) -> Path:
             "session_id": "session-1",
             "client_name": "codex",
             "tool_name": "elefante-Recall",
-            "started_at": "2026-08-28T16:00:00Z",
-            "finished_at": "2026-08-28T16:00:01Z",
+            "started_at": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "finished_at": (started + timedelta(seconds=1)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            ),
             "usage": {
                 "kind": "provider_actual",
                 "provider": "provider-a",

@@ -111,7 +111,7 @@ def test_ledger_stores_hashes_not_task_text_and_enforces_session(tmp_path) -> No
 
 def test_new_trace_prunes_rows_past_retention_in_long_running_daemon(tmp_path) -> None:
     ledger = TaskIntelligenceLedger(tmp_path / "task-ledger.sqlite3")
-    current = datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc)
+    current = datetime.now(timezone.utc).replace(microsecond=0)
     expired = _trace(ledger, delivered=[], now=current - timedelta(days=31))
 
     _trace(ledger, delivered=[], now=current)
@@ -176,7 +176,7 @@ def test_outcome_is_metadata_only_exactly_idempotent_and_trace_expires(
     tmp_path,
 ) -> None:
     ledger = TaskIntelligenceLedger(tmp_path / "task-ledger.sqlite3")
-    created = datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc)
+    created = datetime.now(timezone.utc).replace(microsecond=0)
     trace = _trace(ledger, delivered=[], now=created)
     outcome = {
         "status": "succeeded",

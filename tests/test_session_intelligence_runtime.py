@@ -29,7 +29,10 @@ from src.session_intelligence import (
 from src.session_intelligence import runtime as usage_runtime
 
 
-NOW = datetime(2026, 8, 28, 16, 0, tzinfo=timezone.utc)
+# Retention-relative base time: the ledger prunes events older than its
+# default 30-day retention window using the real current clock, so a fixed
+# calendar date here ages out and breaks every dependent test.
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
 
 
 @pytest.fixture(autouse=True)

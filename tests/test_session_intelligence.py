@@ -29,7 +29,10 @@ from src.session_intelligence import (
 )
 
 
-NOW = datetime(2026, 8, 28, 12, 0, tzinfo=timezone.utc)
+# Retention-relative base time: the ledger prunes events older than its
+# default 30-day retention window using the real current clock, so a fixed
+# calendar date here ages out and breaks every dependent test.
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
 
 
 def _actual_event(
@@ -513,7 +516,9 @@ def test_session_lifecycle_normalizes_client_and_is_inspectable(tmp_path) -> Non
     session = ledger.inspect_session(session_id)["session"]
     assert session["client_name"] == "codex-cli"
     assert session["client_session_id"] == "vendor-session"
-    assert session["ended_at"] == "2026-08-28T12:02:00.000000+00:00"
+    assert session["ended_at"] == (NOW + timedelta(minutes=2)).isoformat(
+        timespec="microseconds"
+    )
     ledger.close()
 
 

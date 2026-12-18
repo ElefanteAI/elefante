@@ -61,9 +61,12 @@ the verified `elefante-Recover` surface documented below. Memory operations use 
   encoded response that cannot fit fails closed without a memory body.
 - Other tool responses include `TOKEN_STATS`. Normal memory, graph, context,
   session, ETL, and task operations also receive the entrypoint, pitfall, and
-  active-directive blocks. System, dashboard, and directive-management tools
-  return through a minimal management path and do not receive those recursive
-  policy blocks.
+  active-directive blocks. Those blocks are delivered on a session's first
+  eligible response and again whenever the active directive set changes, so a
+  directive added through one session reaches every other session on its next
+  response; they are not repeated on every call. System, dashboard, and
+  directive-management tools return through a minimal management path and do
+  not receive those recursive policy blocks.
 - `ENTRYPOINT_SEQUENCE_READ_THIS_FIRST` is environment-specific. Developer
   runtimes receive repository-debug routing; customer runtimes receive a short
   memory-use and secret-handling sequence.
@@ -557,7 +560,7 @@ it must fail safely rather than bypass the verified product lifecycle.
 
 - `session_id` (optional, string): Session UUID when the caller wants context tied to a specific session.
 - `depth` (optional, integer, default `2`, min `1`, max `5`): Graph traversal depth.
-- `limit` (optional, integer, default `50`, min `1`, max `200`): Maximum memories to retrieve.
+- `limit` (optional, integer, default `10`, min `1`, max `200`): Maximum memories to retrieve. Embedding vectors and null fields are omitted from the returned memories.
 
 **Important**:
 
