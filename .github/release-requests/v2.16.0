@@ -1,0 +1,11 @@
+# Elefante v2.16.0 release authorization
+
+Authorized: 2026-12-18
+Purpose: Publish the security dependency updates (PR #39), Smart Merge documentation (PR #40), and the ContextGet default and protocol-block behaviour changes (PR #38).
+Source changes: PR #38, PR #39, PR #40
+
+Publication requirements:
+- v2.16.0 declarations and changelog are synchronized.
+- Quality, dependency audit, and all platform installer builds are green at the exact merge commit.
+- The ContextGet default change (limit 50 to 10) is stated in the changelog; callers can pass limit 50.
+- v2.15.2 remains immutable.

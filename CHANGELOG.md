@@ -11,6 +11,8 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-18
+
 ### Changed
 
 - Smart Merge (merge and resolve of conflicting memories) is implemented. The

@@ -11,9 +11,9 @@ on your machine, then supplies a small governed subset when an agent needs prior
 context. It works beside the AI tools you already use and gives their separate
 sessions one private, inspectable memory.
 
-**v2.15.2** — Current published release.
+**v2.16.0** — Current published release.
 
-Published v2.15.2: 18 tools · 2 prompts · Python 3.11–3.13 · MCP 1.30.0
+Published v2.16.0: 18 tools · 2 prompts · Python 3.11–3.13 · MCP 1.30.0
 
 ## Install
 
@@ -47,7 +47,7 @@ Do not delete the data root or edit host configuration by guesswork.
 
 ## Verify the installation
 
-The v2.15.2 installer has a disposable real-MCP acceptance check and a verified
+The v2.16.0 installer has a disposable real-MCP acceptance check and a verified
 baseline backup. Installation does not succeed unless that private check passes.
 Readiness proves connection health; useful selection still requires one real
 question.

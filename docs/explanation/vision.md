@@ -1,6 +1,6 @@
 # Elefante Vision
 
-> Product explanation · Current published version: v2.15.2
+> Product explanation · Current published version: v2.16.0
 
 ## The Thesis
 
