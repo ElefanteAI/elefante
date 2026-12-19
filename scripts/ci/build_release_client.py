@@ -27,6 +27,8 @@ PUBLICATION_STATUSES = ("candidate", "release")
 FALLBACK_ARCHIVE_TIMESTAMP = (2026, 8, 5, 12, 0, 0)
 PAYLOAD_ROOT = Path("payload") / "elefante"
 BOOTSTRAP_SCRIPT = Path("scripts/setup/bootstrap_release_bundle.py")
+MANAGED_PYTHON_SCRIPT = Path("scripts/setup/managed_python.py")
+MANAGED_PYTHON_WINDOWS_SCRIPT = Path("scripts/setup/managed_python.ps1")
 BUILD_IDENTITY_FILE = "elefante-build.json"
 CLIENT_RUNTIME_FILES = (
     Path("LICENSE"),
@@ -97,6 +99,8 @@ def validate_client_inputs(root_dir: Path) -> None:
         *CLIENT_RUNTIME_FILES,
         *CLIENT_RUNTIME_SCRIPTS,
         BOOTSTRAP_SCRIPT,
+        MANAGED_PYTHON_SCRIPT,
+        MANAGED_PYTHON_WINDOWS_SCRIPT,
         Path("src/__init__.py"),
         Path("src/dashboard/ui/dist/index.html"),
     ]
@@ -254,10 +258,30 @@ find_python() {
     return 1
 }
 
+# Any Python 3.6+ can run the helper; the helper installs a private 3.12 when no
+# supported Python is present (checksum-verified, nothing system-wide).
+helper_python() {
+    for cmd in python3 python; do
+        if command -v "$cmd" >/dev/null 2>&1; then
+            echo "$cmd"
+            return 0
+        fi
+    done
+    return 1
+}
+
 PYTHON_CMD="$(find_python || true)"
 if [ -z "$PYTHON_CMD" ]; then
-  echo "[ERROR] Python 3.11, 3.12, or 3.13 is required." >&2
-  exit 1
+  echo "[INFO] No Python 3.11-3.13 found. Fetching a private copy for Elefante..."
+  HELPER="$(helper_python || true)"
+  if [ -z "$HELPER" ]; then
+    echo "[ERROR] Elefante needs Python 3.11, 3.12, or 3.13 and none could be found or fetched." >&2
+    exit 1
+  fi
+  PYTHON_CMD="$("$HELPER" "$ROOT_DIR/scripts/setup/managed_python.py" --private-root "${HOME}/.elefante/runtime-python")" || {
+    echo "[ERROR] Could not fetch a private Python. Check your internet connection and try again." >&2
+    exit 1
+  }
 fi
 
 exec "$PYTHON_CMD" "$ROOT_DIR/scripts/setup/bootstrap_release_bundle.py" --bundle-root "$ROOT_DIR" --python-executable "$PYTHON_CMD" "$@"
@@ -306,14 +330,17 @@ for %%P in (python3.13 python3.12 python3.11 python3 python) do (
     )
 )
 
+echo [INFO] No Python 3.11-3.13 found. Fetching a private copy for Elefante...
+for /f "usebackq delims=" %%P in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\setup\managed_python.ps1" -PrivateRoot "%USERPROFILE%\.elefante\runtime-python"`) do set "PYTHON_CMD=%%P"
+
 if not defined PYTHON_CMD (
-    echo [ERROR] Python 3.11, 3.12, or 3.13 is required.
+    echo [ERROR] Could not fetch a private Python. Check your internet connection and try again.
     pause
     exit /b 1
 )
 
 :run_bundle
-%PYTHON_CMD% "%~dp0scripts\setup\bootstrap_release_bundle.py" --bundle-root "%~dp0" --python-executable "%PYTHON_CMD%" %*
+"%PYTHON_CMD%" "%~dp0scripts\setup\bootstrap_release_bundle.py" --bundle-root "%~dp0" --python-executable "%PYTHON_CMD%" %*
 set EXIT_CODE=%ERRORLEVEL%
 pause
 exit /b %EXIT_CODE%
@@ -485,6 +512,18 @@ def build_release_client(
             archive,
             f"{bundle_dir}/{BOOTSTRAP_SCRIPT.as_posix()}",
             root_dir / BOOTSTRAP_SCRIPT,
+            timestamp=timestamp,
+        )
+        write_file_entry(
+            archive,
+            f"{bundle_dir}/{MANAGED_PYTHON_SCRIPT.as_posix()}",
+            root_dir / MANAGED_PYTHON_SCRIPT,
+            timestamp=timestamp,
+        )
+        write_file_entry(
+            archive,
+            f"{bundle_dir}/{MANAGED_PYTHON_WINDOWS_SCRIPT.as_posix()}",
+            root_dir / MANAGED_PYTHON_WINDOWS_SCRIPT,
             timestamp=timestamp,
         )
         write_text_entry(
