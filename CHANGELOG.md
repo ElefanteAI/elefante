@@ -11,6 +11,38 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+_No unreleased changes._
+
+## [2.17.0] - 2026-12-19
+
+### Added
+
+- The installer fetches a private Python 3.12 when the computer has no Python
+  3.11 to 3.13 (`scripts/setup/managed_python.py`, and `managed_python.ps1` on
+  Windows). It downloads a pinned `uv` release, runs it only if the archive's
+  SHA-256 matches the value pinned in the file, and installs Python under
+  `~/.elefante/runtime-python`. A Python the computer already has is used first.
+  Verified on macOS and Windows runners in CI; the Linux path runs the same
+  Python module and has not been run on a Linux machine.
+- `ELEFANTE_MODEL_CACHE_DIR` sets where the embedding model is stored. The model
+  stays in the Hugging Face hub layout, so `HF_HUB_CACHE` and `HF_HOME` also work.
+
+### Changed
+
+- Embeddings run on fastembed (ONNX Runtime) instead of sentence-transformers and
+  torch. The model is the same, `thenlper/gte-base`, and vectors agree with the
+  previous backend to a cosine similarity of at least 0.999999 on the reference
+  texts, with identical retrieval order (`tests/test_embedding_parity.py`), so
+  existing memories keep matching. The customer environment shrinks from 781 MB
+  to 186 MB (65 to 55 packages) on macOS arm64 with Python 3.11.
+- The first-run model download is about 0.2 GB larger: fastembed loads the ONNX
+  file (436 MB) where sentence-transformers loaded the safetensors file (219 MB).
+- The `provider` setting is now `fastembed`. `sentence-transformers` in an
+  existing `config.yaml` is still accepted and selects the same backend. A
+  `device` other than `cpu` is ignored with a logged warning.
+- The installer requires 2 GB of free disk space instead of 5 GB. The install
+  itself uses about 0.6 GB.
+
 ### Fixed
 
 - `src/main.py` called `ensure_supported_python()` without importing it, so the
@@ -19,6 +51,8 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   first use. Both modules now import what they use. `tests/test_runtime_entrypoints.py`
   runs ruff's undefined-name check (F821) over all of `src/`; its four tests fail
   on the previous code.
+- The CI build now loads the real embedding model on Linux, macOS and Windows
+  before building, so a model that fails to load on one system fails the build.
 
 ## [2.16.0] - 2026-12-18
 
