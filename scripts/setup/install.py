@@ -77,6 +77,9 @@ RELEASE_PROFILES = (RELEASE_PROFILE_DEVELOPER, RELEASE_PROFILE_CLIENT)
 PROJECT_MODE_AUTO = "auto"
 PROJECT_MODE_STRICT = "strict"
 PROJECT_MODES = (PROJECT_MODE_AUTO, PROJECT_MODE_STRICT)
+# Measured on macOS arm64 with requirements.client.lock: 186 MB environment plus a
+# 436 MB embedding model, about 0.6 GB. 2 GB leaves room for downloads and temp files.
+REQUIRED_FREE_BYTES = 2_000_000_000
 DEPENDENCY_LOCKS = {
     RELEASE_PROFILE_DEVELOPER: "requirements.lock",
     RELEASE_PROFILE_CLIENT: "requirements.client.lock",
@@ -1218,7 +1221,7 @@ def verify_dependencies(root_dir, python_cmd):
 def verify_preflight_checks(root_dir, release_profile):
     """Re-read the non-interactive pre-flight invariants after they pass."""
     try:
-        if shutil.disk_usage(root_dir).free < 5_000_000_000:
+        if shutil.disk_usage(root_dir).free < REQUIRED_FREE_BYTES:
             return False
         if not dependency_lock_for_profile(root_dir, release_profile).is_file():
             return False
@@ -1391,7 +1394,7 @@ def check_disk_space(root_dir):
     """
     logger.log("\nChecking disk space...")
     
-    required_space = 5_000_000_000  # 5 GB
+    required_space = REQUIRED_FREE_BYTES
     
     if platform.system() == 'Windows':
         import ctypes

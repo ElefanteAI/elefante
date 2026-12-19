@@ -323,6 +323,18 @@ def test_python_runtime_range_matches_installer_and_package_metadata():
         assert f"Programming Language :: Python :: {version}" in setup_metadata
 
 
+def test_install_requires_two_gigabytes_not_five():
+    """The customer runtime is about 0.6 GB (186 MB environment + 436 MB model)."""
+    installer = _load_module(ROOT / "scripts/setup/install.py", "install_disk_module")
+
+    assert installer.REQUIRED_FREE_BYTES == 2_000_000_000
+    source = (ROOT / "scripts/setup/install.py").read_text(encoding="utf-8")
+    assert "5_000_000_000" not in source
+    guide = (ROOT / "docs/how-to/install.md").read_text(encoding="utf-8")
+    assert "at least 2 GB of free disk space" in guide
+    assert "5 GB" not in guide
+
+
 def _load_module(path: Path, name: str):
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
