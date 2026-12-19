@@ -77,7 +77,7 @@ The non-negotiable product shape is:
 | Write authority | Retrieval cannot mutate memory or graph state; protected writes require explicit authority | Guarded; search, Recall, triggered delivery, conflict repair, Team Sync, and graph-write boundaries have negative and positive regressions |
 | Data integrity | One-writer daemon, source provenance, exact build identity, migration + rollback proof | Official v2.15.2 update preserved all six semantic records, directives and consent hashes; verified backup and previous runtime retained. Legacy-store migration remains stopped, backup-gated support work |
 | Quality | Release, targeted, frontend, lock, package, and exact-head evidence must be distinguished from whole-suite acceptance | Current release proof is §2.3 and scoped acceptance is §2.7. The omitted host-list contract and live privacy/scope regression are repaired. GAP-057 remains separate |
-| Compatibility | Every advertised host has an ownership-safe adapter and honest tier | VS Code, Claude Code, Cursor, Kiro, Continue, Zed, Gemini CLI, Codex, and OpenClaw are contract-tested compatible; Bob and Antigravity are preview; Agent Zero is community; vendor certification remains open |
+| Compatibility | Every advertised host has an ownership-safe adapter and honest tier | VS Code, Claude Code, Cursor, Kiro, Continue, Zed, Gemini CLI, Codex, and OpenClaw are contract-tested compatible; Cline, Hermes Agent, Bob and Antigravity are preview; Agent Zero is community; vendor certification remains open |
 | Supply chain | Runtime locks are exact; archives are checksummed and source-bound; native publication fails closed without signatures | Guarded by strict release-client verification, SHA256SUMS, source identity, credential-gated DMG notarization, and Authenticode verification |
 
 ---
@@ -105,7 +105,7 @@ does not claim representative Task Intelligence lift.
 | Remember and Correct | Search-before-write Remember plus verified Edit, Replace, Resolve, Archive, Restore, and backup-bound permanent deletion with exact plans, authoritative readback, scoped Recall proof, and compensation |
 | Recover | Named health, backup, restore, and privacy-safe support-report actions through `elefante-Recover`; Repair, Update, rollback, and uninstall remain matching-package operations |
 | Elefante Home | Six-workspace light-default maintenance console for Home, Recall, Memory Intelligence, Connections, Projects, and Recover; redacted snapshots plus named short-lived local controls, never a generic store/query/path/shell proxy |
-| Installation lifecycle | Codex is the required acceptance lane, not vendor-certified; optional detected hosts are non-blocking compatibility previews; guided project setup, disposable Recall acceptance, verified backup, data-preserving uninstall, and stable-project reinstall are package-gated |
+| Installation lifecycle | No agent host is required: the customer connects the detected hosts they choose, and readiness needs one verified connection; guided project setup, disposable Recall acceptance, verified backup, data-preserving uninstall, and stable-project reinstall are package-gated |
 | Governed memory | Retention, injection policy, exact scope, user locks, current-source validation, conservative conflict detection, and dry-run-first reversible resolution |
 | Local media | Bounded content-addressed image/audio/video attachments with integrity metadata and no OCR, transcription, model call, or network upload |
 | Proactive ingress | Typed file, terminal-error, and conversation envelopes through loopback `/events/surface`; literal-trigger retrieval is read-only and the event body is not persisted |
@@ -118,6 +118,22 @@ Task Intelligence remains developer-only, default-off, and excluded from the
 18-tool customer profile because representative multi-task lift is not proven.
 
 ### §2.3 Current release state
+
+As of 2026-12-19, **v2.17.0 is published and is the Latest release** (tag at
+`2e413a6`, published 2026-12-19T05:15:02Z). Its three installer ZIPs match
+`SHA256SUMS` and each contains `__version__ = "2.17.0"`. `main` is at `e6f16e9`,
+one merge ahead of the tag (PR #49), and Quality passes on it. v2.16.0 and
+v2.17.0 were verified by CI, the release workflow and downloaded checksums only;
+neither is installed on the maintainer machine, so the live-install and website
+evidence below is still the v2.15.2 record.
+
+| Release | Published | Change (details in CHANGELOG) |
+|---|---|---|
+| v2.16.0 | 2026-12-18 | `elefante-ContextGet` defaults to 10 results without embedding vectors; protocol blocks sent once per session; Smart Merge documented; dependency security updates (in the GitHub release notes, not in the CHANGELOG entry) |
+| v2.17.0 | 2026-12-19 | fastembed (ONNX) replaces sentence-transformers and torch, customer environment 781 MB to 186 MB; private Python when none is installed; 2 GB disk requirement; entry-point undefined names fixed |
+| Unreleased on `main` | not published | Hosts registered at the paths each host documents; no host required; Cline and Hermes Agent added (PR #49, BUG-074, GAP-058) |
+
+#### Previous installed baseline — v2.15.2
 
 As of 2026-09-04, **v2.15.2 is published and installed**, source
 `f04cd6150fc74465f0098d97715bcedef03ca005`. This nonbreaking patch fixes a
@@ -308,6 +324,11 @@ verification methods, not product priorities.
   task and later cross-class generalization, without reusing consumed evidence.
 - Real-host install/reconnect/upgrade/uninstall certification for compatible
   adapters; compatibility alone is not certification.
+- A live session for each host the installer now writes (VS Code Copilot
+  harness, Cline, Hermes Agent, Antigravity): start it from the installed
+  registration and call `elefante-Recall`. Windows and Linux paths for those
+  hosts. Retire or update `src/desktop.py`, which still writes the deprecated
+  VS Code/Cursor `mcp.json` (GAP-058).
 - Automatic host hooks only where a host exposes a documented, permissioned,
   ownership-safe event API. The released endpoint remains explicit opt-in ingress.
 - Background Distiller service lifecycle only after ownership, consent,
@@ -552,18 +573,33 @@ v2.10.0 journal and changelog; reopen only with new user or retrieval evidence.
 
 Reference: [`docs/how-to/`](../docs/how-to/).
 
-### §6.4 Hermes integration — historical evidence only
+### §6.4 Hermes integration — current state and history
 
-Hermes was tested as an MCP consumer on 2026-05-02, before Elefante's current
-daemon, customer-global installer, and consolidated 16-tool surface. Those
-commands, paths, provider settings, temporary verifiers, and runtime results are
-historical evidence in §10 and Git history—not current setup guidance.
+The installer connects Hermes Agent through `hermes config set/get/unset
+mcp_servers.elefante`, using the CLI bundled in Hermes Agent.app (the copy on
+`PATH` can be stale). A set/unset round trip returned the user's `config.yaml`
+byte for byte on both installed Hermes builds. It is a **preview** adapter: no
+host-driven install/reconnect/upgrade/uninstall run exists. Current host claims
+come only from `agents/manifests/ide-integration.yaml`; current MCP inventory
+comes from `scripts/ci/list_mcp_tools.py`.
 
-Current Hermes installation, provider configuration, compatibility, and runtime
-health are **UNKNOWN** until reverified. Do not advertise or configure Hermes
-from the 2026 snapshot. Current host claims come only from
-`agents/manifests/ide-integration.yaml`; current MCP inventory comes from
-`scripts/ci/list_mcp_tools.py`.
+The 2026-05-02 Hermes tests ran before Elefante's current daemon,
+customer-global installer, and consolidated tool surface. Their commands, paths,
+provider settings, temporary verifiers, and runtime results are historical
+evidence in §10 and Git history, not setup guidance.
+
+### §6.5 Cline and Hermes spikes — evidence and limits
+
+Branches `spike/cline-only`, `spike/cline-rules-injection` and
+`spike/hermes-pre-verify` hold the raw notes and probe scripts; they are not
+merged. One Mac, one model each:
+
+| Question | Result | Limit |
+|---|---|---|
+| Does Cline load `.clinerules`? | Yes. A rule to end a reply with a marker word was obeyed (VS Code extension 4.1.30). | One run, one project. |
+| Does a Cline agent call `elefante-Recall` when a rule says to? | Yes, 5 of 5 headless runs (Cline CLI 3.0.77, local `gemma4:26b`). | It did not stop afterwards: 0 of 5 obeyed "do nothing else". Not the VS Code extension, not the user's own model. |
+| Can a Cline hook resume a stopped agent? | UNKNOWN. An `agent_end` hook exists and appears fire-and-forget. | Read from the extension bundle only. |
+| Can Hermes continue a turn after an edit? | `pre_verify` was called again with `attempt: 1` after a continue directive, bounded by `max_verify_nudges` (default 3). | Hermes CLI 1.0.2 in a scratch home. That the second reply came from the directive was not isolated. Non-edit turns are not covered. Build 1.0.6 untested. |
 
 ---
 

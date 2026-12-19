@@ -400,6 +400,32 @@ must still pass; upstream model availability is not inferred from a local cache.
 **Prevention:** Separate dependency acquisition from behavioral tests. A green
 local cache is not permission to ignore hosted-runner network failures.
 
+<a id="issue-30"></a>
+
+## Issue #30: Installer Wrote Host Registrations Where Hosts No Longer Read Them [BUG-074, FIXED, guarded]
+
+**Trigger:** A host-path audit on the maintainer Mac found four of five agent hosts
+(VS Code, Antigravity, Codex and Hermes) reading elsewhere than the installer wrote.
+The installer also refused to install unless Codex was present.
+**Root cause:** Adapters were written against older host layouts. VS Code's
+Copilot harness reads `~/.copilot/mcp-config.json`; the editor `mcp.json` (key
+`servers`) belongs to the deprecated Local harness. Antigravity's App, IDE and CLI
+share `~/.gemini/config/mcp_config.json`, and its schema has no `alwaysAllow`.
+`PATH` resolved a stale `codex` (0.144.4) and `hermes` (1.0.2) while the apps
+bundled 0.166.0 and 1.0.6. The host list named Codex as mandatory.
+**Solution:** Each adapter writes the host's documented file. Retirement of an
+earlier release's entry from a deprecated file is limited to an installer-owned
+manifest entry, or to a structural Elefante runtime entry under customer adoption.
+Codex and Hermes run the CLI bundled in their app. Hermes is registered through
+`hermes config set/get/unset`, because `hermes mcp add` prompts and cancels without
+a terminal. No host is required.
+**Evidence:** A scratch-home run through the real bundled Codex and Hermes CLIs
+configured five hosts and uninstalled them. The Hermes `config.yaml` was byte-identical
+after a set and unset round trip on both Hermes builds, and the user's other servers
+survived. The live files were hashed before and after and did not change.
+**Guard:** `pytest tests/test_install_setup.py tests/test_verified_recovery.py tests/test_installer_gui.py tests/test_developer_routing.py -q`. The release lane passes `--host codex` explicitly so its doctor check still proves a connected host.
+**Lesson:** An installer must target the file the host reads today, not the one it read when the adapter was written. Verify it against the host's current documentation and the installed binary, not against the paths on disk.
+
 ## Cross-bug pattern (extracted to `../lessons.md`)
 
 The five most-recurring rules from the issues above:

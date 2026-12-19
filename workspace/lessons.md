@@ -486,6 +486,14 @@ If a rule becomes structural, move it into source, tool schemas, directives, or 
 
 ---
 
+### Target The Host's Current Config File, Not The One You Remember
+
+- **Trigger:** You are writing an installer or adapter that registers a tool inside a host application (IDE, agent, CLI).
+- **Rule:** Write the file the host reads today, named in its current documentation and confirmed against the installed binary or bundle. Use the host's own CLI, shipped inside the app, when it has one, and never the first copy on `PATH`. Retire old entries from a deprecated file only when Elefante owns them.
+- **Why:** On the maintainer Mac, four of five hosts read a different file than the installer wrote, and `PATH` held a copy older than the app's. A green test suite proved only the paths the tests named.
+- **Proof:** [postmortems/installation.md Issue #30](postmortems/installation.md#issue-30), `tests/test_install_setup.py` (Copilot, Antigravity, Cline, Hermes adapters), and `agents/manifests/ide-integration.yaml` `doc_urls`.
+- **Avoid:** Trusting a path because it exists on this machine, a stale CLI on `PATH`, or a config format from a host's earlier release.
+
 ## Recent Examples
 
 - **BUG-006:** The reusable lesson was not “tool responses were missing a field.” The reusable lesson was “entry routing must be visible at first contact.” See [postmortems/ai-behavior.md](postmortems/ai-behavior.md#issue-6).

@@ -32,9 +32,10 @@ the protocol between the agent and the local memory service. See
 [Configure a host](how-to/configure-ide.md) for compatible hosts and their limits.
 
 Released compatible adapters cover VS Code, Cursor, Kiro, Gemini CLI, Claude
-Code, Codex, OpenClaw, Zed, and Continue. Compatibility is contract-tested; it
-does not mean vendor certification. Preview and community tiers are listed in
-the host guide.
+Code, Codex, OpenClaw, Zed, and Continue. Cline, Hermes Agent, IBM Bob, and
+Antigravity are preview adapters. No host is required: the installer connects
+only the ones you choose. Compatibility is contract-tested; it does not mean
+vendor certification. Preview and community tiers are listed in the host guide.
 
 **What does “project” mean here?** It is a memory-isolation boundary, not a task
 manager. Registering a folder does not scan its files or import its conversations.
