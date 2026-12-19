@@ -54,7 +54,8 @@ try {
         $env:UV_NO_CONFIG = '1'
         $env:UV_CACHE_DIR = Join-Path $scratch 'cache'
 
-        & $uv.FullName python install $PythonVersion --no-bin 1>&2
+        # uv prints progress on stdout; keep stdout clean so the caller reads only the Python path.
+        & $uv.FullName python install $PythonVersion --no-bin | ForEach-Object { [Console]::Error.WriteLine($_) }
         if ($LASTEXITCODE -ne 0) { Fail 'uv could not install Python' }
 
         $python = (& $uv.FullName python find $PythonVersion --managed-python | Select-Object -Last 1)
