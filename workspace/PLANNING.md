@@ -82,7 +82,7 @@ The non-negotiable product shape is:
 
 ---
 
-## §2 Release Contract: v2.16.0 Local Memory Control Loop
+## §2 Release Contract: v2.17.0 Local Memory Control Loop
 
 ### §2.1 Outcome
 
@@ -96,7 +96,7 @@ daily agent surface. It preserves the v2.13 governed-memory contract, adds
 strict project isolation and verified Remember/Correct/Recover operations, and
 does not claim representative Task Intelligence lift.
 
-### §2.2 Included in v2.16.0
+### §2.2 Included in v2.17.0
 
 | Surface | Customer contract |
 |---|---|

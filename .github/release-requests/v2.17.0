@@ -1,0 +1,12 @@
+# Elefante v2.17.0 release authorization
+
+Authorized: 2026-12-19
+Purpose: Publish the lighter embedding runtime (fastembed instead of sentence-transformers and torch), the private-Python installer fallback, the 2 GB disk requirement, and the runtime entry-point import fix.
+Source changes: PR #42, PR #43, PR #44, PR #45, PR #46, PR #47
+
+Publication requirements:
+- v2.17.0 declarations and changelog are synchronized.
+- Quality, dependency audit, and all platform installer builds are green at the exact merge commit.
+- The first-run model download is about 0.2 GB larger than v2.16.0; the changelog states it.
+- The Windows and Linux private-Python paths were verified by CI runners, not on a customer machine; the changelog states it.
+- v2.16.0 remains immutable.
