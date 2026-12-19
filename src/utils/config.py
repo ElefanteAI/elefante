@@ -88,7 +88,7 @@ class MCPServerConfig(BaseModel):
 
 class EmbeddingsConfig(BaseModel):
     """Embedding service configuration"""
-    provider: str = "sentence-transformers"
+    provider: str = "fastembed"
     model: str = "thenlper/gte-base"
     device: str = "cpu"
     batch_size: int = Field(default=32, ge=1, le=128)

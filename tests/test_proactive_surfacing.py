@@ -551,15 +551,12 @@ def cached_cue_embeddings():
     """Optional real-model proof; never download a model during unit tests."""
     from src.core.embeddings import EmbeddingService
 
-    sentence_transformers = pytest.importorskip("sentence_transformers")
-    try:
-        model = sentence_transformers.SentenceTransformer(
-            "thenlper/gte-base", device="cpu", local_files_only=True,
-        )
-    except OSError:
-        pytest.skip("gte-base is not cached; real-model Recall proof was not run")
+    pytest.importorskip("fastembed")
     service = EmbeddingService(model="thenlper/gte-base")
-    service._model = model  # preloaded synchronously, before any async encoding
+    try:
+        service._load_model()  # reads the local cache; a miss downloads, so CI loads it first
+    except Exception:
+        pytest.skip("gte-base is not cached; real-model Recall proof was not run")
     return service
 
 

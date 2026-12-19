@@ -45,7 +45,7 @@ elefante:
 
   # Embedding Service Configuration
   embeddings:
-    provider: "sentence-transformers" # Local-only (no external AI API calls)
+    provider: "fastembed" # Local-only ONNX (no external AI API calls)
     model: "thenlper/gte-base"
     device: "cpu" # Options: cpu, cuda, mps (for Apple Silicon)
     batch_size: 32
