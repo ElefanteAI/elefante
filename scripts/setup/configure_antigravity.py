@@ -1,23 +1,27 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # NAME    : configure_antigravity.py
-# PURPOSE : Write the Antigravity IDE mcp_config.json to wire Elefante as an
-#           MCP server in that IDE. Called by install.py; safe to run standalone.
-# WHEN    : Initial Antigravity IDE setup, or after moving the repo to a new
-#           path (the config embeds the absolute Python path). Re-run if
-#           Antigravity stops seeing Elefante tools after a move or reinstall.
+# PURPOSE : Write Antigravity's global mcp_config.json to wire Elefante as an
+#           MCP server for the Antigravity App, IDE, and CLI. Called by
+#           install.py; safe to run standalone.
+# WHEN    : Initial Antigravity setup, or after moving the repo to a new path
+#           (the config embeds the absolute Python path).
 # USAGE   : python scripts/setup/configure_antigravity.py
-# NOTES   : Writes to ~/.gemini/antigravity/mcp_config.json. If both this and
-#           configure_vscode_bob.py are run, each IDE gets its own config file —
-#           there is no conflict. Safe to re-run; user-owned entries are preserved.
+# NOTES   : Writes ~/.gemini/config/mcp_config.json, the global file the
+#           Antigravity documentation names for all three surfaces. Earlier
+#           releases wrote ~/.gemini/antigravity/mcp_config.json; an entry this
+#           installer wrote there is removed so the server is not listed twice.
+#           Safe to re-run; user-owned entries are preserved.
 # ─────────────────────────────────────────────────────────────────────────────
 """
 Automatic Antigravity MCP Configuration Script
-Configures Antigravity IDE to use Elefante MCP server automatically
+Configures Antigravity to use Elefante MCP server automatically
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import platform
 import sys
 from pathlib import Path
 
@@ -26,11 +30,15 @@ if _SETUP_DIR not in sys.path:
     sys.path.insert(0, _SETUP_DIR)
 
 from install_manifest import (  # noqa: E402
+    is_elefante_runtime_entry,
     is_unchanged_emitted_json_entry,
     record_emitted_json_entry,
+    retire_emitted_json_entry,
     write_json_atomically,
 )
-from host_selection import CUSTOMER_ALWAYS_ALLOW_TOOLS  # noqa: E402
+from host_selection import ANTIGRAVITY_APPS, application_roots  # noqa: E402
+
+ENTRY_PATH = ("mcpServers", "elefante")
 
 
 def _infer_repo_python(elefante_path: Path) -> str:
@@ -42,24 +50,39 @@ def _infer_repo_python(elefante_path: Path) -> str:
         return str(candidate)
     return sys.executable
 
-def get_antigravity_config_path():
-    """Get the path to Antigravity's mcp_config.json"""
-    # Check the standard location provided by the user
-    # /Users/jay/.gemini/antigravity/mcp_config.json
-    # We should make this dynamic for the user "jay"
-    
-    home = Path.home()
-    return home / ".gemini" / "antigravity" / "mcp_config.json"
+def get_antigravity_config_path() -> Path:
+    """Global MCP file shared by the Antigravity App, IDE, and CLI."""
+    return Path.home() / ".gemini" / "config" / "mcp_config.json"
+
+
+def get_legacy_antigravity_config_path() -> Path:
+    """Where releases before the documented-path fix wrote the entry."""
+    return Path.home() / ".gemini" / "antigravity" / "mcp_config.json"
 
 
 def host_is_detected() -> bool:
-    """Return true only when Antigravity has created its user configuration root."""
-    return get_antigravity_config_path().parent.is_dir()
+    """Return true when Antigravity is installed or has a user configuration root."""
+    if get_antigravity_config_path().parent.is_dir():
+        return True
+    if get_legacy_antigravity_config_path().parent.is_dir():
+        return True
+    return any(
+        (Path(root) / name).is_dir()
+        for root in application_roots(Path.home(), platform.system())
+        for name in ANTIGRAVITY_APPS
+    )
 
 
 def configure_mcp(argv: list[str] | None = None):
     """Configure Antigravity to use Elefante MCP server"""
-    
+    parser = argparse.ArgumentParser(description="Configure Antigravity MCP for Elefante")
+    parser.add_argument(
+        "--adopt-legacy-elefante",
+        action="store_true",
+        help="Replace only registrations that structurally identify an older Elefante runtime.",
+    )
+    args = parser.parse_args(argv or [])
+
     print("\n" + "=" * 70)
     print("ELEFANTE - Antigravity MCP Configuration")
     print("=" * 70 + "\n")
@@ -85,8 +108,9 @@ def configure_mcp(argv: list[str] | None = None):
             print(f"Error accessing {config_path}: {e}")
             return False
         
-    # Prepare Elefante config
-    # Use absolute path to the current python executable (in .venv)
+    # Prepare Elefante config. Antigravity asks before running an MCP tool
+    # unless the user adds an allow rule, so no approval list is written here;
+    # the documented schema has no `alwaysAllow` key.
     elefante_config = {
         "command": _infer_repo_python(elefante_path),
         "args": ["-m", "src.mcp.stdio_bridge"],
@@ -100,7 +124,6 @@ def configure_mcp(argv: list[str] | None = None):
             "unbuffer": "true",
         },
         "disabled": False,
-        "alwaysAllow": list(CUSTOMER_ALWAYS_ALLOW_TOOLS),
     }
     
     # Inject config
@@ -112,12 +135,12 @@ def configure_mcp(argv: list[str] | None = None):
     if not isinstance(settings.get("mcpServers"), dict):
         print(f"Error reading {config_path}: mcpServers is not an object. Skipping.")
         return False
-    entry_path = ("mcpServers", "elefante")
-    if "elefante" in settings["mcpServers"] and not is_unchanged_emitted_json_entry(
-        config_path, "antigravity", entry_path
-    ):
-        print("Preserved existing user-managed Antigravity Elefante registration.")
-        return False
+    if "elefante" in settings["mcpServers"]:
+        owned = is_unchanged_emitted_json_entry(config_path, "antigravity", ENTRY_PATH)
+        legacy = is_elefante_runtime_entry(settings["mcpServers"]["elefante"])
+        if not owned and not (args.adopt_legacy_elefante and legacy):
+            print("Preserved existing user-managed Antigravity Elefante registration.")
+            return False
         
     settings["mcpServers"]["elefante"] = elefante_config
     
@@ -130,9 +153,16 @@ def configure_mcp(argv: list[str] | None = None):
         record_emitted_json_entry(
             config_path,
             "antigravity",
-            entry_path,
+            ENTRY_PATH,
             created=not existed_before,
         )
+        if retire_emitted_json_entry(
+            get_legacy_antigravity_config_path(),
+            "antigravity",
+            ENTRY_PATH,
+            adopt_legacy=args.adopt_legacy_elefante,
+        ):
+            print("Removed the Elefante entry from the retired Antigravity path.")
         print(f"Antigravity configured successfully at: {config_path}")
         return True
     except PermissionError:
@@ -146,4 +176,4 @@ def configure_mcp(argv: list[str] | None = None):
         return False
 
 if __name__ == "__main__":
-    configure_mcp()
+    configure_mcp(sys.argv[1:])

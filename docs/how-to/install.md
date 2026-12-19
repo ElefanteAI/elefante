@@ -79,19 +79,17 @@ The installer:
 4. initializes SQLite vectors and Kuzu; private media storage is created on the
    first attachment;
 5. installs the user-level daemon;
-6. requires and configures Codex without overwriting a user-managed entry;
-7. optionally configures only the compatibility-preview hosts selected by the
-   customer;
-8. installs a marked, reversible Recall-routing block for Codex;
-9. verifies the daemon, real stdio bridge, certified Codex connection, Recall
-   annotations, and one bounded read-only Recall probe; optional preview
-   failures are reported but do not block customer readiness;
-10. proves one generated project-scoped memory through the real Recall path,
+6. connects only the agent hosts you selected, without overwriting a
+   user-managed entry (no host is required);
+7. for Codex, installs a marked, reversible Recall-routing block;
+8. verifies the daemon, the real stdio bridge, every connection you selected,
+   Recall annotations, and one bounded read-only Recall probe;
+9. proves one generated project-scoped memory through the real Recall path,
    removes it, verifies that it is gone, and creates a verified local backup.
 
 Rerunning the same installer repairs the runtime and preserves the durable data
-root. A compatibility-preview host is connected only when explicitly selected;
-it does not become part of the certified support lane.
+root. A host is connected only when you select it, and rerunning the installer
+is how you add another one later.
 
 After installation, open Elefante Home directly at
 `http://localhost:8000`. The local daemon owns this loopback-only page and
@@ -197,10 +195,10 @@ Run the read-only doctor if the host does not answer correctly:
 ```
 
 A healthy customer candidate reports `ready=true`, `customer_ready=true`, a
-matching build identity, a healthy loopback daemon, a verified Codex connection
-and Recall path, and explicit preview-host coverage. An uncovered preview does
-not fail the required Codex validation. `doctor` is read-only: it does not start services,
-rewrite host configuration, migrate data, or repair the installation.
+matching build identity, a healthy loopback daemon, at least one verified agent
+connection, and a working Recall path. A detected host you chose not to connect
+is listed but never fails readiness. `doctor` is read-only: it does not start
+services, rewrite host configuration, migrate data, or repair the installation.
 
 To print the installed package version without relying on a document header:
 
@@ -222,23 +220,24 @@ Set-Location "$env:LOCALAPPDATA\Elefante\app\current"
 
 The supported installer has ownership-safe, contract-tested adapters for:
 
-- VS Code Copilot
+- VS Code with Copilot (writes `~/.copilot/mcp-config.json`)
+- Cline in VS Code (writes `~/.cline/data/settings/cline_mcp_settings.json`)
+- Hermes Agent (runs the Hermes CLI bundled in the app)
+- Codex in the ChatGPT app (runs the Codex CLI bundled in the app)
+- Antigravity App, IDE, and CLI (writes `~/.gemini/config/mcp_config.json`)
 - Claude Code
 - Cursor
 - Kiro
 - Continue
 - Zed
 - Gemini CLI
-- Codex
 - OpenClaw
 
-For the supported release workflow, Codex is the required validation target.
-All other adapters are optional compatibility previews and cannot make the
-customer installation ready by themselves. Adapter coverage says nothing about
-task quality. IBM Bob and
-Antigravity remain preview integrations. Agent Zero is a documented community
-path. See [Configure a host](configure-ide.md) for exact status and manual
-fallbacks.
+No host is required. The installer lists the hosts it finds on your computer,
+ticks them, and connects only the ones you leave ticked. Adapter coverage says
+nothing about task quality. Cline, Hermes, IBM Bob, and Antigravity remain
+preview integrations. Agent Zero is a documented community path. See
+[Configure a host](configure-ide.md) for exact status and manual fallbacks.
 
 ## 6. If installation fails
 

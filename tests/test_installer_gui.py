@@ -247,12 +247,12 @@ def test_native_installer_and_python_engine_share_host_ids():
 
     for host in host_module.SUPPORTED_HOSTS:
         assert f'id: "{host}"' in swift_source
-    assert 'let isCertified = host.id == "codex"' in swift_source
-    assert 'button.isEnabled = host.detected && !isCertified' in swift_source
+    # No agent is required: every detected host is ticked and can be unticked.
+    assert 'let isCertified = host.id == "codex"' not in swift_source
+    assert "button.state = host.detected ? .on : .off" in swift_source
+    assert "no agent is required" in swift_source
+    assert 'selectedHosts.contains("codex")' not in swift_source
     assert 'processArguments.append(contentsOf: ["--host", host])' in swift_source
-    assert "Codex is the first certified connection and is required" in swift_source
-    assert "Optional host failures do not block the certified setup" in swift_source
-    assert 'selectedHosts.contains("codex")' in swift_source
     assert "Backups:" in swift_source
     assert '"--print-managed-backup-path"' in swift_source
     assert '"--describe-operation"' in swift_source

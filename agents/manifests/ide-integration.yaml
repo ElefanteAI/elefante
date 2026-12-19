@@ -39,18 +39,22 @@ surfaces:
         status: configured
         installer_writes: false
     user_home:
+      - path: ~/.copilot/mcp-config.json
+        platform: all
+        purpose: VS Code Copilot-harness MCP server registration (key mcpServers)
+        installer_writes: true
       - path: ~/Library/Application Support/Code/User/mcp.json
         platform: macos
-        purpose: VS Code MCP server registration
-        installer_writes: true
+        purpose: Deprecated Local-harness file; an installer-written entry is removed
+        installer_writes: false
       - path: '%APPDATA%\Code\User\mcp.json'
         platform: windows
-        purpose: VS Code MCP server registration
-        installer_writes: true
+        purpose: Deprecated Local-harness file; an installer-written entry is removed
+        installer_writes: false
       - path: ~/.config/Code/User/mcp.json
         platform: linux
-        purpose: VS Code MCP server registration
-        installer_writes: true
+        purpose: Deprecated Local-harness file; an installer-written entry is removed
+        installer_writes: false
     skill_paths:
       project:
         - .github/skills/
@@ -65,11 +69,16 @@ surfaces:
       reference: docs/how-to/configure-ide.md
       install_authority: scripts/setup/configure_vscode_bob.py
     doc_urls:
-      - https://docs.github.com/en/copilot/customizing-copilot/about-customizing-github-copilot-chat-responses
-      - https://code.visualstudio.com/docs/copilot/copilot-chat
-    last_verified: 2026-04-18
+      - https://code.visualstudio.com/docs/agents/reference/mcp-configuration
+      - https://code.visualstudio.com/docs/agents/run/agent-harnesses
+    last_verified: 2026-12-19
     verified_doc_hash: pending  # Refreshed by integration-inspector before a release cut
     status: compatible
+    notes: |
+      The Copilot harness reads ~/.copilot/mcp-config.json (or
+      $COPILOT_HOME/mcp-config.json) with a top-level mcpServers object. The
+      editor-managed mcp.json is the deprecated Local harness, scheduled for
+      removal in February 2027, so the installer no longer writes it.
 
   - id: claude-code
     kind: cli-agent
@@ -248,6 +257,10 @@ surfaces:
 
   - id: cline
     kind: vscode-extension
+    user_home:
+      - path: ~/.cline/data/settings/cline_mcp_settings.json
+        purpose: Cline MCP server registration (key mcpServers; disabled flag)
+        installer_writes: true
     skill_paths:
       project:
         - .clinerules/*
@@ -256,10 +269,19 @@ surfaces:
         - ~/Documents/Cline/Rules/
       format: plain-md-or-txt
     documentation:
-      install_authority: planned
-    last_verified: 2026-04-18
-    status: planned
-    notes: Phase 3 surface (extension-managed; instruction-doc emission rather than file emission).
+      reference: docs/how-to/configure-ide.md
+      install_authority: scripts/setup/configure_cursor_kiro.py
+    doc_urls:
+      - https://docs.cline.bot/mcp/adding-and-configuring-servers
+    last_verified: 2026-12-19
+    verified_doc_hash: pending
+    status: partial
+    notes: |
+      The installer writes only the mcpServers.elefante entry in Cline's MCP
+      settings file and records exact-entry ownership for safe uninstall. Cline
+      documents this path for its CLI; that the VS Code extension reads the same
+      file was observed on one installation, so this stays Preview. Rule-file
+      injection (.clinerules) is not written by the installer.
 
   - id: roo
     kind: vscode-extension
@@ -388,19 +410,26 @@ surfaces:
   - id: antigravity
     kind: ide
     user_home:
-      - path: ~/.gemini/antigravity/mcp_config.json
-        purpose: Antigravity MCP server registration
+      - path: ~/.gemini/config/mcp_config.json
+        purpose: Antigravity MCP server registration (App, IDE, and CLI share it)
         installer_writes: true
+      - path: ~/.gemini/antigravity/mcp_config.json
+        purpose: Retired path from earlier releases; an installer-written entry is removed
+        installer_writes: false
     documentation:
       reference: docs/how-to/configure-ide.md
       install_authority: scripts/setup/configure_antigravity.py
-    last_verified: 2026-08-05
+    doc_urls:
+      - https://antigravity.google/docs/mcp
+    last_verified: 2026-12-19
     verified_doc_hash: pending
     status: partial
     notes: |
-      The installer detects the existing Antigravity directory and writes an
-      ownership-tracked MCP entry. Full external host-lifecycle certification
-      is incomplete, so this remains Preview.
+      The installer writes the global file the Antigravity documentation names
+      for the App, IDE, and CLI, and records exact-entry ownership. Antigravity
+      asks before running an MCP tool unless the user adds an allow rule, so no
+      approval list is written. Full external host-lifecycle certification is
+      incomplete, so this remains Preview.
 
   - id: codex
     kind: cli-agent
@@ -463,6 +492,28 @@ surfaces:
       bridge. Its native CLI preserves the host-owned registry and Elefante
       fingerprints only the exact registration it creates. It is compatible,
       not certified, until an external host lifecycle run is available.
+
+  - id: hermes
+    kind: cli-agent
+    user_home:
+      - path: ~/.hermes/config.yaml
+        purpose: Hermes Agent MCP registration (mcp_servers.elefante), written only through hermes config set
+        installer_writes: true
+    documentation:
+      reference: docs/how-to/configure-ide.md
+      install_authority: scripts/setup/configure_cli_agents.py
+    doc_urls:
+      - https://hermesagent.com/docs/user-guide/features/mcp
+    last_verified: 2026-12-19
+    verified_doc_hash: pending
+    status: partial
+    notes: |
+      The installer never edits config.yaml itself. It runs the Hermes CLI that
+      ships inside Hermes Agent.app (falling back to the one on PATH) and
+      fingerprints `hermes config get mcp_servers.elefante` before it may remove
+      the entry. A set/unset round trip returned the user's config.yaml byte for
+      byte on both installed Hermes builds. Preview until a host-driven
+      lifecycle run exists.
 
   - id: agent-zero
     kind: container-capable-agent-runtime

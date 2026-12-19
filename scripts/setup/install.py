@@ -142,7 +142,6 @@ from install_manifest import (  # noqa: E402
 from host_selection import (  # noqa: E402
     CLI_HOSTS,
     ADDITIONAL_HOSTS,
-    CERTIFIED_CUSTOMER_HOSTS,
     HOST_LABELS,
     JSON_HOSTS,
     SUPPORTED_HOSTS,
@@ -275,12 +274,10 @@ def installation_host_plan(
 ) -> tuple[set[str] | None, set[str]]:
     """Select adapters and readiness requirements for one installation scope."""
     if installation_scope == "customer":
-        # Codex is the first certified customer lane. Explicitly selected
-        # detected adapters remain available as compatibility previews, but
-        # they do not expand the readiness/support promise.
+        # A customer connects exactly the hosts they chose; nothing else is
+        # touched. Every chosen host must verify, and no host is mandatory.
         selected = set(requested_hosts or ())
-        selected.update(CERTIFIED_CUSTOMER_HOSTS)
-        return selected, set(CERTIFIED_CUSTOMER_HOSTS)
+        return selected, set(selected)
     selected = None if requested_hosts is None else set(requested_hosts)
     return selected, set(requested_hosts or detected_hosts)
 
@@ -1981,8 +1978,8 @@ def main():
             HOST_LABELS[host] for host in unavailable_certified_hosts
         )
         print(
-            "ERROR: The certified Elefante setup requires this installed host: "
-            f"{labels}. Install it, then run the official package again."
+            "ERROR: You selected a host that is not installed on this computer: "
+            f"{labels}. Install it or deselect it, then run the official package again."
         )
         raise SystemExit(1)
     existing_runtime = read_runtime_installation()
@@ -2030,15 +2027,17 @@ def main():
     logger.log(f"  Source:      {str(runtime_provenance['source_commit'])[:12]}")
     logger.log(f"  Projects:    {project_setup['target_mode']}")
     if args.installation_scope == "customer":
-        optional_hosts = selected_hosts.difference(CERTIFIED_CUSTOMER_HOSTS)
-        logger.log("  Certified host: Codex")
-        if optional_hosts:
+        if selected_hosts:
             labels = ", ".join(
                 HOST_LABELS[host]
                 for host in SUPPORTED_HOSTS
-                if host in optional_hosts
+                if host in selected_hosts
             )
-            logger.log(f"  Compatibility previews: {labels}")
+            logger.log(f"  Agent hosts: {labels}")
+        else:
+            logger.log(
+                "  Agent hosts: none selected (rerun the installer to connect one later)"
+            )
     elif selected_hosts is None:
         logger.log("  Agent hosts: all detected compatible hosts")
     else:
@@ -2288,7 +2287,7 @@ def main():
             state_tracker.start_stage(
                 "4",
                 "IDE Configuration",
-                "Configuring Codex and selected compatibility previews",
+                "Connecting the agent hosts you selected",
             )
             ide_detail = ""
             try:
@@ -2311,7 +2310,12 @@ def main():
                 antigravity_success = False
                 antigravity_selected = selected_hosts is not None and "antigravity" in selected_hosts
                 if antigravity_selected or (selected_hosts is None and antigravity_is_detected()):
-                    antigravity_success = configure_antigravity([])
+                    antigravity_args = (
+                        ["--adopt-legacy-elefante"]
+                        if args.installation_scope == "customer"
+                        else []
+                    )
+                    antigravity_success = configure_antigravity(antigravity_args)
 
                 additional_hosts = {}
                 if json_selection is None or json_selection:
@@ -2407,7 +2411,7 @@ def main():
                     labels = ", ".join(
                         HOST_LABELS[host] for host in required_cli_failures
                     )
-                    ide_detail = f"Certified CLI integration failed: {labels}"
+                    ide_detail = f"Selected CLI integration failed: {labels}"
                     logger.log(f"ERROR: {ide_detail}")
                     if args.installation_scope == "customer":
                         state_tracker.fail_stage("4", "IDE Configuration", ide_detail)
@@ -2416,14 +2420,14 @@ def main():
                         state_tracker.warn_stage("4", "IDE Configuration", ide_detail)
                 elif uncovered_hosts:
                     labels = ", ".join(HOST_LABELS[host] for host in uncovered_hosts)
-                    ide_detail = f"Certified host not verified: {labels}"
+                    ide_detail = f"Selected host not verified: {labels}"
                     logger.log(f"ERROR: {ide_detail}")
                     logger.log(
                         "   Elefante will not claim customer readiness until "
-                        "the certified Codex connection is verified."
+                        "every selected host connection is verified."
                     )
                     logger.log(
-                        "   Install or repair Codex, then re-run the official package."
+                        "   Fix the host listed above, then re-run the official package."
                     )
                     if args.installation_scope == "customer":
                         state_tracker.fail_stage("4", "IDE Configuration", ide_detail)

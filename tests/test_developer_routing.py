@@ -135,13 +135,14 @@ def test_host_auto_allow_contract_matches_customer_tool_surface() -> None:
     configured = set(namespace["CUSTOMER_ALWAYS_ALLOW_TOOLS"])
 
     assert configured == expected_tools
-    for path in (
-        "scripts/setup/configure_antigravity.py",
-        "scripts/setup/configure_vscode_bob.py",
-    ):
-        source = _read(path)
-        assert "CUSTOMER_ALWAYS_ALLOW_TOOLS" in source, path
-        assert '"alwaysAllow": list(CUSTOMER_ALWAYS_ALLOW_TOOLS)' in source, path
+    # Only hosts whose documented schema has an approval list receive one.
+    # Antigravity's schema has none (it asks per tool unless the user adds a
+    # rule), so its adapter must not write an unrecognised key.
+    source = _read("scripts/setup/configure_vscode_bob.py")
+    assert "CUSTOMER_ALWAYS_ALLOW_TOOLS" in source
+    assert '"alwaysAllow": list(CUSTOMER_ALWAYS_ALLOW_TOOLS)' in source
+    antigravity = _read("scripts/setup/configure_antigravity.py")
+    assert '"alwaysAllow"' not in antigravity
 
 
 def test_self_protocol_browser_stub_is_platform_neutral() -> None:

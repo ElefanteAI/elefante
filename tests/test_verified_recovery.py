@@ -459,24 +459,45 @@ async def test_health_rejects_unknown_agent_labels_and_requires_recall(tmp_path)
 
 
 @pytest.mark.asyncio
-async def test_health_does_not_treat_a_compatibility_preview_as_certified(tmp_path):
+async def test_health_counts_any_verified_host_as_a_connected_agent(tmp_path):
     from scripts.lifecycle.backup_elefante_data import create_backup
 
     data_dir = tmp_path / "home" / "data"
     _write_managed_data(data_dir)
     create_backup(data_dir, tmp_path / "home" / "backups")
 
-    async def preview_only_report():
+    async def cursor_only_report():
         return _doctor_report(verified_hosts=["cursor"])
 
     health = await _service(
         tmp_path,
-        health_inspector=preview_only_report,
+        health_inspector=cursor_only_report,
     ).check_health()
 
-    assert health.state == "NEEDS_ATTENTION"
-    assert health.next_action == "repair"
+    # No host is mandatory: one verified connection is enough.
+    assert health.state == "READY"
     assert health.connected_agents == ("Cursor",)
+    assert "certified_agent_missing" not in health.diagnostic_codes
+    assert next(
+        check for check in health.checks if check.name == "agent_connection"
+    ).passed is True
+
+
+@pytest.mark.asyncio
+async def test_health_needs_at_least_one_verified_host(tmp_path):
+    from scripts.lifecycle.backup_elefante_data import create_backup
+
+    data_dir = tmp_path / "home" / "data"
+    _write_managed_data(data_dir)
+    create_backup(data_dir, tmp_path / "home" / "backups")
+
+    async def no_host_report():
+        return _doctor_report(verified_hosts=[])
+
+    health = await _service(tmp_path, health_inspector=no_host_report).check_health()
+
+    assert health.state == "NEEDS_ATTENTION"
+    assert health.connected_agents == ()
     assert "certified_agent_missing" in health.diagnostic_codes
     assert next(
         check for check in health.checks if check.name == "agent_connection"

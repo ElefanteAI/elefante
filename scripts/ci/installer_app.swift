@@ -334,7 +334,7 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             HostOption(
                 id: "codex",
                 title: "Codex",
-                detected: commandExists(["codex"]) || pathExists(".codex")
+                detected: appExists(["ChatGPT.app"]) || commandExists(["codex"]) || pathExists(".codex")
             ),
             HostOption(
                 id: "openclaw",
@@ -351,7 +351,9 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             HostOption(
                 id: "antigravity",
                 title: "Antigravity",
-                detected: appExists(["Antigravity.app"]) || pathExists(".gemini/antigravity")
+                detected: appExists(["Antigravity.app", "Antigravity IDE.app"])
+                    || pathExists(".gemini/config")
+                    || pathExists(".gemini/antigravity")
             ),
             HostOption(
                 id: "zed",
@@ -364,6 +366,16 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 title: "Continue",
                 detected: pathExists(".continue") || commandExists(["cn"])
             ),
+            HostOption(
+                id: "cline",
+                title: "Cline",
+                detected: pathExists(".cline")
+            ),
+            HostOption(
+                id: "hermes",
+                title: "Hermes Agent",
+                detected: appExists(["Hermes Agent.app"]) || commandExists(["hermes"])
+            ),
         ]
     }
 
@@ -374,12 +386,12 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         cardStack.alignment = .leading
 
         cardStack.addArrangedSubview(makeLabel(
-            "Connect Elefante to Codex",
+            "Connect Elefante to your agents",
             font: .systemFont(ofSize: 15, weight: .semibold),
             color: .labelColor
         ))
         cardStack.addArrangedSubview(makeLabel(
-            "Codex is the first certified connection and is required. Other detected hosts are optional compatibility previews that use the same private local memory.",
+            "Elefante found these agents on this Mac and ticked them for you. Untick any you do not want connected; no agent is required. Every connection uses the same private local memory, and you can run this installer again to add one later.",
             font: .systemFont(ofSize: 12, weight: .regular),
             color: .secondaryLabelColor,
             wrapping: true
@@ -398,20 +410,15 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     target: nil,
                     action: nil
                 )
-                let isCertified = host.id == "codex"
-                button.state = isCertified && host.detected ? .on : .off
-                button.isEnabled = host.detected && !isCertified
+                button.state = host.detected ? .on : .off
+                button.isEnabled = host.detected
                 button.font = .systemFont(
                     ofSize: 12,
-                    weight: isCertified && host.detected ? .semibold : .regular
+                    weight: host.detected ? .semibold : .regular
                 )
-                button.toolTip = isCertified
-                    ? host.detected
-                        ? "Codex is required and selected for the certified setup"
-                        : "Install Codex before running the certified setup"
-                    : host.detected
-                        ? "Optional compatibility preview; select to connect it"
-                        : "Install this host first, then run Elefante again"
+                button.toolTip = host.detected
+                    ? "Detected on this Mac; untick to leave it unchanged"
+                    : "Not found on this Mac. Install it, then run Elefante again"
                 button.translatesAutoresizingMaskIntoConstraints = false
                 button.widthAnchor.constraint(equalToConstant: 255).isActive = true
                 hostButtons[host.id] = button
@@ -427,7 +434,7 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         cardStack.addArrangedSubview(grid)
 
         cardStack.addArrangedSubview(makeLabel(
-            "Codex defines release readiness. Optional host failures do not block the certified setup.",
+            "Elefante only changes the agents you leave ticked, and it can remove its own entry again without touching anything else in their settings.",
             font: .systemFont(ofSize: 11, weight: .medium),
             color: accentColor,
             wrapping: true
@@ -1229,10 +1236,6 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let selectedHosts = selectedHostIDs()
         let retainedRollbackToken = requestedRetainedRollbackToken
         let uninstallToken = requestedUninstallToken
-        if uninstallToken == nil && !selectedHosts.contains("codex") {
-            setStatus("Install Codex before running the certified Elefante setup", color: errorColor)
-            return
-        }
         if uninstallToken != nil {
             activeOperation = "Uninstall"
         } else if retainedRollbackToken != nil {
@@ -1279,13 +1282,10 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             for line in renderInstallArtifactPaths() {
                 appendLine(line, color: .secondaryLabelColor)
             }
-            let previewHosts = selectedHosts.filter { $0 != "codex" }
             appendLine(
-                "Certified host: Codex" + (
-                    previewHosts.isEmpty
-                        ? ""
-                        : "; compatibility previews: \(previewHosts.joined(separator: ", "))"
-                ),
+                selectedHosts.isEmpty
+                    ? "Agents: none selected (run the installer again to connect one later)"
+                    : "Agents: " + selectedHosts.joined(separator: ", "),
                 color: .secondaryLabelColor
             )
             if activeOperation == "Install" {

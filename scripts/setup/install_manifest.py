@@ -550,6 +550,44 @@ def forget_emitted_file(path: Path, home: Path | None = None) -> None:
         target.unlink(missing_ok=True)
 
 
+def retire_emitted_json_entry(
+    path: Path,
+    surface: str,
+    entry_path: tuple[str, ...],
+    *,
+    home: Path | None = None,
+    adopt_legacy: bool = False,
+) -> bool:
+    """Remove an Elefante entry from a configuration location a host deprecated.
+
+    Hosts move their user configuration between releases. When the adapter now
+    writes the new location, an entry this installer wrote to the old one would
+    show up twice. Only an unchanged installer-owned entry is removed; with
+    ``adopt_legacy`` an older Elefante runtime entry that predates ownership
+    tracking is removed too. Anything else in the file is preserved.
+    """
+    if not path.exists():
+        return False
+    owned = is_unchanged_emitted_json_entry(path, surface, entry_path, home=home)
+    if owned:
+        details = _load_manifest(manifest_path(home))["files"][str(path.resolve())]
+    elif adopt_legacy:
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return False
+        if not is_elefante_runtime_entry(_json_entry(document, list(entry_path))):
+            return False
+        details = {"entry_path": list(entry_path), "created": False}
+    else:
+        return False
+    if not _remove_json_entry(path, details, True):
+        return False
+    if owned:
+        forget_emitted_file(path, home)
+    return True
+
+
 def clear_runtime_installation(home: Path | None = None) -> None:
     """Forget runtime identity after a complete manifest-owned uninstall."""
     target = manifest_path(home)

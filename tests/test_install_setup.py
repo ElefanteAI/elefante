@@ -1130,7 +1130,7 @@ def test_doctor_cli_uses_readiness_for_its_exit_code_and_json_output(monkeypatch
     assert __import__("json").loads(capsys.readouterr().out)["diagnostics"] == ["daemon_unreachable"]
 
 
-def test_doctor_reports_uncovered_preview_without_failing_certified_lane(tmp_path):
+def test_doctor_reports_uncovered_host_without_failing_a_connected_one(tmp_path):
     module = _load_module(ROOT / "scripts/lifecycle/doctor.py", "doctor_host_coverage_module")
     repo = tmp_path / "repo"
     (repo / ".venv" / "bin").mkdir(parents=True)
@@ -1162,8 +1162,10 @@ def test_doctor_reports_uncovered_preview_without_failing_certified_lane(tmp_pat
         "detected": ["codex", "cursor"],
         "verified": ["codex"],
         "uncovered": ["cursor"],
-        "certified_required": ["codex"],
-        "certified_verified": ["codex"],
+        # No host is mandatory, so nothing is "required"; a detected host the
+        # customer did not connect is reported, but never fails readiness.
+        "certified_required": [],
+        "certified_verified": [],
         "certified_uncovered": [],
         "compatibility_uncovered": ["cursor"],
     }
@@ -1172,65 +1174,71 @@ def test_doctor_reports_uncovered_preview_without_failing_certified_lane(tmp_pat
 
 def test_vscode_adapter_uses_transport_only_bridge(tmp_path):
     module = _load_module(ROOT / "scripts/setup/configure_vscode_bob.py", "vscode_bridge_module")
-    target = tmp_path / "mcp.json"
+    target = tmp_path / "mcp-config.json"
 
-    assert module.configure_vscode_mcp_json(
+    assert module.configure_copilot_mcp_config(
         target, tmp_path, "/tmp/python", manifest_home=tmp_path / "home"
     )
-    server = __import__("json").loads(target.read_text(encoding="utf-8"))["servers"]["elefante"]
+    document = __import__("json").loads(target.read_text(encoding="utf-8"))
+    # The Copilot harness reads `mcpServers`; the deprecated editor file used `servers`.
+    assert "servers" not in document
+    server = document["mcpServers"]["elefante"]
+    assert server["type"] == "stdio"
     assert server["args"] == ["-m", "src.mcp.stdio_bridge"]
     assert server["env"]["ELEFANTE_DAEMON_URL"] == "http://127.0.0.1:8765/mcp/"
+    assert server["env"]["ELEFANTE_CLIENT_TOOL"] == "vscode-copilot"
+    assert server["tools"] == ["*"]
 
 
 def test_vscode_adapter_requires_explicit_manifest_home(tmp_path):
     module = _load_module(ROOT / "scripts/setup/configure_vscode_bob.py", "vscode_manifest_scope_module")
 
     with pytest.raises(TypeError, match="manifest_home"):
-        module.configure_vscode_mcp_json(tmp_path / "mcp.json", tmp_path, "/tmp/python")
+        module.configure_copilot_mcp_config(tmp_path / "mcp-config.json", tmp_path, "/tmp/python")
 
-    assert not (tmp_path / "mcp.json").exists()
+    assert not (tmp_path / "mcp-config.json").exists()
 
 
 def test_vscode_adapter_preserves_a_user_owned_elefante_entry(tmp_path):
     module = _load_module(ROOT / "scripts/setup/configure_vscode_bob.py", "vscode_ownership_module")
-    target = tmp_path / "mcp.json"
+    target = tmp_path / "mcp-config.json"
     home = tmp_path / "home"
-    original = {"servers": {"elefante": {"command": "user"}}}
+    original = {"mcpServers": {"elefante": {"command": "user"}}}
     target.write_text(__import__("json").dumps(original), encoding="utf-8")
 
-    assert not module.configure_vscode_mcp_json(target, tmp_path, "/tmp/python", manifest_home=home)
+    assert not module.configure_copilot_mcp_config(target, tmp_path, "/tmp/python", manifest_home=home)
     assert __import__("json").loads(target.read_text(encoding="utf-8")) == original
     assert not (home / ".elefante" / "install-manifest.json").exists()
 
 
 def test_customer_vscode_adapter_adopts_a_legacy_elefante_runtime(tmp_path):
     module = _load_module(ROOT / "scripts/setup/configure_vscode_bob.py", "vscode_legacy_module")
-    target = tmp_path / "mcp.json"
+    target = tmp_path / "mcp-config.json"
     home = tmp_path / "home"
     target.write_text(
-        '{"servers":{"elefante":{"command":"/old/python","args":["-m","src.mcp.server"]}}}',
+        '{"mcpServers":{"elefante":{"command":"/old/python","args":["-m","src.mcp.server"]}}}',
         encoding="utf-8",
     )
 
-    assert module.configure_vscode_mcp_json(
+    assert module.configure_copilot_mcp_config(
         target,
         tmp_path / "stable",
         "/stable/python",
         manifest_home=home,
         adopt_legacy=True,
     )
-    entry = __import__("json").loads(target.read_text(encoding="utf-8"))["servers"]["elefante"]
+    entry = __import__("json").loads(target.read_text(encoding="utf-8"))["mcpServers"]["elefante"]
     assert entry["command"] == "/stable/python"
     assert entry["args"] == ["-m", "src.mcp.stdio_bridge"]
 
 
 def test_customer_vscode_adapter_does_not_adopt_a_foreign_named_server(tmp_path):
     module = _load_module(ROOT / "scripts/setup/configure_vscode_bob.py", "vscode_foreign_module")
-    target = tmp_path / "mcp.json"
-    original = {"servers": {"elefante": {"command": "user", "args": ["serve"]}}}
+    target = tmp_path / "mcp-config.json"
+    original = {"mcpServers": {"elefante": {"command": "user", "args": ["serve"]}}}
     target.write_text(__import__("json").dumps(original), encoding="utf-8")
 
-    assert not module.configure_vscode_mcp_json(
+    assert not module.configure_copilot_mcp_config(
         target,
         tmp_path / "stable",
         "/stable/python",
@@ -1238,6 +1246,65 @@ def test_customer_vscode_adapter_does_not_adopt_a_foreign_named_server(tmp_path)
         adopt_legacy=True,
     )
     assert __import__("json").loads(target.read_text(encoding="utf-8")) == original
+
+
+def test_vscode_adapter_targets_the_copilot_file_and_honours_copilot_home(monkeypatch, tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_vscode_bob.py", "vscode_copilot_home_module")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("COPILOT_HOME", raising=False)
+    assert module.get_copilot_config_path() == tmp_path / ".copilot" / "mcp-config.json"
+    monkeypatch.setenv("COPILOT_HOME", str(tmp_path / "elsewhere"))
+    assert module.get_copilot_config_path() == tmp_path / "elsewhere" / "mcp-config.json"
+
+
+def _vscode_darwin(monkeypatch, module, home):
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("COPILOT_HOME", raising=False)
+    monkeypatch.setattr(module.os, "name", "posix")
+    monkeypatch.setattr(module.os, "uname", lambda: type("Uname", (), {"sysname": "Darwin"})())
+    legacy_dir = home / "Library" / "Application Support" / "Code" / "User"
+    legacy_dir.mkdir(parents=True)
+    return legacy_dir / "mcp.json"
+
+
+def test_vscode_adapter_retires_only_its_own_entry_from_the_deprecated_file(monkeypatch, tmp_path):
+    """An old install wrote `servers.elefante` to mcp.json; the new write must not leave a duplicate."""
+    module = _load_module(ROOT / "scripts/setup/configure_vscode_bob.py", "vscode_retire_module")
+    manifest = _load_module(ROOT / "scripts/setup/install_manifest.py", "vscode_retire_manifest")
+    home = tmp_path / "home"
+    legacy = _vscode_darwin(monkeypatch, module, home)
+    legacy.write_text(
+        json.dumps(
+            {
+                "servers": {
+                    "other": {"command": "other"},
+                    "elefante": {"command": "/old/python", "args": ["-m", "src.mcp.stdio_bridge"]},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    manifest.record_emitted_json_entry(
+        legacy, "vscode-copilot", ("servers", "elefante"), created=False, home=home
+    )
+
+    assert module.configure_mcp(["--host", "vscode-copilot"])
+
+    new = json.loads((home / ".copilot" / "mcp-config.json").read_text(encoding="utf-8"))
+    assert "elefante" in new["mcpServers"]
+    assert json.loads(legacy.read_text(encoding="utf-8")) == {"servers": {"other": {"command": "other"}}}
+
+
+def test_vscode_adapter_leaves_a_user_edited_deprecated_entry_alone(monkeypatch, tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_vscode_bob.py", "vscode_keep_module")
+    home = tmp_path / "home"
+    legacy = _vscode_darwin(monkeypatch, module, home)
+    original = {"servers": {"elefante": {"command": "my-own-server", "args": ["serve"]}}}
+    legacy.write_text(json.dumps(original), encoding="utf-8")
+
+    assert module.configure_mcp(["--host", "vscode-copilot", "--adopt-legacy-elefante"])
+
+    assert json.loads(legacy.read_text(encoding="utf-8")) == original
 
 
 def test_host_selection_keeps_adapter_families_isolated():
@@ -1277,16 +1344,77 @@ def test_antigravity_adapter_preserves_a_user_owned_elefante_entry(monkeypatch, 
     assert __import__("json").loads(target.read_text(encoding="utf-8")) == original
 
 
-def test_antigravity_adapter_writes_atomically_without_an_untracked_backup(monkeypatch, tmp_path):
+def test_antigravity_adapter_writes_the_documented_global_file_without_a_backup(monkeypatch, tmp_path):
     module = _load_module(ROOT / "scripts/setup/configure_antigravity.py", "antigravity_clean_write_module")
     home = tmp_path / "home"
-    target = home / ".gemini" / "antigravity" / "mcp_config.json"
+    home.mkdir()
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setattr(module, "get_antigravity_config_path", lambda: target)
+
+    # The documented global file for the App, IDE, and CLI, not the old path.
+    assert module.get_antigravity_config_path() == home / ".gemini" / "config" / "mcp_config.json"
+    assert module.configure_mcp([])
+
+    target = home / ".gemini" / "config" / "mcp_config.json"
+    entry = json.loads(target.read_text(encoding="utf-8"))["mcpServers"]["elefante"]
+    assert entry["args"] == ["-m", "src.mcp.stdio_bridge"]
+    assert entry["env"]["ELEFANTE_CLIENT_TOOL"] == "antigravity"
+    # Antigravity's documented schema has no approval list; it must not be written.
+    assert "alwaysAllow" not in entry
+    assert not target.with_suffix(".json.bak").exists()
+    assert not (home / ".gemini" / "antigravity" / "mcp_config.json").exists()
+
+
+def test_antigravity_adapter_retires_its_entry_from_the_old_path(monkeypatch, tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_antigravity.py", "antigravity_retire_module")
+    manifest = _load_module(ROOT / "scripts/setup/install_manifest.py", "antigravity_retire_manifest")
+    home = tmp_path / "home"
+    old = home / ".gemini" / "antigravity" / "mcp_config.json"
+    old.parent.mkdir(parents=True)
+    old.write_text(
+        json.dumps({"mcpServers": {"other": {"command": "other"}, "elefante": {"command": "/old/python", "args": ["-m", "src.mcp.stdio_bridge"]}}}),
+        encoding="utf-8",
+    )
+    manifest.record_emitted_json_entry(
+        old, "antigravity", ("mcpServers", "elefante"), created=False, home=home
+    )
+    monkeypatch.setenv("HOME", str(home))
 
     assert module.configure_mcp([])
-    assert target.is_file()
-    assert not target.with_suffix(".json.bak").exists()
+
+    assert json.loads(old.read_text(encoding="utf-8")) == {"mcpServers": {"other": {"command": "other"}}}
+    assert (home / ".gemini" / "config" / "mcp_config.json").is_file()
+
+
+def test_antigravity_adapter_keeps_a_user_edited_old_entry(monkeypatch, tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_antigravity.py", "antigravity_keep_old_module")
+    home = tmp_path / "home"
+    old = home / ".gemini" / "antigravity" / "mcp_config.json"
+    old.parent.mkdir(parents=True)
+    original = {"mcpServers": {"elefante": {"command": "my-own", "args": ["serve"]}}}
+    old.write_text(json.dumps(original), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+
+    assert module.configure_mcp(["--adopt-legacy-elefante"])
+
+    assert json.loads(old.read_text(encoding="utf-8")) == original
+
+
+def test_antigravity_adapter_adopts_a_legacy_runtime_only_when_asked(monkeypatch, tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_antigravity.py", "antigravity_adopt_module")
+    home = tmp_path / "home"
+    target = home / ".gemini" / "config" / "mcp_config.json"
+    target.parent.mkdir(parents=True)
+    legacy = {"mcpServers": {"elefante": {"command": "/old/python", "args": ["-m", "src.mcp.server"]}}}
+    target.write_text(json.dumps(legacy), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+
+    assert not module.configure_mcp([])
+    assert json.loads(target.read_text(encoding="utf-8")) == legacy
+    assert module.configure_mcp(["--adopt-legacy-elefante"])
+    assert json.loads(target.read_text(encoding="utf-8"))["mcpServers"]["elefante"]["args"] == [
+        "-m",
+        "src.mcp.stdio_bridge",
+    ]
 
 
 def test_bob_adapter_preserves_a_user_owned_elefante_entry(monkeypatch, tmp_path):
@@ -1353,6 +1481,163 @@ def test_cursor_kiro_and_gemini_adapters_preserve_other_servers_and_emit_provena
         assert __import__("json").loads(config.read_text(encoding="utf-8")) == {
             "mcpServers": {"other": {"command": "other"}}
         }
+
+
+def test_cline_adapter_writes_only_the_documented_settings_entry(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cursor_kiro.py", "cline_adapter_module")
+    manifest = _load_module(ROOT / "scripts/setup/install_manifest.py", "cline_adapter_manifest")
+    home = tmp_path / "home"
+    settings = home / ".cline" / "data" / "settings" / "cline_mcp_settings.json"
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{"mcpServers":{"other":{"command":"other"}}}', encoding="utf-8")
+
+    result = module.configure_detected_hosts(
+        tmp_path, "/tmp/python", home=home, selected={"cline"}
+    )
+
+    assert result == {"cline": True}
+    servers = json.loads(settings.read_text(encoding="utf-8"))["mcpServers"]
+    assert servers["other"] == {"command": "other"}
+    entry = servers["elefante"]
+    assert entry["args"] == ["-m", "src.mcp.stdio_bridge"]
+    assert entry["env"]["ELEFANTE_CLIENT_TOOL"] == "cline"
+    assert entry["disabled"] is False
+    # Cline's documented server shape has no `cwd`, and PYTHONPATH already
+    # resolves the module.
+    assert "cwd" not in entry
+    assert manifest.configured_surfaces(home) == {"cline"}
+    removed, preserved = manifest.remove_unchanged_files(home=home, apply=True)
+    assert removed == [settings]
+    assert json.loads(settings.read_text(encoding="utf-8")) == {
+        "mcpServers": {"other": {"command": "other"}}
+    }
+
+
+def test_cline_adapter_does_nothing_when_cline_is_not_installed(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cursor_kiro.py", "cline_absent_module")
+    home = tmp_path / "home"
+    home.mkdir()
+
+    assert module.configure_detected_hosts(tmp_path, "/tmp/python", home=home, selected={"cline"}) == {}
+    assert not (home / ".cline").exists()
+
+
+def test_cline_adapter_leaves_a_user_owned_entry_untouched(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cursor_kiro.py", "cline_owned_module")
+    home = tmp_path / "home"
+    settings = home / ".cline" / "data" / "settings" / "cline_mcp_settings.json"
+    settings.parent.mkdir(parents=True)
+    original = {"mcpServers": {"elefante": {"command": "user"}}}
+    settings.write_text(json.dumps(original), encoding="utf-8")
+
+    result = module.configure_detected_hosts(tmp_path, "/tmp/python", home=home, selected={"cline"})
+
+    assert result == {"cline": False}
+    assert json.loads(settings.read_text(encoding="utf-8")) == original
+
+
+def test_hermes_registration_uses_non_interactive_config_commands(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "hermes_commands_module")
+
+    get, add, remove = module.host_commands("hermes", "/app/hermes", tmp_path, "/tmp/python")
+
+    assert get == ["/app/hermes", "config", "get", "mcp_servers.elefante"]
+    assert remove == ["/app/hermes", "config", "unset", "mcp_servers.elefante"]
+    assert add[:4] == ["/app/hermes", "config", "set", "mcp_servers.elefante"]
+    entry = json.loads(add[4])
+    assert entry["command"] == "/tmp/python"
+    assert entry["args"] == ["-m", "src.mcp.stdio_bridge"]
+    assert entry["env"]["ELEFANTE_CLIENT_TOOL"] == "hermes"
+    assert entry["enabled"] is True
+    # `hermes mcp add` prompts and cancels without a terminal, so it is never used.
+    assert "mcp" not in add
+
+
+def test_hermes_registration_round_trips_and_uninstalls_by_fingerprint(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "hermes_roundtrip_module")
+    manifest = _load_module(ROOT / "scripts/setup/install_manifest.py", "hermes_roundtrip_manifest")
+    state = {"entry": None}
+
+    def runner(command, **_):
+        if command[1:3] == ["config", "get"]:
+            if state["entry"] is None:
+                return subprocess.CompletedProcess(command, 1, stdout="")
+            return subprocess.CompletedProcess(command, 0, stdout=state["entry"])
+        if command[1:3] == ["config", "set"]:
+            state["entry"] = command[4]
+            return subprocess.CompletedProcess(command, 0, stdout="")
+        if command[1:3] == ["config", "unset"]:
+            state["entry"] = None
+            return subprocess.CompletedProcess(command, 0, stdout="")
+        raise AssertionError(command)
+
+    home = tmp_path / "home"
+    assert module.configure_cli_host(
+        "hermes", "/app/hermes", tmp_path, "/tmp/python", home=home, runner=runner
+    ) == "configured"
+    assert state["entry"] is not None
+    assert manifest.configured_surfaces(home, runner=runner) == {"hermes"}
+    removed, preserved = manifest.remove_unchanged_host_commands(home=home, apply=True, runner=runner)
+    assert removed == ["hermes:elefante"]
+    assert preserved == []
+    assert state["entry"] is None
+
+
+def test_hermes_registration_never_replaces_a_user_entry(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "hermes_existing_module")
+    calls = []
+
+    def runner(command, **_):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, stdout="command: my-own-server\n")
+
+    result = module.configure_cli_host(
+        "hermes", "/app/hermes", tmp_path, "/tmp/python", home=tmp_path / "home", runner=runner
+    )
+
+    assert result == "already-present"
+    assert calls == [["/app/hermes", "config", "get", "mcp_servers.elefante"]]
+
+
+def test_bundled_host_cli_wins_over_a_stale_one_on_path(tmp_path):
+    hosts = _load_module(ROOT / "scripts/setup/host_selection.py", "bundled_cli_module")
+    apps = tmp_path / "Applications"
+    bundled = apps / "ChatGPT.app" / "Contents" / "Resources" / "codex-cli" / "bin" / "codex"
+    bundled.parent.mkdir(parents=True)
+    bundled.write_text("#!/bin/sh\n", encoding="utf-8")
+    bundled.chmod(0o755)
+
+    chosen = hosts.host_executable(
+        "codex", "codex", applications=(apps,), which=lambda _name: "/usr/local/bin/codex-old"
+    )
+    assert chosen == str(bundled)
+    # Without the app, PATH is the only source.
+    assert hosts.host_executable(
+        "codex", "codex", applications=(tmp_path / "empty",), which=lambda _name: "/usr/local/bin/codex-old"
+    ) == "/usr/local/bin/codex-old"
+    # A host with no bundled CLI always uses PATH.
+    assert hosts.host_executable(
+        "openclaw", "openclaw", applications=(apps,), which=lambda _name: "/opt/openclaw"
+    ) == "/opt/openclaw"
+
+
+def test_detection_finds_hermes_cline_and_both_antigravity_apps(tmp_path):
+    hosts = _load_module(ROOT / "scripts/setup/host_selection.py", "detect_new_hosts_module")
+    home = tmp_path / "home"
+    (home / ".cline").mkdir(parents=True)
+    apps = tmp_path / "Applications"
+    hermes = apps / "Hermes Agent.app" / "Contents" / "Resources" / "agent-payload" / "bin" / "hermes"
+    hermes.parent.mkdir(parents=True)
+    hermes.write_text("#!/bin/sh\n", encoding="utf-8")
+    hermes.chmod(0o755)
+    (apps / "Antigravity IDE.app").mkdir()
+
+    detected = hosts.detect_supported_hosts(
+        home=home, system="Darwin", which=lambda _name: None, applications=(apps,)
+    )
+
+    assert detected == {"cline", "hermes", "antigravity"}
+    assert hosts.CERTIFIED_CUSTOMER_HOSTS == frozenset()
 
 
 def test_json_host_adapter_never_replaces_a_user_owned_elefante_entry(tmp_path):
@@ -2193,7 +2478,7 @@ def test_host_detection_and_customer_runtime_conflict_are_explicit(tmp_path):
     install = _load_module(ROOT / "scripts/setup/install.py", "install_scope_module")
     home = tmp_path / "home"
     (home / ".cursor").mkdir(parents=True)
-    (home / ".gemini" / "antigravity").mkdir(parents=True)
+    (home / ".gemini" / "config").mkdir(parents=True)
     (home / "Library" / "Application Support" / "Code" / "User").mkdir(parents=True)
     binaries = {"codex": "/usr/local/bin/codex"}
 
@@ -2201,34 +2486,28 @@ def test_host_detection_and_customer_runtime_conflict_are_explicit(tmp_path):
         home=home,
         system="Darwin",
         which=lambda command: binaries.get(command),
+        applications=(),
     )
 
     assert detected == {"antigravity", "codex", "cursor", "vscode-copilot"}
+    # A customer connects exactly the hosts they chose. Nothing is mandatory
+    # and nothing is added behind their back.
     selected, required = install.installation_host_plan(
         installation_scope="customer",
-        requested_hosts={"codex"},
-        detected_hosts=detected,
+        requested_hosts={"cline"},
+        detected_hosts=detected | {"cline"},
     )
-    assert selected == {"codex"}
-    assert required == {"codex"}
-    assert install.uncovered_required_hosts(required, detected) == []
-    assert install.uncovered_required_hosts(required, detected - {"codex"}) == [
-        "codex"
-    ]
-    selected, required = install.installation_host_plan(
-        installation_scope="customer",
-        requested_hosts={"cursor"},
-        detected_hosts=detected,
-    )
-    assert selected == {"codex", "cursor"}
-    assert required == {"codex"}
+    assert selected == {"cline"}
+    assert required == {"cline"}
     selected, required = install.installation_host_plan(
         installation_scope="customer",
         requested_hosts=None,
         detected_hosts=detected,
     )
-    assert selected == {"codex"}
-    assert required == {"codex"}
+    assert selected == set()
+    assert required == set()
+    assert install.uncovered_required_hosts({"cursor"}, detected) == []
+    assert install.uncovered_required_hosts({"hermes"}, detected) == ["hermes"]
     selected, required = install.installation_host_plan(
         installation_scope="developer",
         requested_hosts={"codex"},
@@ -2236,9 +2515,6 @@ def test_host_detection_and_customer_runtime_conflict_are_explicit(tmp_path):
     )
     assert selected == {"codex"}
     assert required == {"codex"}
-    assert install.uncovered_required_hosts(detected, {"antigravity", "codex", "vscode-copilot"}) == [
-        "cursor"
-    ]
     assert install.developer_runtime_conflicts_with_customer(
         installation_scope="developer",
         root_dir=tmp_path / "developer-checkout",

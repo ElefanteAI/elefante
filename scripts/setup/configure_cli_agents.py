@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Callable
 
@@ -25,6 +27,10 @@ from install_manifest import (  # noqa: E402
     record_emitted_text_block,
     record_host_command,
     write_text_atomically,
+)
+from host_selection import (  # noqa: E402
+    application_roots,
+    host_executable,
 )
 
 
@@ -151,10 +157,28 @@ def host_commands(host: str, executable: str, elefante_path: Path, python_cmd: s
         "claude-code": "claude-code",
         "codex": "codex",
         "openclaw": "openclaw",
+        "hermes": "hermes",
     }.get(host)
     if tool is None:
         raise ValueError(f"Unsupported CLI host: {host}")
     environment = bridge_environment(elefante_path, tool)
+    if host == "hermes":
+        # `hermes mcp add` stops at interactive prompts and cancels without a
+        # terminal. `hermes config set/get/unset` is the documented-surface,
+        # non-interactive route to the same `mcp_servers` entry; it was
+        # verified to round-trip the user's config.yaml byte for byte.
+        key = "mcp_servers.elefante"
+        entry = {
+            "command": python_cmd,
+            "args": ["-m", "src.mcp.stdio_bridge"],
+            "env": environment,
+            "enabled": True,
+        }
+        return (
+            [executable, "config", "get", key],
+            [executable, "config", "set", key, json.dumps(entry, sort_keys=True)],
+            [executable, "config", "unset", key],
+        )
     if host == "claude-code":
         get = [executable, "mcp", "get", "elefante"]
         remove = [executable, "mcp", "remove", "elefante"]
@@ -294,6 +318,14 @@ def configure_cli_host(
     return "updated" if old_add is not None else "configured"
 
 
+CLI_BINARIES = (
+    ("claude-code", "claude"),
+    ("codex", "codex"),
+    ("openclaw", "openclaw"),
+    ("hermes", "hermes"),
+)
+
+
 def configure_detected_cli_hosts(
     elefante_path: Path,
     python_cmd: str,
@@ -304,14 +336,26 @@ def configure_detected_cli_hosts(
     selected: set[str] | None = None,
     adopt_legacy: bool = False,
     codex_home: Path | None = None,
+    applications: Iterable[Path] | None = None,
 ) -> dict[str, str]:
-    """Use native CLIs only when installed; no raw host config is edited."""
+    """Use native CLIs only when installed; no raw host config is edited.
+
+    A desktop app's bundled CLI wins over whatever is first on PATH, because
+    the app runs its own copy and a renamed product can leave an old one behind.
+    """
     results: dict[str, str] = {}
-    selected = selected or {"claude-code", "codex", "openclaw"}
-    for host, binary in (("claude-code", "claude"), ("codex", "codex"), ("openclaw", "openclaw")):
+    selected = selected or {host for host, _ in CLI_BINARIES}
+    application_dirs = tuple(
+        application_roots(home or Path.home(), platform.system())
+        if applications is None
+        else applications
+    )
+    for host, binary in CLI_BINARIES:
         if host not in selected:
             continue
-        executable = which(binary)
+        executable = host_executable(
+            host, binary, applications=application_dirs, which=which
+        )
         if executable:
             results[host] = configure_cli_host(
                 host,
@@ -328,13 +372,17 @@ def configure_detected_cli_hosts(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", choices=("claude-code", "codex", "openclaw"), action="append")
+    parser.add_argument(
+        "--host",
+        choices=tuple(host for host, _ in CLI_BINARIES),
+        action="append",
+    )
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[2]
-    selected = set(args.host or {"claude-code", "codex", "openclaw"})
+    selected = set(args.host or {host for host, _ in CLI_BINARIES})
     results = configure_detected_cli_hosts(root, infer_repo_python(root), selected=selected)
     if not results:
-        print("No detected Claude Code, Codex, or OpenClaw CLI; no files changed.")
+        print("No detected Claude Code, Codex, OpenClaw, or Hermes CLI; no files changed.")
         return 0
     for host, result in results.items():
         print(f"{host}: {result}")
