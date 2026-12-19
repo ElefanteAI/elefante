@@ -30,6 +30,8 @@ def _create_client_source(root_dir: Path, builder) -> None:
         "src/main.py": "print('runtime')\n",
         "src/dashboard/ui/dist/index.html": "<html></html>\n",
         "scripts/setup/bootstrap_release_bundle.py": "print('bootstrap')\n",
+        "scripts/setup/managed_python.py": "print('managed python')\n",
+        "scripts/setup/managed_python.ps1": "# managed python (windows)\n",
         "requirements.client.txt": "fastapi==0.139.2\n",
         "requirements.client.lock": (
             "# uv pip compile --universal --generate-hashes\n"
@@ -375,6 +377,8 @@ def test_customer_archive_carries_default_on_recall_contract(tmp_path):
         *builder.CLIENT_RUNTIME_FILES,
         *builder.CLIENT_RUNTIME_SCRIPTS,
         builder.BOOTSTRAP_SCRIPT,
+        builder.MANAGED_PYTHON_SCRIPT,
+        builder.MANAGED_PYTHON_WINDOWS_SCRIPT,
     )
     for relative_path in required_files:
         target = source_root / relative_path

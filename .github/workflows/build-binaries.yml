@@ -91,6 +91,44 @@ jobs:
           pip install --require-hashes -r requirements.lock
           pip install pyinstaller
 
+      - name: Embedding backend loads and matches reference vectors
+        shell: bash
+        timeout-minutes: 10
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          set -euo pipefail
+          # Loads the real gte-base model on this OS before the event loop starts
+          # (BUG-010 rule), then compares against vectors written by the previous
+          # sentence-transformers backend. Downloads the model once (about 0.4 GB).
+          python -m pytest tests/test_embedding_parity.py tests/test_embeddings.py -q -p no:cacheprovider
+          python - <<'PY'
+          import asyncio
+          from src.core.embeddings import get_embedding_service
+
+          service = get_embedding_service()
+          service._load_model()  # synchronous, before any event loop
+          vectors = asyncio.run(service.generate_embeddings_batch(["hello", "world"]))
+          assert len(vectors) == 2 and len(vectors[0]) == 768, (len(vectors), len(vectors[0]))
+          print("embedding backend ok on this OS, dimension", len(vectors[0]))
+          PY
+
+      - name: Private Python helper works on this OS
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Runs the real helper with NO supported Python offered, so it must
+          # download the pinned uv, verify its checksum, and install Python 3.12.
+          private="${RUNNER_TEMP}/elefante-managed-python"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            found="$(powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup/managed_python.ps1 -PrivateRoot "$(cygpath -w "$private")" | tail -n 1 | tr -d '\r')"
+          else
+            found="$(python scripts/setup/managed_python.py --private-root "$private" | tail -n 1)"
+          fi
+          echo "private python: $found"
+          "$found" -c "import sys; assert (3,11) <= sys.version_info[:2] < (3,14), sys.version; print('private python ok', sys.version.split()[0])"
+
       - name: Build Binary with PyInstaller
         run: pyinstaller elefante.spec
 

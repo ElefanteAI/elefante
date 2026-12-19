@@ -8,7 +8,7 @@ This is the supported customer path.
 
 - macOS, Windows, or Linux
 - Python 3.11, 3.12, or 3.13
-- at least 5 GB of free disk space
+- at least 2 GB of free disk space (the install itself uses about 0.6 GB)
 - internet access while the locked runtime dependencies are installed
 
 Git, Node.js, and a source checkout are not required. The dashboard build is

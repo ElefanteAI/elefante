@@ -11,7 +11,7 @@ hidden_imports = (
     collect_submodules('kuzu') +
     collect_submodules('pydantic') +
     collect_submodules('src') +
-    ['src.core.orchestrator', 'sentence_transformers']
+    ['src.core.orchestrator', 'fastembed']
 )
 
 datas = collect_data_files('chromadb') + [

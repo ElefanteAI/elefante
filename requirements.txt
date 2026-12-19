@@ -15,10 +15,10 @@ python-multipart==0.0.32
 # Graph Database
 kuzu==0.11.3
 
-# Embeddings
-# Keep this explicit: 5.x supports the current Transformers 5.x security line.
-sentence-transformers==5.6.0
-transformers==5.14.1
+# Embeddings: fastembed runs thenlper/gte-base on ONNX Runtime. It produces the
+# same vectors as sentence-transformers (cosine >= 0.999, tests/test_embedding_parity.py)
+# without torch, so existing memories keep matching.
+fastembed==0.10.0
 
 # MCP Protocol
 mcp==1.30.0
