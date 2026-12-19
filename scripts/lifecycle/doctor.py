@@ -546,9 +546,15 @@ def build_report(
                         customer_diagnostics.append("runtime_build_identity_mismatch")
     if certified_uncovered:
         customer_diagnostics.append("certified_host_unconfigured")
-    if customer_runtime and "codex-recall-routing" not in configured_manifest_surfaces:
-        customer_diagnostics.append("codex_recall_guidance_unverified")
-    if recall_required and "codex" not in verified_surfaces:
+    # Codex has its own recall-routing rule, so its checks apply only when the
+    # installer has connected Codex. No host is mandatory.
+    codex_managed = {"codex", "codex-recall-routing"}.intersection(
+        configured_manifest_surfaces
+    )
+    if codex_managed and "codex" in configured_manifest_surfaces:
+        if "codex-recall-routing" not in configured_manifest_surfaces:
+            customer_diagnostics.append("codex_recall_guidance_unverified")
+    if codex_managed and "codex" not in verified_surfaces:
         customer_diagnostics.append("codex_recall_routing_unverified")
     runtime_ready = not diagnostics
     host_coverage = {

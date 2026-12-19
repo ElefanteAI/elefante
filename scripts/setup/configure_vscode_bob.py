@@ -1,25 +1,26 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # NAME    : configure_vscode_bob.py
-# PURPOSE : Write VS Code mcp.json (and clean settings.json duplicates) to wire
-#           Elefante as an MCP server for VS Code and Bob IDE. Called by install.py.
+# PURPOSE : Register Elefante as an MCP server for VS Code (Copilot harness) and
+#           Bob IDE. Called by install.py.
 # WHEN    : Initial VS Code/Bob IDE setup, or after moving the repo to a new path.
-#           Re-run if VS Code shows two Elefante entries (duplicate config) or
-#           stops seeing Elefante tools after a repo move or Python env change.
+#           Re-run if the IDE stops seeing Elefante tools after a repo move or
+#           Python env change.
 # USAGE   : python scripts/setup/configure_vscode_bob.py
-# NOTES   : Writes to .vscode/mcp.json and removes settings.json duplicates.
-#           If you see two Elefante entries in VS Code, this script is the fix —
-#           it detects and removes the settings.json-based duplicate.
+# NOTES   : VS Code writes ~/.copilot/mcp-config.json (key `mcpServers`), the
+#           file its Copilot harness reads directly. The editor-managed
+#           `mcp.json` is the deprecated Local-harness format; an Elefante entry
+#           this installer wrote there is removed so it is not listed twice.
 # ─────────────────────────────────────────────────────────────────────────────
 """Automatic VS Code/Bob MCP configuration.
 
-Configures VS Code (including Insiders) and Bob-IDE to use the Elefante MCP server.
+Configures VS Code's Copilot harness and Bob-IDE to use the Elefante MCP server.
 
 Important:
-- VS Code can load MCP servers from **mcp.json** (built-in MCP).
+- The Copilot harness reads ``~/.copilot/mcp-config.json`` (``mcpServers``).
 - Some builds/extensions also support **chat.mcp.servers** in settings.json.
 
 If you configure BOTH, VS Code may show two Elefante entries.
-Default behavior of this script is to configure **mcp.json** and remove
+Default behavior of this script is to configure the Copilot file and remove
 settings-based duplicates for VS Code.
 """
 
@@ -40,6 +41,7 @@ from install_manifest import (  # noqa: E402
     is_elefante_runtime_entry,
     is_unchanged_emitted_json_entry,
     record_emitted_json_entry,
+    retire_emitted_json_entry,
     write_json_atomically,
 )
 from host_selection import CUSTOMER_ALWAYS_ALLOW_TOOLS, VSCODE_FAMILY  # noqa: E402
@@ -129,7 +131,11 @@ def get_settings_paths(selected: set[str] | None = None):
 
 
 def get_mcp_json_paths(selected: set[str] | None = None):
-    """Get potential VS Code MCP configuration file paths (mcp.json)."""
+    """Deprecated VS Code `mcp.json` locations (the Local harness format).
+
+    New registrations go to ``get_copilot_config_path``. These paths are kept
+    only so an entry an earlier release wrote here can be retired.
+    """
     if selected is not None and "vscode-copilot" not in selected:
         return []
     paths = []
@@ -151,19 +157,34 @@ def get_mcp_json_paths(selected: set[str] | None = None):
     return paths
 
 
-def configure_vscode_mcp_json(
-    mcp_json_path: Path,
+def get_copilot_config_path() -> Path:
+    """User MCP file the Copilot harness reads directly.
+
+    VS Code documents ``$COPILOT_HOME/mcp-config.json``, or
+    ``~/.copilot/mcp-config.json`` when ``COPILOT_HOME`` is unset.
+    """
+    override = os.environ.get("COPILOT_HOME")
+    root = Path(override).expanduser() if override else Path.home() / ".copilot"
+    return root / "mcp-config.json"
+
+
+COPILOT_ENTRY_PATH = ("mcpServers", "elefante")
+LEGACY_VSCODE_ENTRY_PATH = ("servers", "elefante")
+
+
+def configure_copilot_mcp_config(
+    config_path: Path,
     elefante_path: Path,
     python_cmd: str,
     *,
     manifest_home: Path,
     adopt_legacy: bool = False,
 ) -> bool:
-    """Add/update the Elefante server config in a VS Code mcp.json file."""
-    existed_before = mcp_json_path.exists()
+    """Add/update Elefante in the portable Copilot ``mcp-config.json``."""
+    existed_before = config_path.exists()
     try:
         if existed_before:
-            with open(mcp_json_path, 'r', encoding='utf-8') as f:
+            with open(config_path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
         else:
             config = {}
@@ -172,20 +193,21 @@ def configure_vscode_mcp_json(
     if not isinstance(config, dict):
         return False
 
-    if 'servers' not in config:
-        config['servers'] = {}
-    if not isinstance(config.get('servers'), dict):
+    if 'mcpServers' not in config:
+        config['mcpServers'] = {}
+    if not isinstance(config.get('mcpServers'), dict):
         return False
-    entry_path = ("servers", "elefante")
-    if 'elefante' in config['servers']:
+    if 'elefante' in config['mcpServers']:
         installer_owned = is_unchanged_emitted_json_entry(
-            mcp_json_path, "vscode-copilot", entry_path, home=manifest_home
+            config_path, "vscode-copilot", COPILOT_ENTRY_PATH, home=manifest_home
         )
-        legacy_elefante = is_elefante_runtime_entry(config['servers']['elefante'])
+        legacy_elefante = is_elefante_runtime_entry(config['mcpServers']['elefante'])
         if not installer_owned and not (adopt_legacy and legacy_elefante):
             return False
 
-    config['servers']['elefante'] = {
+    # Documented portable fields only: type, command, args, env, tools. Values
+    # are literal strings, so a `${` in a path is never expanded.
+    config['mcpServers']['elefante'] = {
         "type": "stdio",
         "command": python_cmd,
         "args": ["-m", "src.mcp.stdio_bridge"],
@@ -196,15 +218,16 @@ def configure_vscode_mcp_json(
             "ELEFANTE_CLIENT_TOOL": "vscode-copilot",
             "ANONYMIZED_TELEMETRY": "False",
         },
+        "tools": ["*"],
     }
 
     try:
-        mcp_json_path.parent.mkdir(parents=True, exist_ok=True)
-        write_json_atomically(mcp_json_path, config)
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        write_json_atomically(config_path, config)
         record_emitted_json_entry(
-            mcp_json_path,
+            config_path,
             "vscode-copilot",
-            entry_path,
+            COPILOT_ENTRY_PATH,
             created=not existed_before,
             home=manifest_home,
         )
@@ -233,7 +256,7 @@ def configure_mcp(argv: list[str] | None = None):
         "--vscode",
         choices=["mcp.json", "chat-settings", "both"],
         default="mcp.json",
-        help="How to configure VS Code (default: mcp.json).",
+        help="How to configure VS Code (default: mcp.json writes the Copilot harness file ~/.copilot/mcp-config.json).",
     )
     parser.add_argument(
         "--no-clean-duplicates",
@@ -265,23 +288,33 @@ def configure_mcp(argv: list[str] | None = None):
     configure_vscode_chat_settings = args.vscode in {"chat-settings", "both"}
     clean_duplicates = not bool(args.no_clean_duplicates)
 
-    # Configure VS Code MCP (mcp.json) when available
+    # Configure the Copilot harness's own MCP file. VS Code marks the
+    # editor-managed `mcp.json` (Local harness) deprecated, so an entry this
+    # installer wrote there earlier is retired once the new one is in place.
     mcp_paths = get_mcp_json_paths(selected_hosts)
     mcp_configured = False
-    if configure_vscode_mcp:
-        for mcp_path in mcp_paths:
-            if mcp_path.parent.exists():
-                print(f"\nConfiguring VS Code MCP config: {mcp_path}")
-                if configure_vscode_mcp_json(
-                    mcp_path,
-                    elefante_path,
-                    python_cmd,
-                    manifest_home=Path.home(),
+    if configure_vscode_mcp and "vscode-copilot" in selected_hosts:
+        copilot_path = get_copilot_config_path()
+        print(f"\nConfiguring VS Code Copilot MCP config: {copilot_path}")
+        if configure_copilot_mcp_config(
+            copilot_path,
+            elefante_path,
+            python_cmd,
+            manifest_home=Path.home(),
+            adopt_legacy=args.adopt_legacy_elefante,
+        ):
+            mcp_configured = True
+            for legacy_path in mcp_paths:
+                if retire_emitted_json_entry(
+                    legacy_path,
+                    "vscode-copilot",
+                    LEGACY_VSCODE_ENTRY_PATH,
+                    home=Path.home(),
                     adopt_legacy=args.adopt_legacy_elefante,
                 ):
-                    mcp_configured = True
-                else:
-                    print(f"Warning: Failed to write {mcp_path}")
+                    print(f"Removed the Elefante entry from the deprecated file: {legacy_path}")
+        else:
+            print(f"Warning: Failed to write {copilot_path}")
 
         # Warn about duplicate scope definitions (User + Workspace).
         workspace_mcp = elefante_path / ".vscode" / "mcp.json"

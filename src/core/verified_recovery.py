@@ -34,7 +34,6 @@ from scripts.lifecycle.restore_elefante_data import (
     restore_archive,
 )
 from scripts.setup.host_selection import (
-    CERTIFIED_CUSTOMER_HOSTS,
     HOST_LABELS,
     SUPPORTED_HOSTS,
 )
@@ -1265,7 +1264,10 @@ class VerifiedRecoveryService:
             )
         ) if isinstance(verified_hosts, list) else ()
         connected_agents = tuple(HOST_LABELS[item] for item in verified_host_ids)
-        agent_ready = CERTIFIED_CUSTOMER_HOSTS.issubset(verified_host_ids)
+        # No single host is mandatory; readiness needs at least one verified
+        # connection. The diagnostic code keeps its published name so the
+        # content-free health schema does not change.
+        agent_ready = bool(verified_host_ids)
         if not agent_ready:
             diagnostic_codes.add("certified_agent_missing")
         recall_report = report.get("recall") if report_valid else {}

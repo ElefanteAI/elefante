@@ -2525,8 +2525,9 @@ def parse_args() -> argparse.Namespace:
         "--host",
         action="append",
         help=(
-            "Connect an additional detected compatibility-preview host. "
-            "Codex is always required and configured for the certified customer lane."
+            "Connect this detected agent host; repeat for several. "
+            "No host is required: with none selected, Elefante installs and "
+            "can be connected later by running the installer again."
         ),
     )
     parser.add_argument(

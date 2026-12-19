@@ -1,6 +1,6 @@
-"""Configure Cursor, Kiro, and Gemini CLI to use Elefante's local stdio bridge.
+"""Configure Cursor, Kiro, Gemini CLI, and Cline to use Elefante's local stdio bridge.
 
-Only an already-detected user configuration directory is modified.  Both
+Only an already-detected user configuration directory is modified.  All
 hosts use a shared JSON ``mcpServers`` object, so this module owns only the
 ``elefante`` entry and records that precise ownership for safe uninstall.
 """
@@ -42,12 +42,12 @@ def bridge_server_config(
     tool: str,
     *,
     include_disabled: bool = True,
+    include_cwd: bool = True,
 ) -> dict:
     """Return the portable stdio bridge configuration shared by JSON hosts."""
     server = {
         "command": python_cmd,
         "args": ["-m", "src.mcp.stdio_bridge"],
-        "cwd": str(elefante_path),
         "env": {
             "PYTHONPATH": str(elefante_path),
             "ELEFANTE_CONFIG_PATH": str(elefante_path / "config.yaml"),
@@ -56,6 +56,10 @@ def bridge_server_config(
             "ANONYMIZED_TELEMETRY": "False",
         },
     }
+    # PYTHONPATH already resolves the module, and Cline's documented server
+    # shape is command/args/env/disabled, so `cwd` is left out for it.
+    if include_cwd:
+        server["cwd"] = str(elefante_path)
     # Cursor and Kiro accept an explicit disabled flag. Gemini CLI's documented
     # schema does not include it, so omit it rather than relying on unknown-key
     # tolerance in a user-owned configuration file.
@@ -72,6 +76,7 @@ def configure_json_mcp(
     *,
     manifest_home: Path | None = None,
     include_disabled: bool = True,
+    include_cwd: bool = True,
     adopt_legacy: bool = False,
 ) -> bool:
     """Add/update one bridge entry while preserving every other MCP server."""
@@ -94,7 +99,11 @@ def configure_json_mcp(
         if not installer_owned and not (adopt_legacy and legacy_elefante):
             return False
     servers["elefante"] = bridge_server_config(
-        elefante_path, python_cmd, tool, include_disabled=include_disabled
+        elefante_path,
+        python_cmd,
+        tool,
+        include_disabled=include_disabled,
+        include_cwd=include_cwd,
     )
     try:
         config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -117,12 +126,19 @@ def candidate_paths(home: Path) -> dict[str, Path]:
         "cursor": home / ".cursor" / "mcp.json",
         "kiro": home / ".kiro" / "settings" / "mcp.json",
         "gemini": home / ".gemini" / "settings.json",
+        # Cline's documented MCP settings file (docs.cline.bot/mcp).
+        "cline": home / ".cline" / "data" / "settings" / "cline_mcp_settings.json",
     }
 
 
 def host_is_detected(host: str, config_path: Path) -> bool:
     """Detect the host root rather than requiring its config file to exist."""
-    root = config_path.parents[1] if host == "kiro" else config_path.parent
+    if host == "kiro":
+        root = config_path.parents[1]
+    elif host == "cline":
+        root = config_path.parents[2]
+    else:
+        root = config_path.parent
     return root.is_dir()
 
 
@@ -137,7 +153,7 @@ def configure_detected_hosts(
 ) -> dict[str, bool]:
     """Configure only installed hosts, leaving absent host directories alone."""
     home = home or Path.home()
-    selected = selected or {"cursor", "kiro", "gemini"}
+    selected = selected or {"cursor", "kiro", "gemini", "cline"}
     results: dict[str, bool] = {}
     for host, config_path in candidate_paths(home).items():
         if host not in selected or not host_is_detected(host, config_path):
@@ -154,6 +170,7 @@ def configure_detected_hosts(
             host,
             manifest_home=home,
             include_disabled=host != "gemini",
+            include_cwd=host != "cline",
             adopt_legacy=adopt_legacy,
         )
     return results
@@ -161,12 +178,14 @@ def configure_detected_hosts(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", choices=("cursor", "kiro", "gemini"), action="append")
+    parser.add_argument(
+        "--host", choices=("cursor", "kiro", "gemini", "cline"), action="append"
+    )
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[2]
     results = configure_detected_hosts(root, infer_repo_python(root), selected=set(args.host or []) or None)
     if not results:
-        print("No detected Cursor, Kiro, or Gemini configuration directory; no files changed.")
+        print("No detected Cursor, Kiro, Gemini, or Cline configuration directory; no files changed.")
         return 0
     for host, configured in results.items():
         print(f"{host}: {'configured' if configured else 'not changed'}")

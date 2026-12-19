@@ -11,7 +11,41 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Changed
+
+- No agent host is required any more. The installer no longer insists on Codex:
+  it lists the hosts it finds, ticks them, and connects only the ones you leave
+  ticked. Selecting none installs Elefante and lets you connect a host later by
+  running the installer again. `doctor` and the Home health check now ask for at
+  least one verified agent connection instead of a specific one, and run the
+  Codex Recall-routing checks only when Codex is connected. The diagnostic code
+  `certified_agent_missing` keeps its name so existing reports stay readable.
+- VS Code: the installer now writes `~/.copilot/mcp-config.json` (key
+  `mcpServers`), the file VS Code's Copilot harness reads. It no longer writes
+  the editor-managed `mcp.json` (key `servers`), which VS Code documents as the
+  deprecated Local harness, removed by February 2027. An Elefante entry an
+  earlier release wrote there is removed; every other server in that file is
+  kept, and an entry you edited is left alone.
+- Antigravity: the installer now writes `~/.gemini/config/mcp_config.json`, the
+  global file the Antigravity documentation names for the App, IDE, and CLI, and
+  removes the entry earlier releases wrote to `~/.gemini/antigravity/`. It no
+  longer writes an `alwaysAllow` list, which Antigravity's documented schema
+  does not have.
+- Codex and Hermes: the installer runs the CLI bundled inside the ChatGPT and
+  Hermes Agent apps instead of whichever `codex` or `hermes` comes first on
+  `PATH`, which can be a stale copy left behind by a renamed product.
+
+### Added
+
+- Cline (VS Code) and Hermes Agent are connected by the installer.
+  - Cline: only the `mcpServers.elefante` entry in
+    `~/.cline/data/settings/cline_mcp_settings.json`.
+  - Hermes: `hermes config set/get/unset mcp_servers.elefante`, because
+    `hermes mcp add` prompts and cancels without a terminal. A set and unset
+    round trip returned `config.yaml` byte for byte on both installed builds.
+  - Both are Preview: no host-driven lifecycle run exists yet.
+- The macOS installer lists Cline and Hermes Agent, detects the ChatGPT app and
+  both Antigravity apps, and no longer forces the Codex box on.
 
 ## [2.17.0] - 2026-12-19
 
