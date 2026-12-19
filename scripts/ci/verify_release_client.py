@@ -74,6 +74,8 @@ def _root_files(platform_name: str) -> set[str]:
         "installer-manifest.json",
         "START HERE.txt",
         "scripts/setup/bootstrap_release_bundle.py",
+        "scripts/setup/managed_python.py",
+        "scripts/setup/managed_python.ps1",
     }
     if platform_name == "Windows":
         files.update({"Install Elefante.bat", "Uninstall Elefante.bat"})

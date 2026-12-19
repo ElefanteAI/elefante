@@ -49,6 +49,8 @@ def _create_customer_payload(tmp_path: Path, builder) -> Path:
         "src/main.py": "print('runtime')\n",
         "src/dashboard/ui/dist/index.html": "<html></html>\n",
         "scripts/setup/bootstrap_release_bundle.py": "print('bootstrap')\n",
+        "scripts/setup/managed_python.py": "print('managed python')\n",
+        "scripts/setup/managed_python.ps1": "# managed python (windows)\n",
         "requirements.client.txt": "fastapi==0.139.2\n",
         "requirements.client.lock": (
             "# uv pip compile --universal --generate-hashes\n"
