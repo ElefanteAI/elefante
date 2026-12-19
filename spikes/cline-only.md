@@ -72,3 +72,11 @@ To remove this setup: restore the backup file over `cline_mcp_settings.json`, an
 - One run, one Cline model (the configured openai-compatible endpoint). Not yet repeated; not yet tested in a second project.
 - Earlier FAIL-looking reply was a bad question (it quoted Cline's own system prompt), not a failed rule.
 - Still open: Cline calling `elefante-Recall` in a live task.
+
+## Result: .clinerules PASS (2026-12-18)
+
+- Test folder ~/Documents/cline-rules-test with only .clinerules ("Always end your reply with the word ZEBRA-7.").
+- Task "Say hello.": Cline replied and ended with ZEBRA-7.
+- One run, one project. Not yet repeated or tested in a second project.
+- Earlier mismatch was a bad question (it quoted Cline system prompt), not a failed rule.
+- Still open: Cline calling elefante-Recall in a live task.
