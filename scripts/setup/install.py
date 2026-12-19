@@ -2038,6 +2038,17 @@ def main():
             logger.log(
                 "  Agent hosts: none selected (rerun the installer to connect one later)"
             )
+            if detected_hosts:
+                found = ", ".join(
+                    HOST_LABELS[host]
+                    for host in SUPPORTED_HOSTS
+                    if host in detected_hosts
+                )
+                logger.log(
+                    f"  Found on this computer but not connected: {found}. "
+                    "Rerun with --host <name> (for example --host "
+                    f"{sorted(detected_hosts)[0]}) to connect one."
+                )
     elif selected_hosts is None:
         logger.log("  Agent hosts: all detected compatible hosts")
     else:

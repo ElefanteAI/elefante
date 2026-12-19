@@ -111,6 +111,7 @@ jobs:
 
           "$bundle_root/Install Elefante.command" \
             --venv-mode fresh \
+            --host codex \
             --project "Alpha=$project_alpha" \
             --project "Beta=$project_beta" \
             --verbose
