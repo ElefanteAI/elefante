@@ -328,7 +328,10 @@ verification methods, not product priorities.
   harness, Cline, Hermes Agent, Antigravity): start it from the installed
   registration and call `elefante-Recall`. Windows and Linux paths for those
   hosts. Retire or update `src/desktop.py`, which still writes the deprecated
-  VS Code/Cursor `mcp.json` (GAP-058).
+  VS Code/Cursor `mcp.json` (GAP-058). The next minor release is planned in
+  [`workspace/proposals/host-coverage.md`](proposals/host-coverage.md): Grok
+  CLI, Pi and DeepSeek Harness adapters, documentation-only install paths for
+  Devin, JetBrains, Agent Zero and Cloudroom, and live proof on the owner's Mac.
 - Automatic host hooks only where a host exposes a documented, permissioned,
   ownership-safe event API. The released endpoint remains explicit opt-in ingress.
 - Background Distiller service lifecycle only after ownership, consent,
@@ -377,6 +380,7 @@ Each row links to the full PRD. **Authority:** the linked file is the source of 
 | Feature | PRD | Status |
 |---------|-----|--------|
 | Host integration surface (daemon, adapters, ownership schema) | [`workspace/proposals/ide-integration-surface.md`](../workspace/proposals/ide-integration-surface.md) | CORE SHIPPED IN v2.13.0 — shared runtime, detected-host coverage, ownership-safe adapters, Zed, and Continue are in the release contract; external certification and future adapters remain open |
+| Host coverage: one install path per host (Grok CLI, Pi, DeepSeek Harness; docs-only Devin, JetBrains, Agent Zero, Cloudroom; live proof) | [`workspace/proposals/host-coverage.md`](../workspace/proposals/host-coverage.md) | APPROVED — NOT STARTED; proposed for the next minor release, no date |
 | Session intelligence (local token-financial usage signals) | [`workspace/proposals/session-intelligence.md`](../workspace/proposals/session-intelligence.md) | SHIPPED IN v2.13.0 — explicit consent, persistent metadata-only ledger, actual-versus-estimated provenance, loopback provider ingress, dated rate cards, `UNKNOWN` cost discipline, Signal Cards, aggregate anti-surveillance training hypotheses, retention/export/delete controls, and snapshot-only UI. No provider billing, employee ranking, or causal-value claim is inferred. |
 | Session Intelligence activation | [`workspace/proposals/session-intelligence-activation.md`](proposals/session-intelligence-activation.md) | SHIPPED IN v2.15.0, RETAINED IN CURRENT RELEASE — SI-1–SI-5 pass within recorded boundaries. Current installed identity and unchanged consent are in §2.3. Real MCP activity is visible; a settled Reload adds no activity. Provider actuals, complete-host coverage, billed cost and task-value remain unverified. |
 | Task Intelligence (eligible task → failed-stage diagnosis → one causal repair → behavioral outcome) | [`workspace/proposals/retrieval-effectiveness.md`](../workspace/proposals/retrieval-effectiveness.md) | DEVELOPER-ONLY / DEFAULT-OFF / REPRESENTATIVE LIFT NOT PROVEN — R5 was correctly not entered because no eligible independent second task with pre-existing decision-changing memory exists. The maintained 32-task benchmark is diagnostic-only; consumed or retrospective evidence cannot promote the feature. |
