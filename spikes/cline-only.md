@@ -36,3 +36,31 @@ Scope: Cline only. Elefante is treated as finished at v2.16.0 and the runtime fi
 ## Decision
 
 Cline stays "planned" in the shipped docs until both live tests pass on a clean VS Code profile and the result is recorded with evidence. No installer change is made for Cline until then.
+## Update: Cline connected to a running Elefante (2026-12-18)
+
+What was done:
+
+- Daemon: `scripts/lifecycle/daemon_service.py install --apply` from the v2.16.0 checkout (`main` at `9c8fd26`). It is a **developer-path** install: the plist runs `~/Documents/Codex/elefante/.venv/bin/python -m src.mcp.daemon`. Health: `{"status":"ok","service":"elefante-daemon"}` after about 2 minutes (the first start is slow).
+- Cline: one `elefante` entry added to `~/.cline/data/settings/cline_mcp_settings.json`, launching `src.mcp.stdio_bridge` with `ELEFANTE_CLIENT_TOOL=cline` and `ELEFANTE_DAEMON_URL=http://127.0.0.1:8765/mcp/`. Backup of the original (`{"mcpServers": {}}`): `~/.elefante/host-backups/cline_mcp_settings.json.pre`.
+
+Verified:
+
+- Standalone bridge probe: 18 tools listed; `elefante-Recall` returned `status: no_match`, `abstained: true`, `supplied_count: 0` (the store is empty).
+- Cline started the bridge by itself within 8 seconds of the file change, with no restart. Parent chain: `stdio_bridge` -> `Code Helper (Plugin)` -> `Visual Studio Code`. Its environment has `ELEFANTE_CLIENT_TOOL=cline`.
+- The daemon log shows the Cline bridge's `ListPromptsRequest`.
+
+Not verified:
+
+- That a Cline task actually calls `elefante-Recall` (no live task was run).
+- That Cline loads `.clinerules` (ZEBRA-7 test, above).
+- The embedding model: `thenlper/gte-base` is not in the Hugging Face cache, so the first memory write will download it (about 210 MB). The empty-store Recall did not need it.
+- `doctor.py` reports `customer_ready=False`, `owned_host_registrations=0` and `detected_hosts_unconfigured`. The Cline entry was written by hand, so Elefante does not own it and uninstall will not remove it.
+
+Cline stop-time hooks (from the 4.1.30 bundle, static only):
+
+- Hook names include `agent_start`, `agent_resume`, `agent_abort`, `agent_end`, `agent_error`, `tool_call`, `tool_result`, `prompt_submit`, `pre_compact`, `session_shutdown`.
+- `agent_end` fires after a completed run with `turn.outputText` and `status`. The commands for it run with `detached: detachAsyncHooks ?? true`, which suggests fire-and-forget.
+- A hook result shape `{contextModification, cancel, errorMessage}` exists, but whether `agent_end` can restart the run is **UNKNOWN**.
+- `~/.cline/data/logs/hooks.jsonl` holds 2245 `session_shutdown` lines and no other hook, so no hook scripts are installed.
+
+To remove this setup: restore the backup file over `cline_mcp_settings.json`, and run `python scripts/lifecycle/daemon_service.py uninstall --apply`.
