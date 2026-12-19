@@ -19,9 +19,10 @@ MCP-capable host
        -> local directive store
 ```
 
-- The customer installer places one stable account-level runtime. In the current
-  product contract, Codex is the required certified lane;
-  explicitly selected additional hosts are non-blocking compatibility previews.
+- The customer installer places one stable account-level runtime. No agent host
+  is required: the customer connects the detected hosts they choose, and
+  readiness needs one verified connection. Every connected host is a
+  compatible or preview adapter, never vendor-certified.
 - The daemon is loopback-only. Remote binding is rejected by default.
 - The stdio bridge forwards MCP JSON-RPC and does not open databases.
 - A long-lived bridge survives daemon
