@@ -18,7 +18,7 @@ planning/retrieval, and defer to the released `docs/` contract.
 | [`four-action-product-lifecycle.md`](four-action-product-lifecycle.md) | APPROVED — SHIPPED CORE / FULL ACCEPTANCE PENDING — product defaults, complete six-scenario exact-package execution, and release evidence remain gated | Product and operating references when the exact artifact is accepted and shipped |
 | [`integrations/agent-zero.md`](integrations/agent-zero.md) | Integration target draft | `docs/reference/integrations/agent-zero.md` if shipped |
 | [`tool-consolidation.md`](tool-consolidation.md) | EXPLORING — current 18-tool customer surface → smaller-surface hypothesis; no approval or implementation | `docs/reference/tools.md` only if later proved and shipped |
-| [`host-coverage.md`](host-coverage.md) | IMPLEMENTED ON `main` — NOT RELEASED — Grok CLI, Pi and DeepSeek Harness adapters, manual paths for Devin, JetBrains, Agent Zero and Cloudroom, and the live proof (PLANNING §6.6) are done; the release waits for a version decision | `docs/how-to/configure-ide.md` and `agents/manifests/ide-integration.yaml` as each host ships |
+| [`host-coverage.md`](host-coverage.md) | SHIPPED IN v2.18.0 — Grok CLI, Pi and DeepSeek Harness adapters, manual paths for Devin, JetBrains, Agent Zero and Cloudroom, and the live proof (PLANNING §6.6); current behaviour is documented in `docs/how-to/configure-ide.md` | `docs/how-to/configure-ide.md` and `agents/manifests/ide-integration.yaml` as each host ships |
 
 ## Lifecycle
 
