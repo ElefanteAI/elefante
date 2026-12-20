@@ -419,7 +419,7 @@ async def test_health_requires_runtime_agent_recall_and_verified_backup(tmp_path
     assert ready.next_action == "none"
     assert ready.valid_backups == 1
     assert ready.backup_directory == str(tmp_path / "home" / "backups")
-    assert ready.connected_agents == ("Codex",)
+    assert ready.connected_agents == ("ChatGPT app (Codex)",)
     assert ready.recall_verified_at == ready.checked_at
     assert all(check.passed for check in ready.checks)
     assert {check.name for check in ready.checks} == {

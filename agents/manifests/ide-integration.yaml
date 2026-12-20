@@ -515,6 +515,30 @@ surfaces:
       byte on both installed Hermes builds. Preview until a host-driven
       lifecycle run exists.
 
+  - id: grok
+    kind: cli-agent
+    user_home:
+      - path: ~/.grok/config.toml
+        purpose: Grok CLI MCP registration ([mcp_servers.elefante]), written only through grok mcp add --scope user
+        installer_writes: true
+    documentation:
+      reference: docs/how-to/configure-ide.md
+      install_authority: scripts/setup/configure_cli_agents.py
+    doc_urls:
+      - https://docs.grok.com/build/features/mcp-servers.md
+    last_verified: 2026-12-19
+    verified_doc_hash: pending
+    status: partial
+    notes: |
+      The installer never edits config.toml itself. It runs `grok mcp add
+      --scope user` only when no `elefante` entry exists, because Grok replaces
+      a same-named entry without asking. Grok has no per-server `get`, so the
+      fingerprint command filters `grok mcp list --json` to the user-scope entry
+      named `elefante`, run from the home folder so a project entry of the same
+      name cannot stand in for it. Grok rewrites config.toml and drops comments.
+      Proof level P1 on grok 1.0.62 (scratch home: add, list, remove, other
+      servers kept). The host itself has not connected to a live daemon.
+
   - id: agent-zero
     kind: container-capable-agent-runtime
     documentation:

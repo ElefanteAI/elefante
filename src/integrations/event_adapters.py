@@ -341,6 +341,8 @@ HOST_FAMILY_BY_ID: Mapping[str, HostFamily] = {
     "claude-code": HostFamily.CLI,
     "codex": HostFamily.CLI,
     "openclaw": HostFamily.CLI,
+    "hermes": HostFamily.CLI,
+    "grok": HostFamily.CLI,
     "aider": HostFamily.CLI,
     "windsurf": HostFamily.IDE,
     "zed": HostFamily.IDE,

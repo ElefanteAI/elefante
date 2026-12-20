@@ -49,6 +49,30 @@ CODEX_GUIDANCE_BLOCK = f"""{CODEX_GUIDANCE_START}
 {CODEX_GUIDANCE_END}"""
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 
+# Grok has no per-server `get`. This stdlib-only snippet is the fingerprint
+# command the manifest stores: it asks Grok for every server, keeps only the
+# user-scope entry named `elefante`, and prints it as canonical JSON. Exit 1
+# means "absent"; exit 2 means "could not read the list", which must never be
+# treated as absent because `grok mcp add` overwrites a same-named entry
+# without asking. It runs from the home folder so a project-scope entry of the
+# same name (which replaces the user one inside that project) cannot hide or
+# imitate ours. Inline, so it still works at uninstall.
+GROK_GET_SNIPPET = (
+    "import json,os,subprocess,sys\n"
+    "try:r=subprocess.run([sys.argv[1],'mcp','list','--json'],capture_output=True,"
+    "text=True,cwd=os.path.expanduser('~'),timeout=30)\n"
+    "except (OSError,subprocess.SubprocessError):sys.exit(2)\n"
+    "if r.returncode:sys.exit(2)\n"
+    "try:d=json.loads(r.stdout)\n"
+    "except ValueError:sys.exit(2)\n"
+    "if not isinstance(d,list):sys.exit(2)\n"
+    "e=[x for x in d if isinstance(x,dict) and x.get('name')=='elefante' "
+    "and x.get('scope')=='user']\n"
+    "if not e:sys.exit(1)\n"
+    "if len(e)>1:sys.exit(2)\n"
+    "print(json.dumps(e[0],sort_keys=True))\n"
+)
+
 
 def infer_repo_python(elefante_path: Path) -> str:
     candidate = elefante_path / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
@@ -158,10 +182,24 @@ def host_commands(host: str, executable: str, elefante_path: Path, python_cmd: s
         "codex": "codex",
         "openclaw": "openclaw",
         "hermes": "hermes",
+        "grok": "grok",
     }.get(host)
     if tool is None:
         raise ValueError(f"Unsupported CLI host: {host}")
     environment = bridge_environment(elefante_path, tool)
+    if host == "grok":
+        # `grok mcp add` replaces a same-named entry without asking, so the
+        # caller (configure_cli_host) must see `get` succeed first. Both write
+        # and remove name the user scope explicitly: never a project's file.
+        add = [executable, "mcp", "add", "--scope", "user"]
+        for key, value in environment.items():
+            add.extend(["--env", f"{key}={value}"])
+        add.extend(["elefante", "--", python_cmd, "-m", "src.mcp.stdio_bridge"])
+        return (
+            [python_cmd, "-c", GROK_GET_SNIPPET, executable],
+            add,
+            [executable, "mcp", "remove", "elefante", "--scope", "user"],
+        )
     if host == "hermes":
         # `hermes mcp add` stops at interactive prompts and cancels without a
         # terminal. `hermes config set/get/unset` is the documented-surface,
@@ -238,6 +276,10 @@ def configure_cli_host(
         existing = runner(get, capture_output=True, text=True, check=False)
     except OSError:
         return "unavailable"
+    if host == "grok" and existing.returncode not in (0, 1):
+        # Grok could not list its servers. Absent and unreadable are different:
+        # `grok mcp add` would overwrite a same-named entry without asking.
+        return "failed"
     old_add: list[str] | None = None
     if existing.returncode == 0:
         old_add = matching_host_add_command(key, existing.stdout, home=home)
@@ -323,6 +365,7 @@ CLI_BINARIES = (
     ("codex", "codex"),
     ("openclaw", "openclaw"),
     ("hermes", "hermes"),
+    ("grok", "grok"),
 )
 
 
@@ -354,7 +397,11 @@ def configure_detected_cli_hosts(
         if host not in selected:
             continue
         executable = host_executable(
-            host, binary, applications=application_dirs, which=which
+            host,
+            binary,
+            applications=application_dirs,
+            which=which,
+            home=home or Path.home(),
         )
         if executable:
             results[host] = configure_cli_host(
@@ -382,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
     selected = set(args.host or {host for host, _ in CLI_BINARIES})
     results = configure_detected_cli_hosts(root, infer_repo_python(root), selected=selected)
     if not results:
-        print("No detected Claude Code, Codex, OpenClaw, or Hermes CLI; no files changed.")
+        print("No detected Claude Code, Codex, OpenClaw, Hermes, or Grok CLI; no files changed.")
         return 0
     for host, result in results.items():
         print(f"{host}: {result}")

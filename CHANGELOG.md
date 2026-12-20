@@ -34,9 +34,19 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Codex and Hermes: the installer runs the CLI bundled inside the ChatGPT and
   Hermes Agent apps instead of whichever `codex` or `hermes` comes first on
   `PATH`, which can be a stale copy left behind by a renamed product.
+- Codex is now labelled "ChatGPT app (Codex)" in the installer and in Home's
+  connected-agents list, because Codex ships inside the ChatGPT app. The
+  installer id stays `codex`.
 
 ### Added
 
+- Grok CLI is connected by the installer. It runs `grok mcp add --scope user`
+  only when no `elefante` entry exists, and removes exactly that entry later.
+  Grok replaces a same-named entry without asking, so an unreadable server list
+  stops the install instead of risking an overwrite. The CLI is found in
+  `~/.grok/bin` or `~/.local/bin` even when `PATH` is minimal. Preview: proof
+  level P1 on Grok 1.0.62 in a scratch home. The host itself has not connected
+  to a live daemon.
 - Cline (VS Code) and Hermes Agent are connected by the installer.
   - Cline: only the `mcpServers.elefante` entry in
     `~/.cline/data/settings/cline_mcp_settings.json`.

@@ -223,6 +223,7 @@ The supported installer has ownership-safe, contract-tested adapters for:
 - VS Code with Copilot (writes `~/.copilot/mcp-config.json`)
 - Cline in VS Code (writes `~/.cline/data/settings/cline_mcp_settings.json`)
 - Hermes Agent (runs the Hermes CLI bundled in the app)
+- Grok CLI (runs `grok mcp add --scope user`; found in `~/.grok/bin` or on `PATH`)
 - Codex in the ChatGPT app (runs the Codex CLI bundled in the app)
 - Antigravity App, IDE, and CLI (writes `~/.gemini/config/mcp_config.json`)
 - Claude Code
@@ -235,7 +236,7 @@ The supported installer has ownership-safe, contract-tested adapters for:
 
 No host is required. The installer lists the hosts it finds on your computer,
 ticks them, and connects only the ones you leave ticked. Adapter coverage says
-nothing about task quality. Cline, Hermes, IBM Bob, and Antigravity remain
+nothing about task quality. Cline, Hermes, Grok CLI, IBM Bob, and Antigravity remain
 preview integrations. Agent Zero is a documented community path. See
 [Configure a host](configure-ide.md) for exact status and manual fallbacks.
 
