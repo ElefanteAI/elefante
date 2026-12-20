@@ -333,7 +333,7 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ),
             HostOption(
                 id: "codex",
-                title: "Codex",
+                title: "ChatGPT app (Codex)",
                 detected: appExists(["ChatGPT.app"]) || commandExists(["codex"]) || pathExists(".codex")
             ),
             HostOption(
@@ -375,6 +375,11 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 id: "hermes",
                 title: "Hermes Agent",
                 detected: appExists(["Hermes Agent.app"]) || commandExists(["hermes"])
+            ),
+            HostOption(
+                id: "grok",
+                title: "Grok CLI",
+                detected: pathExists(".grok/bin/grok") || commandExists(["grok"])
             ),
         ]
     }

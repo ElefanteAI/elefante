@@ -1599,6 +1599,231 @@ def test_hermes_registration_never_replaces_a_user_entry(tmp_path):
     assert calls == [["/app/hermes", "config", "get", "mcp_servers.elefante"]]
 
 
+_FAKE_GROK = """#!{python}
+import json, sys
+STATE = {state!r}
+args = sys.argv[1:]
+servers = json.load(open(STATE))
+if args[:3] == ["mcp", "list", "--json"]:
+    print(json.dumps(servers))
+elif args[:2] == ["mcp", "add"]:
+    rest, scope, env, name, command, i = args[2:], "user", {{}}, None, [], 0
+    while i < len(rest):
+        if rest[i] == "--scope":
+            scope = rest[i + 1]; i += 2
+        elif rest[i] == "--env":
+            key, _, value = rest[i + 1].partition("="); env[key] = value; i += 2
+        elif name is None:
+            name = rest[i]; i += 1
+        elif rest[i] == "--":
+            command = rest[i + 1:]; break
+        else:
+            i += 1
+    # Like grok 1.0.62: a same-named entry in the same scope is replaced silently.
+    servers = [s for s in servers if not (s["name"] == name and s["scope"] == scope)]
+    servers.append({{"name": name, "scope": scope, "command": command[0],
+                    "args": command[1:], "env": env, "enabled": True}})
+    json.dump(servers, open(STATE, "w"))
+elif args[:2] == ["mcp", "remove"]:
+    name = args[2]
+    scope = args[args.index("--scope") + 1] if "--scope" in args else None
+    kept = [s for s in servers if not (s["name"] == name and scope in (None, s["scope"]))]
+    if len(kept) == len(servers):
+        sys.exit(1)
+    json.dump(kept, open(STATE, "w"))
+else:
+    sys.exit(2)
+"""
+
+
+def _fake_grok(tmp_path):
+    """A `grok` stand-in with 1.0.62 behaviour, keeping its servers in a JSON file."""
+    state = tmp_path / "grok-state.json"
+    state.write_text("[]", encoding="utf-8")
+    script = tmp_path / "grok"
+    script.write_text(
+        _FAKE_GROK.format(python=sys.executable, state=str(state)), encoding="utf-8"
+    )
+    script.chmod(0o755)
+    return script, state
+
+
+def _user_server(name="elefante", command="/mine", scope="user"):
+    return {
+        "name": name,
+        "scope": scope,
+        "command": command,
+        "args": [],
+        "env": {},
+        "enabled": True,
+    }
+
+
+def test_grok_registration_names_the_user_scope_for_write_and_remove(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "grok_commands_module")
+
+    get, add, remove = module.host_commands("grok", "/h/.grok/bin/grok", tmp_path, "/tmp/python")
+
+    assert get[:2] == ["/tmp/python", "-c"]
+    assert get[-1] == "/h/.grok/bin/grok"
+    assert add[:5] == ["/h/.grok/bin/grok", "mcp", "add", "--scope", "user"]
+    assert add[-5:] == ["elefante", "--", "/tmp/python", "-m", "src.mcp.stdio_bridge"]
+    assert "ELEFANTE_CLIENT_TOOL=grok" in add
+    assert "src.mcp.server" not in add
+    assert remove == ["/h/.grok/bin/grok", "mcp", "remove", "elefante", "--scope", "user"]
+
+
+def test_grok_fingerprint_separates_absent_from_unreadable_and_ignores_project_entries(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "grok_get_module")
+    fake, state = _fake_grok(tmp_path)
+    get, _, _ = module.host_commands("grok", str(fake), tmp_path, sys.executable)
+
+    def run(command=get):
+        return subprocess.run(command, capture_output=True, text=True, check=False)
+
+    assert run().returncode == 1  # no entry at all: absent
+    state.write_text(json.dumps([_user_server(scope="project")]), encoding="utf-8")
+    assert run().returncode == 1  # a project entry never stands in for ours
+    state.write_text(json.dumps([_user_server(command="/mine")]), encoding="utf-8")
+    found = run()
+    assert found.returncode == 0
+    assert json.loads(found.stdout)["command"] == "/mine"
+    state.write_text(json.dumps([_user_server(), _user_server()]), encoding="utf-8")
+    assert run().returncode == 2  # ambiguous is unreadable, never absent
+
+    for body in ("#!/bin/sh\necho junk\n", "#!/bin/sh\nexit 3\n", "#!/bin/sh\necho '{}'\n"):
+        broken = tmp_path / "broken"
+        broken.write_text(body, encoding="utf-8")
+        broken.chmod(0o755)
+        bad_get, _, _ = module.host_commands("grok", str(broken), tmp_path, sys.executable)
+        assert run(bad_get).returncode == 2, body
+
+
+
+def test_grok_registration_round_trips_and_keeps_other_servers(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "grok_roundtrip_module")
+    manifest = _load_module(ROOT / "scripts/setup/install_manifest.py", "grok_roundtrip_manifest")
+    fake, state = _fake_grok(tmp_path)
+    state.write_text(json.dumps([_user_server("other", "/bin/other")]), encoding="utf-8")
+    home = tmp_path / "home"
+
+    def listed():
+        return sorted((s["name"], s["scope"]) for s in json.loads(state.read_text()))
+
+    assert module.configure_cli_host(
+        "grok", str(fake), tmp_path, sys.executable, home=home
+    ) == "configured"
+    assert listed() == [("elefante", "user"), ("other", "user")]
+    entry = next(s for s in json.loads(state.read_text()) if s["name"] == "elefante")
+    assert entry["env"]["ELEFANTE_CLIENT_TOOL"] == "grok"
+    assert entry["args"] == ["-m", "src.mcp.stdio_bridge"]
+    assert manifest.configured_surfaces(home) == {"grok"}
+
+    # A server the user adds afterwards must not block removing ours.
+    servers = json.loads(state.read_text())
+    servers.append(_user_server("later", "/bin/later"))
+    state.write_text(json.dumps(servers), encoding="utf-8")
+    removed, preserved = manifest.remove_unchanged_host_commands(home=home, apply=True)
+
+    assert removed == ["grok:elefante"]
+    assert preserved == []
+    assert listed() == [("later", "user"), ("other", "user")]
+    assert not manifest.manifest_path(home).exists()
+
+
+def test_grok_registration_never_replaces_a_user_entry(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "grok_existing_module")
+    fake, state = _fake_grok(tmp_path)
+    original = [_user_server("elefante", "/my-own-server")]
+    state.write_text(json.dumps(original), encoding="utf-8")
+    home = tmp_path / "home"
+
+    result = module.configure_cli_host("grok", str(fake), tmp_path, sys.executable, home=home)
+
+    assert result == "already-present"
+    assert json.loads(state.read_text()) == original
+    assert not (home / ".elefante" / "install-manifest.json").exists()
+
+
+def test_grok_registration_writes_nothing_when_the_server_list_is_unreadable(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "grok_unreadable_module")
+    calls = []
+
+    def runner(command, **_):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 2, stdout="")
+
+    result = module.configure_cli_host(
+        "grok", "/app/grok", tmp_path, "/tmp/python", home=tmp_path / "home", runner=runner
+    )
+
+    assert result == "failed"
+    # Only the fingerprint read ran: `grok mcp add` would have replaced an entry
+    # it could not see.
+    assert len(calls) == 1
+    assert "add" not in calls[0]
+
+
+def test_grok_cli_is_found_in_the_home_folder_when_path_is_minimal(tmp_path):
+    hosts = _load_module(ROOT / "scripts/setup/host_selection.py", "grok_detect_module")
+    home = tmp_path / "home"
+    binary = home / ".grok" / "bin" / "grok"
+    binary.parent.mkdir(parents=True)
+    binary.write_text("#!/bin/sh\n", encoding="utf-8")
+    binary.chmod(0o755)
+
+    assert hosts.detect_supported_hosts(
+        home=home, system="Darwin", which=lambda _name: None, applications=()
+    ) == {"grok"}
+    assert hosts.host_executable(
+        "grok", "grok", applications=(), which=lambda _name: "/usr/bin/grok", home=home
+    ) == str(binary)
+    # Without the home-folder binary, PATH is the only source.
+    assert hosts.host_executable(
+        "grok",
+        "grok",
+        applications=(),
+        which=lambda _name: "/usr/bin/grok",
+        home=tmp_path / "elsewhere",
+    ) == "/usr/bin/grok"
+    # An absent host is not detected and nothing is created for it.
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert "grok" not in hosts.detect_supported_hosts(
+        home=empty, system="Darwin", which=lambda _name: None, applications=()
+    )
+    assert list(empty.iterdir()) == []
+
+
+def test_detected_cli_hosts_register_grok_found_in_the_home_folder(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "grok_detected_module")
+    fake, state = _fake_grok(tmp_path)
+    home = tmp_path / "home"
+    (home / ".grok" / "bin").mkdir(parents=True)
+    shutil.copy(fake, home / ".grok" / "bin" / "grok")
+
+    results = module.configure_detected_cli_hosts(
+        tmp_path,
+        sys.executable,
+        home=home,
+        which=lambda _name: None,
+        selected={"grok"},
+        applications=(),
+    )
+
+    assert results == {"grok": "configured"}
+    assert [s["name"] for s in json.loads(state.read_text())] == ["elefante"]
+
+
+def test_codex_keeps_its_installer_id_but_is_labelled_as_the_chatgpt_app():
+    hosts = _load_module(ROOT / "scripts/setup/host_selection.py", "codex_label_module")
+
+    assert "codex" in hosts.SUPPORTED_HOSTS
+    assert hosts.HOST_LABELS["codex"] == "ChatGPT app (Codex)"
+    assert hosts.HOST_LABELS["grok"] == "Grok CLI"
+
+
+
 def test_bundled_host_cli_wins_over_a_stale_one_on_path(tmp_path):
     hosts = _load_module(ROOT / "scripts/setup/host_selection.py", "bundled_cli_module")
     apps = tmp_path / "Applications"

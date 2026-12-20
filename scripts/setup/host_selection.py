@@ -24,6 +24,7 @@ SUPPORTED_HOSTS = (
     "continue",
     "cline",
     "hermes",
+    "grok",
 )
 
 # No agent host is required. A customer connects the hosts they actually use;
@@ -38,7 +39,7 @@ HOST_LABELS = {
     "kiro": "Kiro",
     "gemini": "Gemini CLI",
     "claude-code": "Claude Code",
-    "codex": "Codex",
+    "codex": "ChatGPT app (Codex)",
     "openclaw": "OpenClaw",
     "bob": "IBM Bob",
     "antigravity": "Antigravity",
@@ -46,11 +47,12 @@ HOST_LABELS = {
     "continue": "Continue",
     "cline": "Cline",
     "hermes": "Hermes Agent",
+    "grok": "Grok CLI",
 }
 
 VSCODE_FAMILY = frozenset({"vscode-copilot", "bob"})
 JSON_HOSTS = frozenset({"cursor", "kiro", "gemini", "cline"})
-CLI_HOSTS = frozenset({"claude-code", "codex", "openclaw", "hermes"})
+CLI_HOSTS = frozenset({"claude-code", "codex", "openclaw", "hermes", "grok"})
 ADDITIONAL_HOSTS = frozenset({"zed", "continue"})
 MANIFEST_SURFACE_ALIASES = {"ibm-bob": "bob"}
 
@@ -60,6 +62,12 @@ MANIFEST_SURFACE_ALIASES = {"ibm-bob": "bob"}
 BUNDLED_EXECUTABLES = {
     "codex": ("ChatGPT.app/Contents/Resources/codex-cli/bin/codex",),
     "hermes": ("Hermes Agent.app/Contents/Resources/agent-payload/bin/hermes",),
+}
+# CLIs that an installer finds in the user's home folder, which a minimal PATH
+# (the installer's own environment) does not include. Checked before PATH, so the
+# binary detection finds is the binary the installer runs.
+HOME_EXECUTABLES = {
+    "grok": (".grok/bin/grok", ".local/bin/grok"),
 }
 ANTIGRAVITY_APPS = ("Antigravity.app", "Antigravity IDE.app")
 
@@ -101,11 +109,17 @@ def host_executable(
     *,
     applications: Iterable[Path],
     which: Callable[[str], str | None] = shutil.which,
+    home: Path | None = None,
 ) -> str | None:
-    """Find a host CLI, preferring the copy bundled inside its desktop app."""
+    """Find a host CLI: app bundle, then the user's home folder, then PATH."""
     for root in applications:
         for relative in BUNDLED_EXECUTABLES.get(host, ()):
             candidate = Path(root) / relative
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return str(candidate)
+    if home is not None:
+        for relative in HOME_EXECUTABLES.get(host, ()):
+            candidate = Path(home) / relative
             if candidate.is_file() and os.access(candidate, os.X_OK):
                 return str(candidate)
     return which(binary)
@@ -182,9 +196,14 @@ def detect_supported_hosts(
         ("codex", "codex"),
         ("openclaw", "openclaw"),
         ("hermes", "hermes"),
+        ("grok", "grok"),
     ):
         if host_executable(
-            host, executable, applications=application_dirs, which=which
+            host,
+            executable,
+            applications=application_dirs,
+            which=which,
+            home=home,
         ):
             detected.add(host)
     return detected
