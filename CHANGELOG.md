@@ -11,7 +11,18 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Fixed
+
+- A host that starts its MCP server in `/` (VS Code does this for Cline) no longer
+  leaves the agent with an unexplained block. When no project can be identified,
+  search, Recall and the other strict calls now name the cause (filesystem root or
+  home folder, unregistered folder, or ambiguous match) and say how to recover:
+  call again with `workspace=<absolute project path>`. The `workspace` parameter
+  description says to pass it on every call, and the Recall guidance allows one more
+  call for exactly that block. Error codes and the seven-field Recall payload are
+  unchanged. Pinning a project in the host entry was tested and rejected: with two
+  projects it silently reads the wrong one. Whether a real Cline agent follows the
+  guidance is not measured. (BUG-076, GAP-060)
 
 ## [2.18.0] - 2026-12-20
 

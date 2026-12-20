@@ -104,7 +104,9 @@ async def test_strict_remember_blocks_before_gate_or_store_without_registered_co
         "status": "PROJECT_REQUIRED",
         "error": (
             "Elefante could not identify one active registered project for this "
-            "workspace. Choose or register the project before continuing."
+            "workspace. This folder is not a registered project. If it should be, "
+            "register it in Elefante Home; otherwise retry with workspace=<absolute "
+            "path of a registered project folder>."
         ),
         "error_code": "PROJECT_NOT_REGISTERED",
         "project_mode": "strict",

@@ -438,6 +438,23 @@ survived. The live files were hashed before and after and did not change.
 **Lesson:** "Remove what you added" and "remove what became empty" are different rules. An uninstaller that restores a user's file has to know which structure existed before, so record it at install time, not infer it at removal time.
 
 
+<a id="issue-32"></a>
+
+## Issue #32: A Host That Starts Its MCP Server in `/` Blocked Every Call [BUG-076, FIXED, guarded]
+
+**Trigger:** The first-time-user install of v2.18.0 for Cline reported a verified Recall. A real Cline agent then said it had no stored preferences: both Recall and search returned `blocked` / `PROJECT_REQUIRED` with `PROJECT_ROOT_TOO_BROAD`, and a rule stored a moment earlier was unreachable.
+**Root cause:** In strict mode the server takes the project from the working directory the bridge sends when a call omits `workspace` (`stdio_bridge.py:47`). VS Code starts Cline's stdio server with working directory `/` (live process: cwd `/`, no `ELEFANTE_CLIENT_CWD`). `/` and the home folder are rejected as too broad (`project_registry.py:178`). Cline gives Elefante no other signal: its MCP client is built with `capabilities: {}` and registers no `roots/list` handler (installed 4.1.30 bundle), and the entry has no workspace variable (`${workspaceFolder}`: 0 hits). The install check and the installer's acceptance both passed because each supplied the workspace explicitly, so neither exercised the host path.
+**Options measured and rejected:**
+- *Pin one project in the host entry* (`cwd` or `ELEFANTE_CLIENT_CWD`). It makes calls succeed, but with two registered projects every call that omits `workspace` silently uses the pinned one: an agent working in Beta reads and writes Alpha, and an unregistered folder is no longer blocked. That trades a loud failure for silent cross-project exposure, which the product promises is zero. Not shipped; `test_no_entry_pins_a_project_for_cline_or_pi` guards it.
+- *Ask the client for MCP roots.* The SDK server side can, but Cline does not advertise or answer roots.
+- *A Cline-only rule file in `~/Documents/Cline/Rules`.* Works only where Cline reads it, writes outside Elefante's folders, and needs its own uninstall tracking. Tool descriptions reach every host and need none of that.
+**Solution:** One function, `_workspace_recovery_hint`, produces the block text per cause (`PROJECT_ROOT_TOO_BROAD`, `PROJECT_CONTEXT_REQUIRED`, `PROJECT_NOT_REGISTERED`, `PROJECT_CONTEXT_AMBIGUOUS`, other) and the error codes are unchanged. Search and every other strict handler share it through `_project_block_payload`; Recall uses it inside its fixed seven-field payload. The `workspace` parameter description on Memory and Recall now says to pass the absolute project folder on every call and why. The Recall description, the grounding prompt, `docs/reference/tools.md` and the Codex guidance block carry one explicit exception to "do not retry": a block that asks for `workspace=` is answered with one more call.
+**Evidence:** Reproduced with Cline's exact registration and cwd `/`: search `PROJECT_ROOT_TOO_BROAD`, Recall `blocked`; with the project path supplied both resolve. End to end on the changed code in a scratch home (real `python -m src.mcp.server`, cwd `/`, two projects): the blocked search and Recall both name `workspace=`, and after passing it each project's Recall returned its own decision and none of the other's. The real store hashes were identical before and after. `tests/test_host_workspace_guidance.py` has seven tests; five fail on the previous code and all seven pass with the fix.
+**Not proven:** Whether a real Cline agent follows the guidance and retries with `workspace`. The earlier headless spike showed an agent calls Recall when a rule says so (5 of 5, one model) but did not measure this. Recall also carries no directives (it is a minimal-response tool by design), so an always-on rule stored as a directive is not delivered on the Recall path; that is recorded as GAP-060.
+**Guard:** `pytest tests/test_host_workspace_guidance.py tests/test_project_scoping.py tests/test_mcp_daemon.py -q`
+**Lesson:** A check that passes because it supplies the input a host will not supply proves nothing about that host. Test the host's real launch directory, and prefer an error that states the recovery over one that states only the failure.
+
+
 
 ## Cross-bug pattern (extracted to `../lessons.md`)
 

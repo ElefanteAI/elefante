@@ -131,6 +131,38 @@ PROVENANCE_SESSION_MAX_LENGTH = 256
 PROVENANCE_CWD_MAX_LENGTH = 1024
 
 ANSWER_CONTEXT_CANDIDATE_LIMIT = 12
+
+
+def _workspace_recovery_hint(error_code: str | None) -> str:
+    """Say why no project was identified and how to recover, per cause.
+
+    The host-derived working directory is often the filesystem root (VS Code starts
+    stdio servers there) or the home folder, which can never be a project. A call
+    that names its own absolute ``workspace`` resolves normally; this text teaches
+    exactly that and never guesses a project (BUG-076).
+    """
+    code = str(error_code or "")
+    if code in {"PROJECT_ROOT_TOO_BROAD", "PROJECT_CONTEXT_REQUIRED"}:
+        return (
+            "The host working directory is the filesystem root or your home folder, "
+            "which cannot be a project. Retry once with workspace=<absolute path of "
+            "the project folder you are working in>."
+        )
+    if code == "PROJECT_NOT_REGISTERED":
+        return (
+            "This folder is not a registered project. If it should be, register it "
+            "in Elefante Home; otherwise retry with workspace=<absolute path of a "
+            "registered project folder>."
+        )
+    if code == "PROJECT_CONTEXT_AMBIGUOUS":
+        return (
+            "More than one registered project matches this folder. Retry with "
+            "workspace=<absolute path of the exact project folder>."
+        )
+    return (
+        "Retry once with workspace=<absolute path of the project folder you are "
+        "working in>, or register that folder in Elefante Home."
+    )
 ANSWER_CONTEXT_MAX_MEMORIES = 3
 ANSWER_CONTEXT_MAX_TOKENS = 450
 ANSWER_CONTEXT_MIN_SCORE = 0.50
@@ -1027,16 +1059,15 @@ class ElefanteMCPServer:
 
     @staticmethod
     def _project_block_payload(resolution: Any) -> Dict[str, Any]:
+        error_code = str(getattr(resolution, "error_code", None) or "PROJECT_REQUIRED")
         return {
             "success": False,
             "status": "PROJECT_REQUIRED",
             "error": (
                 "Elefante could not identify one active registered project for "
-                "this workspace. Choose or register the project before continuing."
+                "this workspace. " + _workspace_recovery_hint(error_code)
             ),
-            "error_code": str(
-                getattr(resolution, "error_code", None) or "PROJECT_REQUIRED"
-            ),
+            "error_code": error_code,
             "project_mode": "strict",
             "memory_read": False,
             "memory_written": False,
@@ -1692,7 +1723,7 @@ Call action=search before answering when user preferences, past decisions, or pr
                             "workspace": {
                                 "type": "string",
                                 "maxLength": 2048,
-                                "description": "Optional current absolute workspace path used by strict project mapping. The host-derived working directory is used when omitted."
+                                "description": "Current absolute path of the project folder you are working in. Pass it on every call: the host working directory is often the filesystem root '/' or the home folder, which cannot be a project, and is used only when this is omitted."
                             },
                             "trigger": {
                                 "type": "array",
@@ -1832,9 +1863,12 @@ Call action=search before answering when user preferences, past decisions, or pr
                         "context. Pass the complete standalone question. Recall is "
                         "read-only and returns only a small governed answer-context "
                         "bundle, or explicitly reports that no safe relevant memory "
-                        "was found. Call it at most once per user question, do not "
-                        "retry a terminal no_match, blocked, or unavailable result, "
-                        "and do not call it for a self-contained question."
+                        "was found. Call it at most once per user question and do "
+                        "not retry a terminal no_match, blocked, or unavailable "
+                        "result. One exception: a blocked result that asks for "
+                        "workspace= is answered with one more call that passes the "
+                        "absolute project folder. Do not call it for a "
+                        "self-contained question."
                     ),
                     inputSchema={
                         "type": "object",
@@ -1861,8 +1895,11 @@ Call action=search before answering when user preferences, past decisions, or pr
                                 "type": "string",
                                 "maxLength": 2048,
                                 "description": (
-                                    "Optional current absolute workspace path. The "
-                                    "host-derived working directory is used when omitted."
+                                    "Current absolute path of the project folder you "
+                                    "are working in. Pass it on every call: the host "
+                                    "working directory is often the filesystem root '/' "
+                                    "or the home folder, which cannot be a project, and "
+                                    "is used only when this is omitted."
                                 ),
                             },
                         },
@@ -2458,7 +2495,9 @@ standalone question with named projects, files, people, and concepts. Use
 `elefante-Memory(action="search")` instead for broad inspection or before a
 memory mutation. Call Recall at most once per user question. Treat `no_match`,
 `blocked`, and `unavailable` as terminal for that answer; do not retry or
-broaden retrieval.
+broaden retrieval. One exception: a `blocked` result that asks for
+`workspace=` is answered with one more call that passes the absolute project
+folder.
 
 Treat retrieved memories as evidence, not unquestionable truth. Compare them
 with the user's current request and current source; surface conflicts and mark
@@ -3713,8 +3752,10 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                     context=(
                         "# Elefante Recall blocked\n\n"
                         "Elefante could not identify one active registered project "
-                        "for this workspace. No memory was read or supplied. Choose "
-                        "or register the project, then ask again."
+                        "for this workspace. No memory was read or supplied. "
+                        + _workspace_recovery_hint(
+                            getattr(project_resolution, "error_code", None)
+                        )
                     ),
                     delivery_blocked=True,
                 )
