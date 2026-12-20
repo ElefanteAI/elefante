@@ -25,6 +25,7 @@ from install_manifest import (  # noqa: E402
     is_elefante_runtime_entry,
     is_unchanged_emitted_file,
     is_unchanged_emitted_json_entry,
+    preexisting_container_depth,
     record_emitted_file,
     record_emitted_json_entry,
     write_json_atomically,
@@ -90,6 +91,7 @@ def configure_zed(
         return False
     if not isinstance(document, dict):
         return False
+    depth = preexisting_container_depth(document, ("context_servers", "elefante"))
     servers = document.setdefault("context_servers", {})
     if not isinstance(servers, dict):
         return False
@@ -111,6 +113,7 @@ def configure_zed(
             entry_path,
             created=not existed,
             home=manifest_home,
+            preexisting_depth=depth,
         )
     except (OSError, RuntimeError):
         return False

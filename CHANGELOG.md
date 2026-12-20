@@ -88,6 +88,12 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Uninstall restores a host's JSON file exactly, including the user's own empty
+  `mcpServers` (or `context_servers`) object. Install now records which parent
+  objects existed before Elefante's entry was added, and uninstall removes a parent
+  only if the installer created it. Found by the v2.18 live proof, which changed
+  Cline's and Antigravity's empty settings files from `{"mcpServers": {}}` to `{}`.
+  Manifests written by earlier releases keep the previous rule. (BUG-075)
 - The installer failed to start on a clean install because the DeepSeek Harness
   adapter module was imported but not included in the customer package
   (`ModuleNotFoundError: No module named 'configure_deepseek_harness'`). The

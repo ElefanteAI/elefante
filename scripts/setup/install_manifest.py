@@ -285,6 +285,22 @@ def _codex_guidance_path_is_active(path: Path) -> bool:
         return False
 
 
+def preexisting_container_depth(document: object, entry_path: tuple[str, ...]) -> int:
+    """How many parent objects of the entry already exist in ``document``.
+
+    Call this BEFORE adding the entry. Uninstall removes an emptied parent only if
+    the installer created it, so a user's own empty ``mcpServers`` survives.
+    """
+    depth, node = 0, document
+    for key in entry_path[:-1]:
+        if isinstance(node, dict) and isinstance(node.get(key), dict):
+            node = node[key]
+            depth += 1
+        else:
+            break
+    return depth
+
+
 def record_emitted_json_entry(
     path: Path,
     surface: str,
@@ -292,12 +308,17 @@ def record_emitted_json_entry(
     *,
     created: bool,
     home: Path | None = None,
+    preexisting_depth: int | None = None,
 ) -> Path:
     """Record an Elefante-owned JSON entry without claiming the whole file.
 
     IDE settings files commonly contain servers owned by other tools.  Their
     Elefante entry can be removed only when the exact installer-emitted file is
     still present; the rest of the file must survive uninstall.
+
+    ``preexisting_depth`` (see ``preexisting_container_depth``) records which
+    parent objects were already there. Omitted, uninstall keeps its older rule of
+    removing any parent the removal leaves empty.
     """
     if not entry_path:
         raise ValueError("entry_path must identify a JSON entry")
@@ -308,7 +329,7 @@ def record_emitted_json_entry(
     entry_value = _json_entry(document, list(entry_path))
     if entry_value is None:
         raise RuntimeError(f"Cannot record missing JSON entry {'.'.join(entry_path)} in {path}")
-    data["files"][str(path.resolve())] = {
+    record = {
         "created": created,
         "entry_path": list(entry_path),
         "entry_sha256": json_value_hash(entry_value),
@@ -316,6 +337,9 @@ def record_emitted_json_entry(
         "surface": surface,
         "sha256": file_hash(path),
     }
+    if preexisting_depth is not None:
+        record["preexisting_depth"] = int(preexisting_depth)
+    data["files"][str(path.resolve())] = record
     _write_manifest(target, data)
     return target
 
@@ -690,8 +714,13 @@ def _remove_json_entry(path: Path, details: dict, apply: bool) -> bool:
         return False
     del parent[entry_path[-1]]
 
-    # Remove now-empty containers, but never delete a pre-existing user file.
+    # Remove now-empty containers, but never delete a pre-existing user file or a
+    # parent object the user already had (recorded as preexisting_depth).
+    floor = details.get("preexisting_depth")
+    floor = floor if isinstance(floor, int) and floor >= 0 else 0
     for index in range(len(entry_path) - 1, 0, -1):
+        if index - 1 < floor:
+            break
         container = document
         for part in entry_path[:index - 1]:
             container = container[part]
