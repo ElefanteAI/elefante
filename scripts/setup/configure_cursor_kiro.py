@@ -1,4 +1,4 @@
-"""Configure Cursor, Kiro, Gemini CLI, and Cline to use Elefante's local stdio bridge.
+"""Configure Cursor, Kiro, Gemini CLI, Cline, and Pi to use Elefante's local stdio bridge.
 
 Only an already-detected user configuration directory is modified.  All
 hosts use a shared JSON ``mcpServers`` object, so this module owns only the
@@ -128,6 +128,8 @@ def candidate_paths(home: Path) -> dict[str, Path]:
         "gemini": home / ".gemini" / "settings.json",
         # Cline's documented MCP settings file (docs.cline.bot/mcp).
         "cline": home / ".cline" / "data" / "settings" / "cline_mcp_settings.json",
+        # Pi's user MCP file; the project file `.pi/mcp.json` is never written.
+        "pi": home / ".pi" / "agent" / "mcp.json",
     }
 
 
@@ -153,7 +155,7 @@ def configure_detected_hosts(
 ) -> dict[str, bool]:
     """Configure only installed hosts, leaving absent host directories alone."""
     home = home or Path.home()
-    selected = selected or {"cursor", "kiro", "gemini", "cline"}
+    selected = selected or {"cursor", "kiro", "gemini", "cline", "pi"}
     results: dict[str, bool] = {}
     for host, config_path in candidate_paths(home).items():
         if host not in selected or not host_is_detected(host, config_path):
@@ -169,8 +171,11 @@ def configure_detected_hosts(
             python_cmd,
             host,
             manifest_home=home,
-            include_disabled=host != "gemini",
-            include_cwd=host != "cline",
+            # Gemini's and Pi's documented schemas have no `disabled` flag (Pi's
+            # switch is `enabled`; it keeps unknown fields and ignores them).
+            include_disabled=host not in {"gemini", "pi"},
+            # Cline and Pi resolve the module through PYTHONPATH and need no cwd.
+            include_cwd=host not in {"cline", "pi"},
             adopt_legacy=adopt_legacy,
         )
     return results
@@ -179,13 +184,15 @@ def configure_detected_hosts(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--host", choices=("cursor", "kiro", "gemini", "cline"), action="append"
+        "--host",
+        choices=("cursor", "kiro", "gemini", "cline", "pi"),
+        action="append",
     )
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[2]
     results = configure_detected_hosts(root, infer_repo_python(root), selected=set(args.host or []) or None)
     if not results:
-        print("No detected Cursor, Kiro, Gemini, or Cline configuration directory; no files changed.")
+        print("No detected Cursor, Kiro, Gemini, Cline, or Pi configuration directory; no files changed.")
         return 0
     for host, configured in results.items():
         print(f"{host}: {'configured' if configured else 'not changed'}")

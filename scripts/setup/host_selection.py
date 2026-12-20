@@ -25,6 +25,7 @@ SUPPORTED_HOSTS = (
     "cline",
     "hermes",
     "grok",
+    "pi",
 )
 
 # No agent host is required. A customer connects the hosts they actually use;
@@ -48,10 +49,11 @@ HOST_LABELS = {
     "cline": "Cline",
     "hermes": "Hermes Agent",
     "grok": "Grok CLI",
+    "pi": "Pi",
 }
 
 VSCODE_FAMILY = frozenset({"vscode-copilot", "bob"})
-JSON_HOSTS = frozenset({"cursor", "kiro", "gemini", "cline"})
+JSON_HOSTS = frozenset({"cursor", "kiro", "gemini", "cline", "pi"})
 CLI_HOSTS = frozenset({"claude-code", "codex", "openclaw", "hermes", "grok"})
 ADDITIONAL_HOSTS = frozenset({"zed", "continue"})
 MANIFEST_SURFACE_ALIASES = {"ibm-bob": "bob"}
@@ -190,6 +192,12 @@ def detect_supported_hosts(
     # folder (not just the extension) matches where the adapter writes.
     if (home / ".cline").is_dir():
         detected.add("cline")
+
+    # Pi keeps its user MCP file under ~/.pi/agent. The folder is the same
+    # signal Cursor and Kiro use: the host's own folder, so Pi is detected even
+    # when its CLI is not on PATH.
+    if (home / ".pi" / "agent").is_dir() or which("pi"):
+        detected.add("pi")
 
     for host, executable in (
         ("claude-code", "claude"),

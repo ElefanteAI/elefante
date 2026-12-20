@@ -44,7 +44,7 @@ that still matches the recorded installer fingerprint.
 | Tier | Hosts | Meaning |
 |---|---|---|
 | Compatible | VS Code, Cursor, Kiro, Gemini CLI, Claude Code, Codex, OpenClaw, Zed, Continue | Released adapter and contract tests; host-driven lifecycle certification incomplete |
-| Preview | Cline, Hermes Agent, Grok CLI, IBM Bob, Antigravity | Installer output exists and is tested against the real host CLIs where they have one; full host-lifecycle proof is incomplete |
+| Preview | Cline, Hermes Agent, Grok CLI, Pi, IBM Bob, Antigravity | Installer output exists and is tested against the real host CLIs where they have one; full host-lifecycle proof is incomplete |
 | Community | Agent Zero and other MCP-capable hosts | Manual bridge route; Elefante does not own the host lifecycle |
 | Planned | Windsurf, Roo, Kilo, Aider, Kiro Skills/Steering | No released integration claim |
 | Certified | None | Requires real-host install, reconnect, upgrade, and uninstall evidence |

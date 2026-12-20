@@ -377,6 +377,11 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 detected: appExists(["Hermes Agent.app"]) || commandExists(["hermes"])
             ),
             HostOption(
+                id: "pi",
+                title: "Pi",
+                detected: pathExists(".pi/agent") || commandExists(["pi"])
+            ),
+            HostOption(
                 id: "grok",
                 title: "Grok CLI",
                 detected: pathExists(".grok/bin/grok") || commandExists(["grok"])
