@@ -1,6 +1,6 @@
 # Advanced Elefante Agent Integration
 
-> **Release:** v2.17.0
+> **Release:** v2.18.0
 > **Audience:** AI agents connected through MCP
 
 Elefante exposes 18 customer tools and 2 lowercase prompts. Tools use
