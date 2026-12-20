@@ -32,6 +32,7 @@ if _SETUP_DIR not in sys.path:
 from install_manifest import (  # noqa: E402
     is_elefante_runtime_entry,
     is_unchanged_emitted_json_entry,
+    preexisting_container_depth,
     record_emitted_json_entry,
     retire_emitted_json_entry,
     write_json_atomically,
@@ -130,6 +131,7 @@ def configure_mcp(argv: list[str] | None = None):
     if not isinstance(settings, dict):
         print(f"Error reading {config_path}: expected a JSON object. Skipping.")
         return False
+    depth = preexisting_container_depth(settings, ENTRY_PATH)
     if "mcpServers" not in settings:
         settings["mcpServers"] = {}
     if not isinstance(settings.get("mcpServers"), dict):
@@ -155,6 +157,7 @@ def configure_mcp(argv: list[str] | None = None):
             "antigravity",
             ENTRY_PATH,
             created=not existed_before,
+            preexisting_depth=depth,
         )
         if retire_emitted_json_entry(
             get_legacy_antigravity_config_path(),

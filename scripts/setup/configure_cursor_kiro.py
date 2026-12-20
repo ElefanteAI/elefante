@@ -22,6 +22,7 @@ if _SETUP_DIR not in sys.path:
 from install_manifest import (  # noqa: E402
     is_elefante_runtime_entry,
     is_unchanged_emitted_json_entry,
+    preexisting_container_depth,
     record_emitted_json_entry,
     write_json_atomically,
 )
@@ -87,6 +88,8 @@ def configure_json_mcp(
         return False
     if not isinstance(document, dict):
         return False
+    # Record which parents the user already had, before setdefault creates any.
+    depth = preexisting_container_depth(document, ("mcpServers", "elefante"))
     servers = document.setdefault("mcpServers", {})
     if not isinstance(servers, dict):
         return False
@@ -114,6 +117,7 @@ def configure_json_mcp(
             entry_path,
             created=not existed_before,
             home=manifest_home,
+            preexisting_depth=depth,
         )
     except (OSError, RuntimeError):
         return False

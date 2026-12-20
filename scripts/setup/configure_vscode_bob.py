@@ -40,6 +40,7 @@ from install_manifest import (  # noqa: E402
     forget_emitted_file,
     is_elefante_runtime_entry,
     is_unchanged_emitted_json_entry,
+    preexisting_container_depth,
     record_emitted_json_entry,
     retire_emitted_json_entry,
     write_json_atomically,
@@ -193,6 +194,7 @@ def configure_copilot_mcp_config(
     if not isinstance(config, dict):
         return False
 
+    depth = preexisting_container_depth(config, COPILOT_ENTRY_PATH)
     if 'mcpServers' not in config:
         config['mcpServers'] = {}
     if not isinstance(config.get('mcpServers'), dict):
@@ -230,6 +232,7 @@ def configure_copilot_mcp_config(
             COPILOT_ENTRY_PATH,
             created=not existed_before,
             home=manifest_home,
+            preexisting_depth=depth,
         )
         return True
     except Exception:

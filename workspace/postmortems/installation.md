@@ -426,6 +426,19 @@ survived. The live files were hashed before and after and did not change.
 **Guard:** `pytest tests/test_install_setup.py tests/test_verified_recovery.py tests/test_installer_gui.py tests/test_developer_routing.py -q`. The release lane passes `--host codex` explicitly so its doctor check still proves a connected host.
 **Lesson:** An installer must target the file the host reads today, not the one it read when the adapter was written. Verify it against the host's current documentation and the installed binary, not against the paths on disk.
 
+<a id="issue-31"></a>
+
+## Issue #31: Uninstall Deleted a Parent Object the User Already Had [BUG-075, FIXED, guarded]
+
+**Trigger:** The v2.18 live proof installed every adapter into a copy of the maintainer's real host files, then ran the product uninstall. Seven of nine files came back byte for byte. Two did not: Cline's and Antigravity's settings files went from `{"mcpServers": {}}` (23 bytes) to `{}` (3 bytes).
+**Root cause:** Both files ship with the user's own empty `mcpServers` object. Install added Elefante's entry inside it. Uninstall removed the entry and then removed every parent object the removal left empty, without asking who had created that parent. The same rule applied to Zed's `context_servers`, VS Code Copilot's `mcpServers` and Pi's `mcpServers`.
+**Solution:** Install now records `preexisting_depth`, the number of parent objects that already existed before Elefante's entry was added (`preexisting_container_depth`, read before any `setdefault`). Uninstall removes an emptied parent only when the installer created it. A parent the installer created is still removed, so a file that had no `mcpServers` goes back to having none. A manifest written before this change has no `preexisting_depth` and keeps the earlier rule.
+**Evidence:** Rehearsal on copies of the real files before the fix: two of nine files differed after uninstall. `tests/test_uninstall_restores_user_containers.py` has nine tests; six fail against the previous code and all nine pass with the fix. The three that pass either way pin the other side of the rule: containers the installer created are still removed, and a user's own server next to ours is untouched.
+**Guard:** `pytest tests/test_uninstall_restores_user_containers.py tests/test_install_setup.py tests/test_additional_host_adapters.py -q`
+**Lesson:** "Remove what you added" and "remove what became empty" are different rules. An uninstaller that restores a user's file has to know which structure existed before, so record it at install time, not infer it at removal time.
+
+
+
 ## Cross-bug pattern (extracted to `../lessons.md`)
 
 The five most-recurring rules from the issues above:
