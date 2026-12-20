@@ -44,6 +44,7 @@ CLIENT_RUNTIME_SCRIPTS = (
     Path("scripts/setup/configure_cursor_kiro.py"),
     Path("scripts/setup/configure_cli_agents.py"),
     Path("scripts/setup/configure_additional_hosts.py"),
+    Path("scripts/setup/configure_deepseek_harness.py"),
     Path("scripts/setup/host_selection.py"),
     Path("scripts/setup/install_manifest.py"),
     Path("scripts/lifecycle/backup_elefante_data.py"),

@@ -78,6 +78,15 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The macOS installer lists Cline and Hermes Agent, detects the ChatGPT app and
   both Antigravity apps, and no longer forces the Codex box on.
 
+### Fixed
+
+- The installer failed to start on a clean install because the DeepSeek Harness
+  adapter module was imported but not included in the customer package
+  (`ModuleNotFoundError: No module named 'configure_deepseek_harness'`). The
+  module is now packaged and verified, and a test fails when any setup module the
+  installer imports is missing from the package list. The adapter's first merge
+  to `main` (PR #54) contained this defect; it was never released.
+
 ## [2.17.0] - 2026-12-19
 
 ### Added
