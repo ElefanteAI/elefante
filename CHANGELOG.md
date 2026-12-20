@@ -13,6 +13,14 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Added hand-written setup guides for hosts the installer does not write: Devin
+  (formerly Windsurf; file `~/.config/devin/mcp_config.json`), JetBrains AI
+  Assistant (Settings screen), and Agent Zero (MCP/A2A screen), plus a line for
+  Cloudroom, which runs other harnesses. All are community tier and none was run
+  against a live daemon. Agent Zero in Docker is documented as not supported: the
+  daemon binds only to `127.0.0.1`, so a container cannot reach it. Windsurf is
+  no longer described as a supported product; its own documentation now
+  describes Devin.
 - No agent host is required any more. The installer no longer insists on Codex:
   it lists the hosts it finds, ticks them, and connects only the ones you leave
   ticked. Selecting none installs Elefante and lets you connect a host later by
