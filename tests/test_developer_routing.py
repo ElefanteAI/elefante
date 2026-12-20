@@ -1052,6 +1052,35 @@ def test_scripts_readme_covers_live_script_inventory() -> None:
         assert section in scripts_readme
 
 
+def test_community_host_guides_match_the_manifest_and_the_daemon_boundary() -> None:
+    """The manual host guides must stay honest about what Elefante does not own."""
+    guide = _read("docs/how-to/configure-ide.md")
+    manifest = yaml.safe_load(_read("agents/manifests/ide-integration.yaml"))
+    by_id = {surface["id"]: surface for surface in manifest["surfaces"]}
+
+    for heading in ("**Devin (formerly Windsurf)**", "**JetBrains AI Assistant**", "**Agent Zero**", "**Cloudroom**"):
+        assert heading in guide, heading
+    assert "community tier" in guide.lower()
+    assert "Elefante does not write their files" in guide
+
+    # Windsurf is a retired product name: never a supported host, never installer-written.
+    assert by_id["windsurf"]["status"] == "planned"
+    assert "Devin" in by_id["windsurf"]["notes"]
+    assert "supported product" in guide
+
+    # Agent Zero in Docker cannot work while the daemon binds only to loopback.
+    assert by_id["agent-zero"]["status"] == "community"
+    assert "Not supported in Docker" in guide
+    assert "not supported" in " ".join(by_id["agent-zero"]["notes"].lower().split())
+    daemon_source = _read("src/mcp/daemon.py")
+    assert 'raise RuntimeError("Elefante daemon must bind to 127.0.0.1")' in daemon_source
+
+    # Community hosts must not claim an installer-owned adapter.
+    for host_id in ("agent-zero", "windsurf"):
+        assert host_id not in _read("scripts/setup/host_selection.py").split("SUPPORTED_HOSTS = (")[1].split(")")[0]
+
+
+
 def test_privileged_script_docstrings_use_live_command_names() -> None:
     delete_script = _read("scripts/privileged/delete_memories_surgical.py")
     inspect_script = _read("scripts/privileged/inspect_memory_graph.py")

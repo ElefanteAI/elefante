@@ -180,9 +180,14 @@ surfaces:
     documentation:
       reference: docs/how-to/configure-ide.md
       install_authority: planned
-    last_verified: 2026-04-18
+    last_verified: 2026-12-19
     verified_doc_hash: pending
     status: planned
+    notes: |
+      Windsurf's own documentation now describes Devin (docs.devin.ai). The id
+      stays because the event adapters and tests reference it; it is not a
+      supported product. Devin has a manual path in docs/how-to/configure-ide.md
+      (community tier, no installer adapter).
 
   # ───────── Planned integrations ─────────
 
@@ -596,10 +601,13 @@ surfaces:
       install_authority: manual-only
     doc_urls:
       - https://www.agent-zero.ai/p/docs/mcp-a2a/
-    last_verified: 2026-07-22
+    last_verified: 2026-12-19
     status: community
     notes: |
       Agent Zero accepts standard MCP JSON through its MCP/A2A settings UI.
-      Its common Docker deployment changes the network and filesystem trust
-      boundary, so Elefante intentionally does not write a host configuration
-      until a container-safe lifecycle adapter is verified.
+      Elefante does not write its configuration. Agent Zero in Docker is not
+      supported: the container cannot reach a daemon bound to the host's
+      127.0.0.1, and the daemon refuses to bind anywhere else, so the
+      `host.docker.internal` route in Agent Zero's documentation does not work.
+      Outside Docker the manual path in docs/how-to/configure-ide.md applies.
+      Not run against a live Elefante daemon.

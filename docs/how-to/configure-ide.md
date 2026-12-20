@@ -98,6 +98,54 @@ Host configuration schemas change. Verify the current primary vendor
 documentation before translating this generic contract, and label the result
 community-tier until a maintained adapter and host-driven test exist.
 
+### Hosts without an installer adapter
+
+These hosts are **community tier**. Elefante does not write their files; the
+host's own tools are the only supported way to change them. Use the generic
+object above with the host-specific path or screen below, and set
+`ELEFANTE_CLIENT_TOOL` to the value shown so memory written through that host
+carries its name. None of these hosts was run against a live Elefante daemon.
+
+**Devin (formerly Windsurf)**, Devin CLI v3000.3 or newer. Windsurf's own
+documentation now describes Devin, so Elefante does not list Windsurf as a
+supported product.
+
+- File: `~/.config/devin/mcp_config.json` (`%APPDATA%\devin\mcp_config.json` on
+  Windows), key `mcpServers`. Older Devin versions kept servers in the
+  `mcpServers` key of `~/.config/devin/config.json`; newer versions migrate them
+  to the dedicated file at startup.
+- Paste the generic object with `"ELEFANTE_CLIENT_TOOL": "devin"`, or run
+  `devin mcp add -s user elefante -- <python> -m src.mcp.stdio_bridge` and set
+  the environment variables the generic object lists.
+- Confirm: `devin mcp list`, then `devin mcp get elefante`.
+- Remove: `devin mcp remove elefante`.
+
+**JetBrains AI Assistant**, any JetBrains IDE with AI Assistant.
+
+- Screen: Settings → Tools → AI Assistant → Model Context Protocol (MCP) → Add.
+  Choose the JSON configuration option, paste the generic object with
+  `"ELEFANTE_CLIENT_TOOL": "jetbrains"`, and set the server level to Global
+  (or the current project only).
+- Confirm: the server appears in the MCP table with its tools after Apply.
+- Remove: untick it and delete the row in the same table.
+
+**Agent Zero**
+
+- Screen: Settings → MCP/A2A → External MCP Servers → Open. Paste the generic
+  object with `"ELEFANTE_CLIENT_TOOL": "agent-zero"` and choose Apply now.
+- Confirm: the server shows a green status and a tool count.
+- Remove: delete the entry from the same editor and apply.
+- **Not supported in Docker.** A container cannot reach a daemon bound to the
+  host's `127.0.0.1`. Agent Zero's documentation suggests
+  `host.docker.internal` for macOS and Windows, but the Elefante daemon refuses
+  to bind anywhere except `127.0.0.1`, so that route does not work. Use Agent
+  Zero outside Docker, or leave it unconnected.
+
+**Cloudroom** has no MCP setting of its own that this project could find. It
+runs other harnesses (Claude Code, Pi, and others), so register Elefante with
+each harness you run through it, using that harness's own path. Cloud sandboxes
+cannot reach a daemon bound to your computer's loopback address.
+
 ## Agent guidance
 
 An instruction file may tell the host when to use Elefante, but it does not
