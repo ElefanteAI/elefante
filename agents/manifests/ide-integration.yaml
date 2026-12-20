@@ -539,6 +539,29 @@ surfaces:
       Proof level P1 on grok 1.0.62 (scratch home: add, list, remove, other
       servers kept). The host itself has not connected to a live daemon.
 
+  - id: pi
+    kind: cli-agent
+    user_home:
+      - path: ~/.pi/agent/mcp.json
+        purpose: Pi MCP server registration (key mcpServers), written only when ~/.pi/agent exists
+        installer_writes: true
+    documentation:
+      reference: docs/how-to/configure-ide.md
+      install_authority: scripts/setup/configure_cursor_kiro.py
+    doc_urls:
+      - https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/docs/mcp.md
+    last_verified: 2026-12-19
+    verified_doc_hash: pending
+    status: partial
+    notes: |
+      The installer writes only the mcpServers.elefante entry in Pi's user
+      file. It omits `disabled` (Pi's switch is `enabled`; unknown fields are
+      kept and change nothing) and `cwd` (PYTHONPATH already resolves the
+      module). The project file `.pi/mcp.json` is never written. Pi is detected
+      by the `~/.pi/agent` folder or `pi` on PATH, so it is detected even when
+      the CLI is absent. Proof level P1: `pi mcp list --json` in a scratch home
+      reads the entry. The host has not connected to a live daemon.
+
   - id: agent-zero
     kind: container-capable-agent-runtime
     documentation:

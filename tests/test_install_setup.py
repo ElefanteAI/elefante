@@ -1536,6 +1536,86 @@ def test_cline_adapter_leaves_a_user_owned_entry_untouched(tmp_path):
     assert json.loads(settings.read_text(encoding="utf-8")) == original
 
 
+def test_pi_adapter_writes_only_its_entry_and_omits_fields_pi_ignores(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cursor_kiro.py", "pi_adapter_module")
+    manifest = _load_module(ROOT / "scripts/setup/install_manifest.py", "pi_adapter_manifest")
+    home = tmp_path / "home"
+    config = home / ".pi" / "agent" / "mcp.json"
+    config.parent.mkdir(parents=True)
+    config.write_text(
+        '{"$schema":"x","mcpServers":{"other":{"command":"other","enabled":false}}}',
+        encoding="utf-8",
+    )
+
+    result = module.configure_detected_hosts(tmp_path, "/tmp/python", home=home, selected={"pi"})
+
+    assert result == {"pi": True}
+    document = json.loads(config.read_text(encoding="utf-8"))
+    assert document["$schema"] == "x"
+    assert document["mcpServers"]["other"] == {"command": "other", "enabled": False}
+    entry = document["mcpServers"]["elefante"]
+    assert entry["args"] == ["-m", "src.mcp.stdio_bridge"]
+    assert entry["env"]["ELEFANTE_CLIENT_TOOL"] == "pi"
+    # Pi's switch is `enabled`, and PYTHONPATH already resolves the module.
+    assert "disabled" not in entry
+    assert "cwd" not in entry
+    assert manifest.configured_surfaces(home) == {"pi"}
+    removed, preserved = manifest.remove_unchanged_files(home=home, apply=True)
+    assert removed == [config]
+    assert json.loads(config.read_text(encoding="utf-8")) == {
+        "$schema": "x",
+        "mcpServers": {"other": {"command": "other", "enabled": False}},
+    }
+    # Pi's project file is never written.
+    assert not (home / ".pi" / "mcp.json").exists()
+
+
+def test_pi_adapter_does_nothing_when_pi_is_not_installed(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cursor_kiro.py", "pi_absent_module")
+    home = tmp_path / "home"
+    home.mkdir()
+
+    assert module.configure_detected_hosts(tmp_path, "/tmp/python", home=home, selected={"pi"}) == {}
+    assert list(home.iterdir()) == []
+
+
+def test_pi_adapter_leaves_a_user_owned_entry_and_a_malformed_file_untouched(tmp_path):
+    module = _load_module(ROOT / "scripts/setup/configure_cursor_kiro.py", "pi_owned_module")
+    home = tmp_path / "home"
+    config = home / ".pi" / "agent" / "mcp.json"
+    config.parent.mkdir(parents=True)
+    original = {"mcpServers": {"elefante": {"command": "user"}}}
+    config.write_text(json.dumps(original), encoding="utf-8")
+
+    assert module.configure_detected_hosts(tmp_path, "/tmp/python", home=home, selected={"pi"}) == {
+        "pi": False
+    }
+    assert json.loads(config.read_text(encoding="utf-8")) == original
+
+    config.write_text("{not json", encoding="utf-8")
+    assert module.configure_detected_hosts(tmp_path, "/tmp/python", home=home, selected={"pi"}) == {
+        "pi": False
+    }
+    assert config.read_text(encoding="utf-8") == "{not json"
+
+
+def test_pi_is_detected_by_its_folder_or_its_cli(tmp_path):
+    hosts = _load_module(ROOT / "scripts/setup/host_selection.py", "pi_detect_module")
+    folder_home = tmp_path / "with-folder"
+    (folder_home / ".pi" / "agent").mkdir(parents=True)
+    bare_home = tmp_path / "bare"
+    bare_home.mkdir()
+
+    def detect(home, which=lambda _name: None):
+        return hosts.detect_supported_hosts(home=home, system="Darwin", which=which, applications=())
+
+    assert detect(folder_home) == {"pi"}
+    assert detect(bare_home) == set()
+    assert detect(bare_home, which=lambda name: "/usr/bin/pi" if name == "pi" else None) == {"pi"}
+    assert hosts.HOST_LABELS["pi"] == "Pi"
+
+
+
 def test_hermes_registration_uses_non_interactive_config_commands(tmp_path):
     module = _load_module(ROOT / "scripts/setup/configure_cli_agents.py", "hermes_commands_module")
 

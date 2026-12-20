@@ -40,6 +40,13 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Pi is connected by the installer. It writes only the `mcpServers.elefante`
+  entry in `~/.pi/agent/mcp.json`, leaves out the `disabled` and `cwd` fields Pi
+  does not use, and never writes Pi's project file. Pi is detected by the
+  `~/.pi/agent` folder or a `pi` command, so it is found even when the CLI is
+  not on `PATH`. Preview: proof level P1 on Pi 1.10.0 in a scratch home (`pi mcp
+  list` read the entry and kept the other server; uninstall restored the file).
+  Pi has not connected to a live daemon.
 - Grok CLI is connected by the installer. It runs `grok mcp add --scope user`
   only when no `elefante` entry exists, and removes exactly that entry later.
   Grok replaces a same-named entry without asking, so an unreadable server list
