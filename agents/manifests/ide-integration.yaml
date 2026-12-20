@@ -150,9 +150,17 @@ surfaces:
     doc_urls:
       - https://docs.cursor.com/context/rules
       - https://docs.cursor.com/context/model-context-protocol
-    last_verified: 2026-07-22
+    last_verified: 2026-12-19
     verified_doc_hash: pending
     status: compatible
+    notes: |
+      Cursor's MCP documentation now describes the product as Grok Build
+      (docs.grok.com/build/agents-window/mcp). The id stays `cursor`. The Grok
+      CLI also loads ~/.cursor/mcp.json, below its own config.toml (seen with
+      `grok inspect`, not with `grok mcp list`). Grok Build's docs mark `type`
+      required for stdio servers and the adapter writes no `type`: the Grok CLI
+      1.0.62 loaded such an entry as stdio, but the Grok Build editor itself is
+      unverified (GAP-059).
 
   - id: windsurf
     kind: ide
