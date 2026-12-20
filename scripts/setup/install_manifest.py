@@ -330,8 +330,14 @@ def record_emitted_text_block(
     leading_separator: str,
     trailing_separator: str,
     home: Path | None = None,
+    restore_if_empty: str | None = None,
 ) -> Path:
-    """Record one marked block inside a shared user-owned text file."""
+    """Record one marked block inside a shared user-owned text file.
+
+    ``restore_if_empty`` names the text to put back when removing the block
+    would leave only comments (a host that refuses a comment-only file). It is
+    written where the block was, so an installed-from-empty file comes back exact.
+    """
     target = manifest_path(home)
     target.parent.mkdir(parents=True, exist_ok=True)
     data = _load_manifest(target)
@@ -339,7 +345,7 @@ def record_emitted_text_block(
     block = _text_block(document, start_marker, end_marker)
     if block is None:
         raise RuntimeError(f"Cannot record missing or ambiguous text block in {path}")
-    data["files"][str(path.resolve())] = {
+    entry = {
         "block_sha256": text_value_hash(block),
         "created": created,
         "end_marker": end_marker,
@@ -350,6 +356,9 @@ def record_emitted_text_block(
         "surface": surface,
         "trailing_separator": trailing_separator,
     }
+    if restore_if_empty is not None:
+        entry["restore_if_empty"] = restore_if_empty
+    data["files"][str(path.resolve())] = entry
     _write_manifest(target, data)
     return target
 
@@ -727,6 +736,19 @@ def _remove_text_block(path: Path, details: dict, apply: bool) -> bool:
     if document[end:end + len(trailing)] != trailing:
         return False
     updated = document[:start - len(leading)] + document[end + len(trailing):]
+    restore = details.get("restore_if_empty")
+    if isinstance(restore, str) and not any(
+        line.strip() and not line.lstrip().startswith("#")
+        for line in updated.split("\n")
+    ):
+        # Removing the block would leave only comments, which the host refuses
+        # to load. Put the original placeholder back where the block was.
+        updated = (
+            document[:start - len(leading)]
+            + restore
+            + "\n"
+            + document[end + len(trailing):]
+        )
     if not apply:
         return True
     if details.get("created") and not updated:

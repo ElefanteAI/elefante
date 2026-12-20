@@ -26,6 +26,7 @@ SUPPORTED_HOSTS = (
     "hermes",
     "grok",
     "pi",
+    "deepseek-harness",
 )
 
 # No agent host is required. A customer connects the hosts they actually use;
@@ -50,12 +51,23 @@ HOST_LABELS = {
     "hermes": "Hermes Agent",
     "grok": "Grok CLI",
     "pi": "Pi",
+    "deepseek-harness": "DeepSeek Harness",
 }
 
 VSCODE_FAMILY = frozenset({"vscode-copilot", "bob"})
 JSON_HOSTS = frozenset({"cursor", "kiro", "gemini", "cline", "pi"})
 CLI_HOSTS = frozenset({"claude-code", "codex", "openclaw", "hermes", "grok"})
-ADDITIONAL_HOSTS = frozenset({"zed", "continue"})
+ADDITIONAL_HOSTS = frozenset({"zed", "continue", "deepseek-harness"})
+
+# DeepSeek Harness composes its MCP manager only in these profiles (Desktop and
+# Web). Headless, ACP and sdk-minimal do not, so a row there would do nothing.
+DSH_PROFILES = ("desktop", "web")
+
+
+def deepseek_harness_home(home: Path, env: dict[str, str] | None = None) -> Path:
+    """The DeepSeek Harness home: $DSH_HOME when set and non-empty, else ~/.dsh."""
+    override = (env if env is not None else os.environ).get("DSH_HOME", "").strip()
+    return Path(override).expanduser() if override else Path(home) / ".dsh"
 MANIFEST_SURFACE_ALIASES = {"ibm-bob": "bob"}
 
 # Desktop apps that ship their own copy of a host CLI. The copy inside the app
@@ -198,6 +210,15 @@ def detect_supported_hosts(
     # when its CLI is not on PATH.
     if (home / ".pi" / "agent").is_dir() or which("pi"):
         detected.add("pi")
+
+    # DeepSeek Harness: its app, or a profile patch file it has already written.
+    dsh_root = deepseek_harness_home(home, env)
+    if any(
+        (Path(root) / "DeepSeek Harness.app").is_dir() for root in application_dirs
+    ) or any(
+        (dsh_root / "profiles" / profile).is_dir() for profile in DSH_PROFILES
+    ):
+        detected.add("deepseek-harness")
 
     for host, executable in (
         ("claude-code", "claude"),

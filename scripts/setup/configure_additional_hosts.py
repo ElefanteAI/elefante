@@ -30,6 +30,11 @@ from install_manifest import (  # noqa: E402
     write_json_atomically,
     write_text_atomically,
 )
+from host_selection import DSH_PROFILES, deepseek_harness_home  # noqa: E402
+from configure_deepseek_harness import (  # noqa: E402
+    configure_deepseek_harness,
+    is_configured as dsh_configured,
+)
 
 
 DAEMON_URL = "http://127.0.0.1:8765/mcp/"
@@ -167,6 +172,7 @@ def detect_additional_hosts(
     system: str | None = None,
     env: dict[str, str] | None = None,
     which: Callable[[str], str | None] = shutil.which,
+    applications: tuple[Path, ...] | None = None,
 ) -> set[str]:
     paths = candidate_paths(home, system=system, env=env)
     detected: set[str] = set()
@@ -174,6 +180,18 @@ def detect_additional_hosts(
         detected.add("zed")
     if (home / ".continue").is_dir() or which("cn"):
         detected.add("continue")
+    # DeepSeek Harness is detected by an existing profile folder under its home,
+    # or by its app. No profile folder means there is no patch file to extend.
+    roots = (
+        (Path("/Applications"), home / "Applications")
+        if applications is None and (system or platform.system()) == "Darwin"
+        else tuple(applications or ())
+    )
+    dsh_root = deepseek_harness_home(home, env)
+    if any((dsh_root / "profiles" / name).is_dir() for name in DSH_PROFILES) or any(
+        (Path(root) / "DeepSeek Harness.app").is_dir() for root in roots
+    ):
+        detected.add("deepseek-harness")
     return detected
 
 
@@ -187,14 +205,20 @@ def configure_detected_additional_hosts(
     env: dict[str, str] | None = None,
     which: Callable[[str], str | None] = shutil.which,
     adopt_legacy: bool = False,
+    applications: tuple[Path, ...] | None = None,
 ) -> dict[str, bool]:
     home = home or Path.home()
     detected = detect_additional_hosts(
-        home=home, system=system, env=env, which=which
+        home=home, system=system, env=env, which=which, applications=applications
     )
-    selected = selected if selected is not None else {"zed", "continue"}
+    selected = selected if selected is not None else {"zed", "continue", "deepseek-harness"}
     paths = candidate_paths(home, system=system, env=env)
     results: dict[str, bool] = {}
+    if "deepseek-harness" in detected and "deepseek-harness" in selected:
+        # One existing target profile is enough; a failed or refused one is not.
+        outcome = configure_deepseek_harness(python_cmd, home=home, env=env)
+        if outcome:
+            results["deepseek-harness"] = dsh_configured(outcome)
     if "zed" in detected and "zed" in selected:
         results["zed"] = configure_zed(
             paths["zed"],
@@ -215,7 +239,9 @@ def configure_detected_additional_hosts(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", choices=("zed", "continue"), action="append")
+    parser.add_argument(
+        "--host", choices=("zed", "continue", "deepseek-harness"), action="append"
+    )
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[2]
     selected = set(args.host or []) or None
@@ -223,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
         root, infer_repo_python(root), selected=selected
     )
     if not results:
-        print("No detected Zed or Continue host; no files changed.")
+        print("No detected Zed, Continue, or DeepSeek Harness host; no files changed.")
         return 0
     for host, configured in results.items():
         print(f"{host}: {'configured' if configured else 'not changed'}")

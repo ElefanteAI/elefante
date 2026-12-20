@@ -377,6 +377,11 @@ final class InstallerApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 detected: appExists(["Hermes Agent.app"]) || commandExists(["hermes"])
             ),
             HostOption(
+                id: "deepseek-harness",
+                title: "DeepSeek Harness",
+                detected: appExists(["DeepSeek Harness.app"]) || pathExists(".dsh/profiles")
+            ),
+            HostOption(
                 id: "pi",
                 title: "Pi",
                 detected: pathExists(".pi/agent") || commandExists(["pi"])

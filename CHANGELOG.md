@@ -40,6 +40,20 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- DeepSeek Harness is connected by the installer. It appends one marked
+  `insert` row for the MCP manager (Streamable HTTP to the local daemon, with the
+  `X-Elefante-Client-Tool: deepseek-harness` header) to `cordis.patch.yml` in each
+  existing `desktop` or `web` profile under `$DSH_HOME` (default `~/.dsh`). It never
+  creates a profile or file, and refuses files with Windows line endings,
+  comment-only or empty files, non-list files, invalid YAML, files that change
+  while it writes, and files it cannot validate. Validation runs PyYAML from the
+  app environment, because the installer's own Python has none. Uninstall
+  removes only the unchanged block, and puts back the `[]` placeholder when
+  nothing else remains, because DeepSeek Harness refuses a comment-only file.
+  Restart DeepSeek Harness after installing. Preview: proof level P1 on 0.3.0-rc.4
+  with the real `dsh --dump-config` in a scratch home (row composed once, removed
+  on uninstall, file restored byte for byte). DeepSeek Harness has not connected
+  to a live daemon.
 - Pi is connected by the installer. It writes only the `mcpServers.elefante`
   entry in `~/.pi/agent/mcp.json`, leaves out the `disabled` and `cwd` fields Pi
   does not use, and never writes Pi's project file. Pi is detected by the

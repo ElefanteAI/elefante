@@ -349,6 +349,7 @@ HOST_FAMILY_BY_ID: Mapping[str, HostFamily] = {
     "antigravity": HostFamily.IDE,
     "cline": HostFamily.EXTENSION,
     "pi": HostFamily.CLI,
+    "deepseek-harness": HostFamily.IDE,
     "roo": HostFamily.EXTENSION,
     "kilo": HostFamily.EXTENSION,
     "continue": HostFamily.EXTENSION,

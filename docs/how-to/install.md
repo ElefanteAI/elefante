@@ -225,6 +225,7 @@ The supported installer has ownership-safe, contract-tested adapters for:
 - Hermes Agent (runs the Hermes CLI bundled in the app)
 - Grok CLI (runs `grok mcp add --scope user`; found in `~/.grok/bin` or on `PATH`)
 - Pi (writes `~/.pi/agent/mcp.json`; detected by that folder or `pi` on `PATH`)
+- DeepSeek Harness (adds one marked row to `$DSH_HOME/profiles/<desktop|web>/cordis.patch.yml`; restart it afterwards)
 - Codex in the ChatGPT app (runs the Codex CLI bundled in the app)
 - Antigravity App, IDE, and CLI (writes `~/.gemini/config/mcp_config.json`)
 - Claude Code
@@ -237,7 +238,7 @@ The supported installer has ownership-safe, contract-tested adapters for:
 
 No host is required. The installer lists the hosts it finds on your computer,
 ticks them, and connects only the ones you leave ticked. Adapter coverage says
-nothing about task quality. Cline, Hermes, Grok CLI, Pi, IBM Bob, and Antigravity remain
+nothing about task quality. Cline, Hermes, Grok CLI, Pi, DeepSeek Harness, IBM Bob, and Antigravity remain
 preview integrations. Agent Zero is a documented community path. See
 [Configure a host](configure-ide.md) for exact status and manual fallbacks.
 

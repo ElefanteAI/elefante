@@ -10,15 +10,16 @@ def test_detection_is_read_only_and_host_specific(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     before = sorted(path.relative_to(home) for path in home.rglob("*"))
+    # `applications=()` keeps detection off the real /Applications folder.
     assert module.detect_additional_hosts(
-        home=home, which=lambda _name: None
+        home=home, which=lambda _name: None, applications=()
     ) == set()
     assert sorted(path.relative_to(home) for path in home.rglob("*")) == before
 
     (home / ".config" / "zed").mkdir(parents=True)
     (home / ".continue").mkdir()
     assert module.detect_additional_hosts(
-        home=home, which=lambda _name: None
+        home=home, which=lambda _name: None, applications=()
     ) == {"zed", "continue"}
 
 
