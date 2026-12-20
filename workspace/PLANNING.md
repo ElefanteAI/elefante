@@ -119,19 +119,20 @@ Task Intelligence remains developer-only, default-off, and excluded from the
 
 ### §2.3 Current release state
 
-As of 2026-12-19, **v2.17.0 is published and is the Latest release** (tag at
-`2e413a6`, published 2026-12-19T05:15:02Z). Its three installer ZIPs match
-`SHA256SUMS` and each contains `__version__ = "2.17.0"`. `main` is at `e6f16e9`,
-one merge ahead of the tag (PR #49), and Quality passes on it. v2.16.0 and
-v2.17.0 were verified by CI, the release workflow and downloaded checksums only;
-neither is installed on the maintainer machine, so the live-install and website
-evidence below is still the v2.15.2 record.
+As of 2026-12-20, **v2.18.0 is published and is the Latest release** (tag at
+`59404e3`, published 2026-12-20T15:00:53Z). Its three installer ZIPs match
+`SHA256SUMS` and each contains `__version__ = "2.18.0"`, built from a clean
+source at the tag. `main` is at the tag. v2.16.0 to v2.18.0 were verified by
+CI, the release workflow and downloaded checksums; the host proof on the
+maintainer's Mac is in §6.6. None of these releases is installed on the
+maintainer machine, so the live-install and website evidence below is still the
+v2.15.2 record.
 
 | Release | Published | Change (details in CHANGELOG) |
 |---|---|---|
 | v2.16.0 | 2026-12-18 | `elefante-ContextGet` defaults to 10 results without embedding vectors; protocol blocks sent once per session; Smart Merge documented; dependency security updates (in the GitHub release notes, not in the CHANGELOG entry) |
 | v2.17.0 | 2026-12-19 | fastembed (ONNX) replaces sentence-transformers and torch, customer environment 781 MB to 186 MB; private Python when none is installed; 2 GB disk requirement; entry-point undefined names fixed |
-| Unreleased on `main` | not published | Hosts registered at the paths each host documents; no host required; Cline and Hermes Agent added (PR #49, BUG-074, GAP-058); Grok CLI, Pi and DeepSeek Harness adapters (PRs #52 to #55); manual guides for Devin, JetBrains, Agent Zero and Cloudroom (PR #56); uninstall keeps a user's own empty containers (PR #58, BUG-075). Live proof: §6.6 |
+| v2.18.0 | 2026-12-20 | Hosts registered at the paths each host documents; no host required; Cline and Hermes Agent added (PR #49, BUG-074, GAP-058); Grok CLI, Pi and DeepSeek Harness adapters (PRs #52 to #55); manual guides for Devin, JetBrains, Agent Zero and Cloudroom (PR #56); uninstall keeps a user's own empty containers (PR #58, BUG-075). Live proof: §6.6 |
 
 #### Previous installed baseline — v2.15.2
 
@@ -380,7 +381,7 @@ Each row links to the full PRD. **Authority:** the linked file is the source of 
 | Feature | PRD | Status |
 |---------|-----|--------|
 | Host integration surface (daemon, adapters, ownership schema) | [`workspace/proposals/ide-integration-surface.md`](../workspace/proposals/ide-integration-surface.md) | CORE SHIPPED IN v2.13.0 — shared runtime, detected-host coverage, ownership-safe adapters, Zed, and Continue are in the release contract; external certification and future adapters remain open |
-| Host coverage: one install path per host (Grok CLI, Pi, DeepSeek Harness; docs-only Devin, JetBrains, Agent Zero, Cloudroom; live proof) | [`workspace/proposals/host-coverage.md`](../workspace/proposals/host-coverage.md) | IMPLEMENTED ON `main` — NOT RELEASED; adapters, guides and the live proof are done (§6.6), the release waits for a version decision |
+| Host coverage: one install path per host (Grok CLI, Pi, DeepSeek Harness; docs-only Devin, JetBrains, Agent Zero, Cloudroom; live proof) | [`workspace/proposals/host-coverage.md`](../workspace/proposals/host-coverage.md) | SHIPPED IN v2.18.0; adapters, guides and the live proof are done (§6.6) |
 | Session intelligence (local token-financial usage signals) | [`workspace/proposals/session-intelligence.md`](../workspace/proposals/session-intelligence.md) | SHIPPED IN v2.13.0 — explicit consent, persistent metadata-only ledger, actual-versus-estimated provenance, loopback provider ingress, dated rate cards, `UNKNOWN` cost discipline, Signal Cards, aggregate anti-surveillance training hypotheses, retention/export/delete controls, and snapshot-only UI. No provider billing, employee ranking, or causal-value claim is inferred. |
 | Session Intelligence activation | [`workspace/proposals/session-intelligence-activation.md`](proposals/session-intelligence-activation.md) | SHIPPED IN v2.15.0, RETAINED IN CURRENT RELEASE — SI-1–SI-5 pass within recorded boundaries. Current installed identity and unchanged consent are in §2.3. Real MCP activity is visible; a settled Reload adds no activity. Provider actuals, complete-host coverage, billed cost and task-value remain unverified. |
 | Task Intelligence (eligible task → failed-stage diagnosis → one causal repair → behavioral outcome) | [`workspace/proposals/retrieval-effectiveness.md`](../workspace/proposals/retrieval-effectiveness.md) | DEVELOPER-ONLY / DEFAULT-OFF / REPRESENTATIVE LIFT NOT PROVEN — R5 was correctly not entered because no eligible independent second task with pre-existing decision-changing memory exists. The maintained 32-task benchmark is diagnostic-only; consumed or retrospective evidence cannot promote the feature. |
