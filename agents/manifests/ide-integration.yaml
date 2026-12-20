@@ -539,6 +539,33 @@ surfaces:
       Proof level P1 on grok 1.0.62 (scratch home: add, list, remove, other
       servers kept). The host itself has not connected to a live daemon.
 
+  - id: deepseek-harness
+    kind: harness
+    user_home:
+      - path: $DSH_HOME/profiles/<profile>/cordis.patch.yml (default ~/.dsh)
+        purpose: DeepSeek Harness profile patch file; one marked insert row for the MCP manager, desktop and web profiles only
+        installer_writes: true
+    documentation:
+      reference: docs/how-to/configure-ide.md
+      install_authority: scripts/setup/configure_deepseek_harness.py
+    doc_urls:
+      - https://github.com/deepseek-ai/deepseek-harness
+    last_verified: 2026-12-19
+    verified_doc_hash: pending
+    status: partial
+    notes: |
+      DeepSeek Harness has no JSON mcpServers file and no `mcp add` command; it
+      composes MCP servers from YAML patch rows. The installer appends one marked
+      `insert` row (plugin `@deepseek-ai/dsh-mcp-manager/server`, Streamable HTTP
+      to the local daemon, header X-Elefante-Client-Tool) to the patch file of
+      each existing `desktop` or `web` profile. It never creates a profile or a
+      file, and never edits package.json, cordis.yml or the home-level patch
+      file. It refuses CRLF, comment-only, empty, non-list and invalid files and
+      anything it cannot validate. Uninstall removes only the unchanged block
+      and puts back the `[]` placeholder when nothing else remains. Home is
+      $DSH_HOME, else ~/.dsh. Restart DeepSeek Harness after install: hot reload
+      of the patch file is unverified. Proof level P1 (see CHANGELOG).
+
   - id: pi
     kind: cli-agent
     user_home:

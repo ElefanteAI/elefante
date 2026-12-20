@@ -44,7 +44,7 @@ that still matches the recorded installer fingerprint.
 | Tier | Hosts | Meaning |
 |---|---|---|
 | Compatible | VS Code, Cursor, Kiro, Gemini CLI, Claude Code, Codex, OpenClaw, Zed, Continue | Released adapter and contract tests; host-driven lifecycle certification incomplete |
-| Preview | Cline, Hermes Agent, Grok CLI, Pi, IBM Bob, Antigravity | Installer output exists and is tested against the real host CLIs where they have one; full host-lifecycle proof is incomplete |
+| Preview | Cline, Hermes Agent, Grok CLI, Pi, DeepSeek Harness, IBM Bob, Antigravity | Installer output exists and is tested against the real host CLIs where they have one; full host-lifecycle proof is incomplete |
 | Community | Agent Zero and other MCP-capable hosts | Manual bridge route; Elefante does not own the host lifecycle |
 | Planned | Windsurf, Roo, Kilo, Aider, Kiro Skills/Steering | No released integration claim |
 | Certified | None | Requires real-host install, reconnect, upgrade, and uninstall evidence |
@@ -62,6 +62,15 @@ does not create host directories merely to make detection succeed.
 Zed receives one `context_servers.elefante` JSON entry in its user settings.
 Continue receives a dedicated `~/.continue/mcpServers/elefante.yaml` block, so
 Elefante never needs to reinterpret or rewrite the user's primary YAML file.
+
+DeepSeek Harness has no JSON MCP file. The installer appends one marked
+`insert` row for the MCP manager to `cordis.patch.yml` in each `desktop` or
+`web` profile that already exists under `$DSH_HOME` (default `~/.dsh`). The row
+connects over Streamable HTTP to `http://127.0.0.1:8765/mcp/`, so tools appear
+as `mcp__elefante__<tool>`. It never creates a profile or file and refuses a
+file it cannot validate. Restart DeepSeek Harness after installing; whether it
+reloads the file without a restart is unverified. Uninstall removes only the
+unchanged block.
 
 ## Manual fallback
 
