@@ -28,6 +28,7 @@ RUNTIME_SCRIPTS = {
     "scripts/setup/configure_cursor_kiro.py",
     "scripts/setup/configure_cli_agents.py",
     "scripts/setup/configure_additional_hosts.py",
+    "scripts/setup/configure_deepseek_harness.py",
     "scripts/setup/host_selection.py",
     "scripts/setup/install_manifest.py",
     "scripts/lifecycle/backup_elefante_data.py",

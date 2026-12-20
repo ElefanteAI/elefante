@@ -222,6 +222,48 @@ def test_build_release_client_contains_only_customer_runtime(
     assert all(timestamp[0] >= 2026 for timestamp in timestamps)
 
 
+def test_every_setup_module_the_installer_imports_is_packaged():
+    """A sibling import missing from the package breaks every customer install.
+
+    install.py runs as a script with scripts/setup on sys.path, so each
+    `from <module> import` of a setup sibling must ship in the client payload.
+    """
+    import ast
+
+    build = _load_module(ROOT / "scripts/ci/build_release_client.py", "packaged_setup_build")
+    verify = _load_module(ROOT / "scripts/ci/verify_release_client.py", "packaged_setup_verify")
+    packaged = {str(path) for path in build.CLIENT_RUNTIME_SCRIPTS}
+    setup_dir = ROOT / "scripts" / "setup"
+    siblings = {path.stem for path in setup_dir.glob("*.py")}
+
+    missing: set[str] = set()
+    pending = ["scripts/setup/install.py"]
+    seen: set[str] = set()
+    while pending:
+        relative = pending.pop()
+        if relative in seen:
+            continue
+        seen.add(relative)
+        tree = ast.parse((ROOT / relative).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                names = [node.module]
+            elif isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            for name in names:
+                if name in siblings:
+                    dependency = f"scripts/setup/{name}.py"
+                    if dependency not in packaged:
+                        missing.add(dependency)
+                    pending.append(dependency)
+
+    assert not missing, f"imported by the installer but not packaged: {sorted(missing)}"
+    assert packaged.issuperset(seen)
+    assert set(verify.RUNTIME_SCRIPTS).issuperset(seen)
+
+
+
 def test_release_client_verifier_rejects_leaked_developer_file(tmp_path):
     builder = _load_module(
         ROOT / "scripts/ci/build_release_client.py", "build_release_client_leak_module"
