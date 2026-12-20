@@ -131,7 +131,7 @@ evidence below is still the v2.15.2 record.
 |---|---|---|
 | v2.16.0 | 2026-12-18 | `elefante-ContextGet` defaults to 10 results without embedding vectors; protocol blocks sent once per session; Smart Merge documented; dependency security updates (in the GitHub release notes, not in the CHANGELOG entry) |
 | v2.17.0 | 2026-12-19 | fastembed (ONNX) replaces sentence-transformers and torch, customer environment 781 MB to 186 MB; private Python when none is installed; 2 GB disk requirement; entry-point undefined names fixed |
-| Unreleased on `main` | not published | Hosts registered at the paths each host documents; no host required; Cline and Hermes Agent added (PR #49, BUG-074, GAP-058) |
+| Unreleased on `main` | not published | Hosts registered at the paths each host documents; no host required; Cline and Hermes Agent added (PR #49, BUG-074, GAP-058); Grok CLI, Pi and DeepSeek Harness adapters (PRs #52 to #55); manual guides for Devin, JetBrains, Agent Zero and Cloudroom (PR #56); uninstall keeps a user's own empty containers (PR #58, BUG-075). Live proof: §6.6 |
 
 #### Previous installed baseline — v2.15.2
 
@@ -380,7 +380,7 @@ Each row links to the full PRD. **Authority:** the linked file is the source of 
 | Feature | PRD | Status |
 |---------|-----|--------|
 | Host integration surface (daemon, adapters, ownership schema) | [`workspace/proposals/ide-integration-surface.md`](../workspace/proposals/ide-integration-surface.md) | CORE SHIPPED IN v2.13.0 — shared runtime, detected-host coverage, ownership-safe adapters, Zed, and Continue are in the release contract; external certification and future adapters remain open |
-| Host coverage: one install path per host (Grok CLI, Pi, DeepSeek Harness; docs-only Devin, JetBrains, Agent Zero, Cloudroom; live proof) | [`workspace/proposals/host-coverage.md`](../workspace/proposals/host-coverage.md) | APPROVED — NOT STARTED; proposed for the next minor release, no date |
+| Host coverage: one install path per host (Grok CLI, Pi, DeepSeek Harness; docs-only Devin, JetBrains, Agent Zero, Cloudroom; live proof) | [`workspace/proposals/host-coverage.md`](../workspace/proposals/host-coverage.md) | IMPLEMENTED ON `main` — NOT RELEASED; adapters, guides and the live proof are done (§6.6), the release waits for a version decision |
 | Session intelligence (local token-financial usage signals) | [`workspace/proposals/session-intelligence.md`](../workspace/proposals/session-intelligence.md) | SHIPPED IN v2.13.0 — explicit consent, persistent metadata-only ledger, actual-versus-estimated provenance, loopback provider ingress, dated rate cards, `UNKNOWN` cost discipline, Signal Cards, aggregate anti-surveillance training hypotheses, retention/export/delete controls, and snapshot-only UI. No provider billing, employee ranking, or causal-value claim is inferred. |
 | Session Intelligence activation | [`workspace/proposals/session-intelligence-activation.md`](proposals/session-intelligence-activation.md) | SHIPPED IN v2.15.0, RETAINED IN CURRENT RELEASE — SI-1–SI-5 pass within recorded boundaries. Current installed identity and unchanged consent are in §2.3. Real MCP activity is visible; a settled Reload adds no activity. Provider actuals, complete-host coverage, billed cost and task-value remain unverified. |
 | Task Intelligence (eligible task → failed-stage diagnosis → one causal repair → behavioral outcome) | [`workspace/proposals/retrieval-effectiveness.md`](../workspace/proposals/retrieval-effectiveness.md) | DEVELOPER-ONLY / DEFAULT-OFF / REPRESENTATIVE LIFT NOT PROVEN — R5 was correctly not entered because no eligible independent second task with pre-existing decision-changing memory exists. The maintained 32-task benchmark is diagnostic-only; consumed or retrospective evidence cannot promote the feature. |
@@ -604,6 +604,59 @@ merged. One Mac, one model each:
 | Does a Cline agent call `elefante-Recall` when a rule says to? | Yes, 5 of 5 headless runs (Cline CLI 3.0.77, local `gemma4:26b`). | It did not stop afterwards: 0 of 5 obeyed "do nothing else". Not the VS Code extension, not the user's own model. |
 | Can a Cline hook resume a stopped agent? | UNKNOWN. An `agent_end` hook exists and appears fire-and-forget. | Read from the extension bundle only. |
 | Can Hermes continue a turn after an edit? | `pre_verify` was called again with `attempt: 1` after a continue directive, bounded by `max_verify_nudges` (default 3). | Hermes CLI 1.0.2 in a scratch home. That the second reply came from the directive was not isolated. Non-edit turns are not covered. Build 1.0.6 untested. |
+
+---
+
+### §6.6 Host live proof (2026-12-19) — what was proven, per host
+
+Proof levels (from `workspace/proposals/host-coverage.md`): **P1** the adapter wrote
+the documented entry and the host's own reader read it back; **P2** the host itself
+connected to a live Elefante daemon and listed its tools; **P3** a model-driven
+agent called `elefante-Recall`. No host reached P3.
+
+Method. A scratch daemon (own data directory, `127.0.0.1:8765`) served every
+connection. The installer's adapters wrote the real host files on the maintainer's
+Mac; each host's own command then connected; the product uninstall
+(`scripts/lifecycle/uninstall_elefante.py`) removed everything; every file an
+adapter may touch was compared byte for byte with a backup taken first. The
+scratch daemon was stopped by its listening PID afterwards.
+
+| Host | Level | Evidence (command and result) |
+|---|---|---|
+| Hermes Agent 1.0.6 | **P2** | `hermes mcp test elefante`: connected in 1.4 s, 18 tools. Separately, the running Hermes app started a bridge from the new entry (`ELEFANTE_CLIENT_TOOL=hermes`) before that test ran. |
+| Grok CLI 1.0.62 | **P2** | `grok mcp doctor elefante --json`: command found, server started, handshake OK, 18 tools. |
+| Pi 1.10.0 | **P2** | `pi mcp list --json`: state `connected`, 18 tools, scope `global`. Pi's own CLI was installed into a temp prefix; `~/.pi/agent` already existed. |
+| Cline (VS Code ext. 4.1.30) | P1 + bridge launch | VS Code, already running, started a bridge from the new `cline_mcp_settings.json` entry on its own (`ELEFANTE_CLIENT_TOOL=cline`, parent VS Code). No Cline command inspects the connection, and the daemon log cannot say which host owned each session, so a completed handshake is **not** proven for Cline. |
+| Codex (ChatGPT app 26.1027) | P1 | `codex mcp get elefante --json` read the entry (enabled, client tool `codex`). `codex mcp` has no connection test and the app was not running. |
+| Antigravity, VS Code Copilot | P1 | Written to `~/.gemini/config/mcp_config.json` and `~/.copilot/mcp-config.json`. Neither app was running; no connection was made through the real registration. |
+| DeepSeek Harness 0.3.0-rc.4 | P1 | Row written to the real `desktop` and `web` patch files. The running app was not restarted, and **0** of its processes connected to the daemon, so it did not pick the row up without a restart. |
+
+Provenance. In a scratch home, each registration the installer wrote was launched
+exactly as its host would, and one memory was written through the live daemon. The
+daemon recorded `metadata.elefante_source.tool` equal to the declared value for all
+eight (`antigravity`, `cline`, `codex`, `deepseek-harness`, `grok`, `hermes`, `pi`,
+`vscode-copilot`), all over `streamable-http`. This proves the registrations carry
+the right client name; it is not a statement about the hosts' own agents.
+
+Uninstall. 15 of 15 backed-up host files were byte-identical afterwards. The first
+run was not: Cline's and Antigravity's `{"mcpServers": {}}` came back as `{}` (BUG-075,
+fixed in PR #58, then re-proven on the fixed code).
+
+Limits and surprises, all observed:
+- Importing an Elefante bridge module creates `~/.elefante` (`src/utils/config.py`
+  makes it at import). The proof created `~/.elefante/logs/elefante.log` and an
+  empty `data/vector/`, and removed them afterwards. A host that launches a bridge
+  therefore creates that folder, with no memory in it.
+- A host app keeps a running bridge after the product uninstall removes its entry.
+  The Hermes bridge was still running 20 s later and was stopped by hand. A
+  customer restart of the host ends it; the uninstall does not stop it.
+- Hermes's own CLI writes backup, lock and SOUL files in `~/.hermes` when its config
+  changes (it keeps 5 backups, `backup_keep`). They are Hermes's, not Elefante's.
+- One backup was retaken: a DeepSeek Harness process rewrote its `desktop` patch
+  file (added a `ui-cua` row) between the first backup and the run. Elefante did not
+  touch it (no Elefante marker in either file). The precheck caught this and stopped.
+- Not run: Kiro (no app installed), Claude Code, Zed, Continue, OpenClaw, Gemini
+  CLI, IBM Bob, Cursor.
 
 ---
 

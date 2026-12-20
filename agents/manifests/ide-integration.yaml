@@ -525,8 +525,10 @@ surfaces:
       ships inside Hermes Agent.app (falling back to the one on PATH) and
       fingerprints `hermes config get mcp_servers.elefante` before it may remove
       the entry. A set/unset round trip returned the user's config.yaml byte for
-      byte on both installed Hermes builds. Preview until a host-driven
-      lifecycle run exists.
+      byte on both installed Hermes builds. Proof level P2 on Hermes Agent 1.0.6:
+      `hermes mcp test elefante` connected to a live daemon (18 tools) and the
+      running app started a bridge from the new entry; uninstall restored
+      config.yaml byte for byte. Preview.
 
   - id: grok
     kind: cli-agent
@@ -549,8 +551,9 @@ surfaces:
       fingerprint command filters `grok mcp list --json` to the user-scope entry
       named `elefante`, run from the home folder so a project entry of the same
       name cannot stand in for it. Grok rewrites config.toml and drops comments.
-      Proof level P1 on grok 1.0.62 (scratch home: add, list, remove, other
-      servers kept). The host itself has not connected to a live daemon.
+      Proof level P2 on grok 1.0.62: `grok mcp doctor elefante` connected to a
+      live daemon (handshake OK, 18 tools); uninstall restored config.toml byte
+      for byte. Preview.
 
   - id: deepseek-harness
     kind: harness
@@ -599,8 +602,9 @@ surfaces:
       kept and change nothing) and `cwd` (PYTHONPATH already resolves the
       module). The project file `.pi/mcp.json` is never written. Pi is detected
       by the `~/.pi/agent` folder or `pi` on PATH, so it is detected even when
-      the CLI is absent. Proof level P1: `pi mcp list --json` in a scratch home
-      reads the entry. The host has not connected to a live daemon.
+      the CLI is absent. Proof level P2 on Pi 1.10.0: `pi mcp list --json` showed
+      the entry `connected` with 18 tools against a live daemon; uninstall
+      restored the file. Preview.
 
   - id: agent-zero
     kind: container-capable-agent-runtime
