@@ -4,7 +4,7 @@
 
 > **Cross-refs:** Domain postmortems = [`postmortems/`](postmortems/). Cross-bug rules = [`lessons.md`](lessons.md). Active release state + journal = [`PLANNING.md`](PLANNING.md). Constitution = [`../agents/orchestrator.md`](../agents/orchestrator.md).
 >
-> **Last Updated:** 2026-12-20 (v2.18.0 published; hosts registered at documented paths; 74 distinct BUG records through BUG-076 + 12 GAPs)
+> **Last Updated:** 2026-12-20 (v2.18.1 published; hosts registered at documented paths; 74 distinct BUG records through BUG-076 + 12 GAPs)
 
 ---
 

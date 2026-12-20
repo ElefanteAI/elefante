@@ -119,10 +119,11 @@ Task Intelligence remains developer-only, default-off, and excluded from the
 
 ### §2.3 Current release state
 
-As of 2026-12-20, **v2.18.0 is published and is the Latest release** (tag at
-`59404e3`, published 2026-12-20T15:00:53Z). Its three installer ZIPs match
-`SHA256SUMS` and each contains `__version__ = "2.18.0"`, built from a clean
-source at the tag. `main` is at the tag. v2.16.0 to v2.18.0 were verified by
+As of 2026-12-20, **v2.18.1 is published and is the Latest release** (tag at
+`3f05223`, published 2026-12-20T23:55:43Z). Its three installer ZIPs match
+`SHA256SUMS`, and the macOS build reports `__version__ = "2.18.1"`,
+`source_clean=True`, source `3f05223`. `main` is at the tag. v2.18.0 (tag
+`59404e3`) stays published. v2.16.0 to v2.18.0 were verified by
 CI, the release workflow and downloaded checksums; the host proof on the
 maintainer's Mac is in §6.6. None of these releases is installed on the
 maintainer machine, so the live-install and website evidence below is still the
@@ -132,6 +133,7 @@ v2.15.2 record.
 |---|---|---|
 | v2.16.0 | 2026-12-18 | `elefante-ContextGet` defaults to 10 results without embedding vectors; protocol blocks sent once per session; Smart Merge documented; dependency security updates (in the GitHub release notes, not in the CHANGELOG entry) |
 | v2.17.0 | 2026-12-19 | fastembed (ONNX) replaces sentence-transformers and torch, customer environment 781 MB to 186 MB; private Python when none is installed; 2 GB disk requirement; entry-point undefined names fixed |
+| v2.18.1 | 2026-12-20 | Patch: a host that starts Elefante in `/` (VS Code for Cline) gets a block that says how to recover (BUG-076). Error codes and Recall payload unchanged |
 | v2.18.0 | 2026-12-20 | Hosts registered at the paths each host documents; no host required; Cline and Hermes Agent added (PR #49, BUG-074, GAP-058); Grok CLI, Pi and DeepSeek Harness adapters (PRs #52 to #55); manual guides for Devin, JetBrains, Agent Zero and Cloudroom (PR #56); uninstall keeps a user's own empty containers (PR #58, BUG-075). Live proof: §6.6 |
 
 #### Previous installed baseline — v2.15.2
