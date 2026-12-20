@@ -11,6 +11,10 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+_No unreleased changes._
+
+## [2.18.1] - 2026-12-20
+
 ### Fixed
 
 - A host that starts its MCP server in `/` (VS Code does this for Cline) no longer

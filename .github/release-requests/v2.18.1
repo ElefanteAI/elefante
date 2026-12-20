@@ -1,0 +1,12 @@
+# Elefante v2.18.1 release authorization
+
+Authorized: 2026-12-20
+Purpose: Patch release. A host that starts Elefante in `/` (VS Code does this for Cline) no longer gets an unexplained block. The block names the cause and says to call again with `workspace=<absolute project path>` (BUG-076). Error codes and the seven-field Recall payload are unchanged. Only `### Fixed` entries; semver PATCH per `docs/how-to/close-a-feature.md`.
+Source changes: PR #62 (merged at `2d54074`)
+
+Publication requirements:
+- v2.18.1 declarations and changelog are synchronized.
+- Quality, dependency audit, and all platform installer builds are green at the exact merge commit.
+- The host proof is recorded as measured: whether a real Cline agent retries with `workspace` is not measured and is not claimed.
+- Rules that should apply across projects are not changed by this release (open design question).
+- v2.18.0 remains immutable.
