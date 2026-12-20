@@ -1,5 +1,5 @@
 ---
-status: APPROVED — NOT STARTED
+status: IMPLEMENTED ON main — NOT RELEASED (W1 to W6 done; release pending the owner's version decision)
 target: next minor release after v2.17.0 (2.18.0 proposed)
 authority: design-only; the released contract is docs/how-to/configure-ide.md and agents/manifests/ide-integration.yaml
 related:

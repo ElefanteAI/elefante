@@ -58,24 +58,24 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   app environment, because the installer's own Python has none. Uninstall
   removes only the unchanged block, and puts back the `[]` placeholder when
   nothing else remains, because DeepSeek Harness refuses a comment-only file.
-  Restart DeepSeek Harness after installing. Preview: proof level P1 on 0.3.0-rc.4
-  with the real `dsh --dump-config` in a scratch home (row composed once, removed
-  on uninstall, file restored byte for byte). DeepSeek Harness has not connected
-  to a live daemon.
+  Restart DeepSeek Harness after installing: with the app running, none of its
+  processes connected to a live daemon until then. Preview: proof level P1 on
+  0.3.0-rc.4 with the real `dsh --dump-config` (row composed once, removed on
+  uninstall, file restored byte for byte). DeepSeek Harness has not been
+  restarted against a live daemon.
 - Pi is connected by the installer. It writes only the `mcpServers.elefante`
   entry in `~/.pi/agent/mcp.json`, leaves out the `disabled` and `cwd` fields Pi
   does not use, and never writes Pi's project file. Pi is detected by the
   `~/.pi/agent` folder or a `pi` command, so it is found even when the CLI is
-  not on `PATH`. Preview: proof level P1 on Pi 1.10.0 in a scratch home (`pi mcp
-  list` read the entry and kept the other server; uninstall restored the file).
-  Pi has not connected to a live daemon.
+  not on `PATH`. Preview: Pi 1.10.0 connected to a live daemon (`pi mcp list`:
+  state `connected`, 18 tools, other server kept) and uninstall restored the file.
 - Grok CLI is connected by the installer. It runs `grok mcp add --scope user`
   only when no `elefante` entry exists, and removes exactly that entry later.
   Grok replaces a same-named entry without asking, so an unreadable server list
   stops the install instead of risking an overwrite. The CLI is found in
-  `~/.grok/bin` or `~/.local/bin` even when `PATH` is minimal. Preview: proof
-  level P1 on Grok 1.0.62 in a scratch home. The host itself has not connected
-  to a live daemon.
+  `~/.grok/bin` or `~/.local/bin` even when `PATH` is minimal. Preview: Grok
+  1.0.62 connected to a live daemon (`grok mcp doctor`: handshake OK, 18 tools)
+  and uninstall restored `config.toml` byte for byte.
 - Cline (VS Code) and Hermes Agent are connected by the installer.
   - Cline: only the `mcpServers.elefante` entry in
     `~/.cline/data/settings/cline_mcp_settings.json`.
