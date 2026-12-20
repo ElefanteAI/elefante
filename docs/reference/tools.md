@@ -30,7 +30,9 @@ the verified `elefante-Recover` surface documented below. Memory operations use 
   per user question when stored preferences, decisions, or project context could
   materially change the answer. Skip it for a self-contained question. Treat
   `no_match`, `blocked`, and `unavailable` as terminal for that answer; do not
-  retry or broaden retrieval.
+  retry or broaden retrieval. One exception: a `blocked` result that asks for
+  `workspace=` is answered with one more call that passes the absolute project
+  folder.
 - Call `elefante-Memory(action="search", ...)` before `elefante-Memory(action="add"|"update"|"delete", ...)` or `elefante-GraphConnect`.
 - When the user explicitly asks Elefante to remember information across sessions
   or declares a project decision canonical or non-negotiable, search the exact
@@ -100,9 +102,11 @@ one question without exposing the broad search or mutation interface.
 - `question` (required, string, 1–1,000 characters): The complete standalone
   customer question. Include specific project, file, person, or decision names
   when known.
-- `workspace` (optional, absolute path): Current workspace used by the local
-  Project Registry. A host-provided working directory is used when
-  omitted.
+- `workspace` (optional, absolute path): Current absolute path of the project
+  folder the agent is working in. Pass it on every call. The host-provided
+  working directory is used only when it is omitted, and hosts often start their
+  MCP server in the filesystem root `/` or the home folder, which can never be a
+  project, so the call is blocked.
 - `project_id` (optional, UUID): Exact registered project ID used only to
   cross-check the workspace resolution; it never replaces workspace context.
 
@@ -123,6 +127,8 @@ same retrieval, current-source validation, governed selection, and budget path.
 The answering host already owns the question, so Recall does not echo it in the
 returned context. Call Recall at most once for that user question; a terminal
 status is evidence to continue from current sources, not a retry instruction.
+The one exception is a project block whose message asks for `workspace=`: call
+once more with the absolute project folder.
 Missing, empty, overlong, and wrong-type questions return the same seven-field
 `status="blocked"` product response rather than an SDK validation wrapper.
 Operator-disabled and retrieval-failure paths use the same seven fields with
@@ -130,7 +136,9 @@ Operator-disabled and retrieval-failure paths use the same seven fields with
 When local strict project mode is active, Elefante resolves one registered
 project before opening the memory stores. Missing, invalid, unregistered, or
 ambiguous workspace context returns `status="blocked"` and explicitly states
-that no memory was read or supplied. Supplied context is then forced to the
+that no memory was read or supplied. The message names the cause (filesystem
+root or home folder, unregistered folder, or ambiguous match) and how to recover:
+call again with `workspace=<absolute project path>`. Supplied context is then forced to the
 resolved project ID and root; semantic similarity cannot widen that boundary.
 Its MCP annotations declare `readOnlyHint=true`, `destructiveHint=false`,
 `idempotentHint=true`, and `openWorldHint=false`, so compatible hosts do not ask
@@ -169,9 +177,11 @@ developer evaluation profile; it is not a normal customer operation.
 
 - `action` (required, string): One of `add`, `search`, `update`, `resolve`,
   `delete`, or `consolidate` for normal customer operation.
-- `workspace` (optional, absolute path): Current workspace used by the local
-  Project Registry. The host-provided working directory is used when
-  omitted.
+- `workspace` (optional, absolute path): Current absolute path of the project
+  folder the agent is working in. Pass it on every call. The host-provided
+  working directory is used only when it is omitted, and hosts often start their
+  MCP server in the filesystem root `/` or the home folder, which can never be a
+  project, so the call is blocked.
 - `project_id` (optional, UUID): Exact registered ID used only as a strict-mode
   cross-check. A supplied ID that disagrees with workspace mapping is rejected.
 
