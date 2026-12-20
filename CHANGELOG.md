@@ -11,8 +11,19 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+_No unreleased changes._
+
+## [2.18.0] - 2026-12-20
+
 ### Changed
 
+- Host proof, stated plainly. Each host was installed on a real Mac, connected to a
+  live daemon where it has a way to, and uninstalled; 15 of 15 host files came back
+  byte for byte. Connected with all 18 tools: Hermes Agent, Grok CLI and Pi. Only
+  registered and read back (not connected): Codex in the ChatGPT app, Antigravity
+  and VS Code Copilot. DeepSeek Harness needs a restart before it connects. No host
+  was driven by a model calling `elefante-Recall`. Kiro, Claude Code, Zed,
+  Continue, OpenClaw, Gemini CLI, IBM Bob and Cursor were not run.
 - Added hand-written setup guides for hosts the installer does not write: Devin
   (formerly Windsurf; file `~/.config/devin/mcp_config.json`), JetBrains AI
   Assistant (Settings screen), and Agent Zero (MCP/A2A screen), plus a line for
@@ -78,11 +89,14 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and uninstall restored `config.toml` byte for byte.
 - Cline (VS Code) and Hermes Agent are connected by the installer.
   - Cline: only the `mcpServers.elefante` entry in
-    `~/.cline/data/settings/cline_mcp_settings.json`.
+    `~/.cline/data/settings/cline_mcp_settings.json`. Preview: the running VS Code
+    started a bridge from the new entry on its own; no Cline command confirms a
+    finished connection, so that is not claimed.
   - Hermes: `hermes config set/get/unset mcp_servers.elefante`, because
     `hermes mcp add` prompts and cancels without a terminal. A set and unset
     round trip returned `config.yaml` byte for byte on both installed builds.
-  - Both are Preview: no host-driven lifecycle run exists yet.
+    Preview: Hermes Agent 1.0.6 connected to a live daemon (`hermes mcp test`,
+    18 tools).
 - The macOS installer lists Cline and Hermes Agent, detects the ChatGPT app and
   both Antigravity apps, and no longer forces the Codex box on.
 

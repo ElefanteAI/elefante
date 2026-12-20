@@ -1,0 +1,12 @@
+# Elefante v2.18.0 release authorization
+
+Authorized: 2026-12-20
+Purpose: Publish the host-coverage release: Grok CLI, Pi and DeepSeek Harness adapters, documented manual paths for Devin, JetBrains, Agent Zero and Cloudroom, uninstall that restores a user's own empty JSON containers, and the verified host live proof.
+Source changes: PR #49, PR #50, PR #51, PR #52, PR #53, PR #54, PR #55, PR #56, PR #57, PR #58, PR #59
+
+Publication requirements:
+- v2.18.0 declarations and changelog are synchronized.
+- Quality, dependency audit, and all platform installer builds are green at the exact merge commit.
+- The host proof is recorded as measured: P2 (connected to a live daemon) for Hermes Agent, Grok CLI and Pi only; P1 for Codex, Antigravity, VS Code Copilot and DeepSeek Harness; Cline registered with a bridge launch but no confirmed handshake; no host driven by a model.
+- Kiro, Claude Code, Zed, Continue, OpenClaw, Gemini CLI, IBM Bob and Cursor are not proven by this release and the changelog says so.
+- v2.17.0 remains immutable.
