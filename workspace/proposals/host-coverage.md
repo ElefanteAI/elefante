@@ -83,7 +83,7 @@ Elefante is **not installed or running**: no `~/.elefante`, nothing on ports 876
 
 ### Facts that contradict easy assumptions
 
-1. The Grok CLI does **not** read `~/.cursor/mcp.json`. Grok's docs say its terminal UI does. In a scratch home, `grok mcp list --json` returned `[]` for a server written only there, and `grok mcp doctor` lists only `~/.grok/config.toml`, `~/.claude.json` and `.mcp.json` as sources (T). Do not rely on the Cursor file for the CLI.
+1. **Corrected:** the Grok CLI **does** read `~/.cursor/mcp.json` (and `~/.claude.json`, `.mcp.json`), but only `grok inspect` shows it. `grok mcp list --json` and `grok mcp get` show `config.toml` entries only, and `grok mcp doctor` listed other sources but did not flag them. Observed on 1.0.62 in a scratch home: a server written only to `~/.cursor/mcp.json` printed `fromcursor (stdio) .mcp.json [cursor]` in `grok inspect` and was absent from `grok mcp list --json`. When both files define `elefante`, `grok inspect` showed one entry, ours from `config` (the Grok config wins), so there is no duplicate. This is why the Grok adapter fingerprints `grok mcp list`, which cannot see other tools' files. Earlier versions of this plan said the opposite; that came from reading `list` instead of `inspect`.
 2. DeepSeek Harness has no `mcpServers` JSON; it composes MCP servers from YAML patch rows. Pi has built-in MCP; it needs no extension.
 3. "Codex" is now the ChatGPT app (it bundles the `codex` CLI). The installer id stays `codex` because the manifest and tests use it.
 
@@ -102,7 +102,7 @@ Every workstream ends with tests, docs, a CHANGELOG line and the proof level it 
 - `grok mcp list --json` returns one list of every configured server (`name, command, args, env, enabled, scope`). There is **no per-server `get`**.
 - grok rewrites its config file and drops comments (the owner's file has none).
 - `grok mcp doctor [NAME] --json` tests connectivity. Down-state output was seen; healthy output was not (UNKNOWN).
-- (T) `grok mcp doctor` names `~/.claude.json` and `.mcp.json` as config sources it looks at, but a server defined only in a scratch `~/.claude.json` did **not** appear in `grok mcp list --json` (it returned `[]`), so those files are not a source of listed servers. With both a Claude entry and ours named `elefante`, `list` showed exactly one entry (ours, scope `user`). Do not expect a duplicate. The real `~/.claude.json` on this Mac holds no MCP server names.
+- (T) `grok mcp doctor` and `grok inspect` both load servers from `~/.claude.json`, `.cursor/mcp.json` and `.mcp.json`, below `config.toml` in priority (docs.grok.com/build/features/mcp-servers). `grok mcp list --json` shows `config.toml` entries only. With both a Claude or Cursor entry and ours named `elefante`, `grok inspect` showed exactly one entry (ours, origin `config`), so there is no duplicate. The real `~/.claude.json` on this Mac holds no MCP server names.
 
 **Build:**
 1. `host_selection.py`: add `grok` to `SUPPORTED_HOSTS`, `HOST_LABELS` ("Grok CLI"), `CLI_HOSTS`. **Finding the binary:** `host_executable()` (`scripts/setup/host_selection.py:98`) only checks app bundles and then `shutil.which`, and the installer runs with a minimal `PATH`. Add a home-relative candidate list, e.g. `HOME_EXECUTABLES = {"grok": (".grok/bin/grok", ".local/bin/grok")}`, and make both `detect_supported_hosts` and `configure_detected_cli_hosts` use it, so the binary found at detection is the binary that runs the commands.
@@ -199,7 +199,7 @@ Do not describe Windsurf as a supported product anywhere; its docs now describe 
 
 1. `HOST_LABELS["codex"]`: change `"Codex"` to `"ChatGPT app (Codex)"`. The label reaches the customer through `connected_agents` in `src/core/verified_recovery.py:1266`. Tests that assert the string: `tests/test_install_setup.py:289` (checks `"Codex"` appears in the install guide and docs index, so either keep the word "Codex" in those docs or change the assertion). `tests/test_home_control.py:1480` and `:1513` use a hard-coded fake payload that does not read `HOST_LABELS`; they need no change. Re-run `grep -rn '"Codex"' tests` after the edit and fix whatever actually fails. Keep the id `codex`.
 2. `docs/how-to/configure-ide.md` and `install.md`: where they say "Codex", write "ChatGPT app (Codex)" on first use and `codex` for the id and CLI.
-3. Cursor row: the docs now describe the product as Grok Build, and the Terminal UI also reads `~/.cursor/mcp.json`. Keep the id `cursor`; add the note "documented as Grok Build" in the manifest `notes`. Do not rename.
+3. Cursor row: the docs now describe the product as Grok Build, and the Grok CLI also reads `~/.cursor/mcp.json` (verified with `grok inspect`). Keep the id `cursor`; add the note "documented as Grok Build" in the manifest `notes`. Do not rename.
 
 ### W6. Live proof (P2) on the owner's Mac, and cleanup
 
