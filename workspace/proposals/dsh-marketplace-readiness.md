@@ -305,3 +305,16 @@ The cutoff above is preserved. These changes landed or were verified after it:
   public 0.2.1 was installed and served for clean UI capture, but macOS locked
   before computer-use could open/capture it. Temporary server and profile were
   removed. No screenshots added.
+
+### Round 5: first controlled memory-on vs memory-unavailable check
+
+Six matched fresh DSH agents per arm, no tool calls allowed, with daemon
+running vs intentionally stopped. Automatic recall injected for **4/6** memory-on
+questions and none when stopped; setup notices appeared on all six stopped
+steps. Complete stored-answer coverage: **3/6 memory-on vs 0/6 memory-unavailable**.
+Three answered lessons (HTTP buffering, real-daemon validation, evidence/write
+rules) matched their stored specifics; Q1 and Q3 did not retrieve; Q2 was
+partial. Daemon was restored afterward (PID 48895, 20 memories intact). This is
+small controlled reuse evidence, not productivity proof; baseline still saw
+tool descriptions and scoring was not independent. Details:
+[DSH memory value check](dsh-memory-value-evaluation.md).
