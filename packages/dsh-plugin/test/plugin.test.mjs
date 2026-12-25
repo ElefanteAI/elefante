@@ -324,7 +324,7 @@ test('auto-recall appends bounded evidence to a user step and escapes closing de
     }
     assert.equal(message.params.name, 'elefante-Recall')
     assert.deepEqual(message.params.arguments, {
-      question: 'Which package manager should I use?\n\nAlso check the lockfile.',
+      question: 'Which package manager should I use?',
       workspace: '/tmp/auto-test',
     })
     sendJson(response, {
@@ -348,7 +348,7 @@ test('auto-recall appends bounded evidence to a user step and escapes closing de
     const original = {
       id: 'user-1',
       role: 'user',
-      content: [{ type: 'text', text: 'Which package manager should I use?' }],
+      content: [{ type: 'text', text: 'Which package manager should I use? Be brief and do not edit files.' }],
       source: { kind: 'user' },
     }
     const delegated = {
@@ -545,6 +545,61 @@ test('auto-recall gives one visible setup notice for a blocked workspace and res
     assert.equal(returned.messages.length, 2)
     assert.equal(returned.messages[1].source.form, 'notice')
     assert.equal(requests.filter((entry) => entry.message?.method === 'tools/call').length, 4)
+    harness.cleanup()
+  })
+})
+
+test('auto-recall keeps the full prompt when there is no substantive question sentence', async () => {
+  const agent = fakeAgent('auto-fallback')
+  const harness = fakeContext([agent])
+  const asked = []
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-auto-fallback' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    asked.push(message.params.arguments.question)
+    sendJson(response, {
+      jsonrpc: '2.0',
+      id: message.id,
+      result: {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({ success: true, status: 'no_match', supplied_count: 0, delivery_blocked: false }),
+        }],
+      },
+    })
+  }, async (url) => {
+    apply(harness.ctx, { daemonUrl: url })
+    const preStep = harness.handlers.get('agent/pre-step')
+    const texts = [
+      'Remember the team uses pnpm for every dependency install.',
+      'Why? We use pnpm for every dependency install.',
+    ]
+    for (const [index, text] of texts.entries()) {
+      const decision = {
+        kind: 'enter',
+        messages: [{
+          id: `fallback-${index}`,
+          role: 'user',
+          content: [{ type: 'text', text }],
+          source: { kind: 'user' },
+        }],
+      }
+      assert.equal(await preStep(
+        { agent, signal: AbortSignal.timeout(5000) },
+        async () => decision,
+      ), decision)
+    }
+    assert.deepEqual(asked, texts)
     harness.cleanup()
   })
 })

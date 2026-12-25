@@ -25,6 +25,14 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   agent with what to fix, instead of failing silently. Recovery resets the
   notice; `no_match` remains a healthy lookup. The bundle suite now covers 11
   cases.
+- Updated the DSH plugin to `0.2.2`: automatic Recall now sends the substantive
+  interrogative sentences from new input rather than trailing instructions such
+  as “be brief” or “do not edit files,” which previously diluted compound
+  matching enough to produce `no_match`. Inputs without a substantive question
+  keep the full stripped-text fallback, and the 1,000-character cap remains.
+  Plan selection stays with Elefante's governed selector; this changes only
+  what question the automatic lookup asks. The bundle suite now covers 12
+  cases.
 
 ### Fixed
 
