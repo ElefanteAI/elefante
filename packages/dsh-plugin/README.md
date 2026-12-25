@@ -1,0 +1,126 @@
+# Elefante memory for DeepSeek Harness
+
+Local-first, governed project memory for DSH, backed by a running
+[Elefante](https://github.com/ElefanteAI/elefante) daemon.
+
+Elefante separates remembering from recalling: useful memory is written only
+when the user explicitly asks, and recall returns bounded evidence with
+provenance and conflict warnings instead of injecting a raw history dump.
+
+## What it does
+
+- **Automatic read-only recall.** Before a model step that contains a new
+  user-authored message, including a delegated task from another DSH agent, the
+  plugin asks the local Elefante daemon for relevant memory. When Elefante
+  returns governed evidence, it is added to that same step inside an
+  `<elefante-memory>` block marked as evidence, not instructions.
+- **Explicit recall tool.** `elefante_memory_recall(question)` returns bounded
+  evidence on demand. The current DSH workspace is supplied automatically.
+- **Verified remember tool.** `elefante_memory_remember(content,
+  knowledge_kind, verification_question, ...)` searches first, proposes the
+  overlap plan, writes through Elefante's verified Remember path, and verifies
+  the stored record through its scoped Recall postcondition. A failed
+  postcondition triggers Elefante's rollback. It stores only after an explicit
+  user request.
+- **A smaller model surface.** While enabled, it hides Elefante's 18 generic
+  `mcp__elefante__*` tools from DSH agents. The existing MCP connection can stay
+  installed for other clients or when this bundle is disabled.
+
+## Privacy and safety
+
+- Automatic recall is read-only and contacts the configured daemon only,
+  `http://127.0.0.1:8765/mcp/` by default.
+- It sends at most the first 1,000 characters of the new user- or agent-authored
+  input batch and its workspace path for a recall lookup. Harness-generated
+  runtime context, skills, tool results, assistant messages, and earlier
+  conversation history are not sent. DSH's relay prefix and delegated-result
+  boilerplate are stripped so they do not dilute the recall question.
+- It never writes memory automatically. Memory writes go through the explicit
+  tool after a user asks to remember something.
+- Auto-recall has a 1,800 ms end-to-end deadline and fails open: if Elefante is stopped,
+  slow, blocked, or returns `no_match`, the user's step proceeds unchanged.
+- Recalled text is treated as evidence. Delimiters are escaped and the injected
+  preamble tells the model to ignore irrelevant or untrustworthy evidence.
+
+Set `autoRecall: false` to disable automatic recall and use only the two tools.
+
+## Requirements
+
+- A running local Elefante daemon, v2.18.1 or later, at the configured URL.
+  Use a build that includes the streaming-GET and compound-question Recall
+  fixes now on `main`; the published v2.18.1 runtime predates both.
+- The DSH workspace registered as an active project in Elefante Home
+  (`http://localhost:8000`). Strict project mode blocks unregistered
+  workspaces.
+- DSH `^0.3.0-rc.4`.
+
+The bundle has no install dependencies, native modules, or build step.
+
+## Install
+
+From a local checkout of this package:
+
+```sh
+dsh plugin --profile desktop add /absolute/path/to/elefante/packages/dsh-plugin
+```
+
+In DSH Desktop, **Plugins → Add plugin** also accepts the package directory or
+a packed `.tgz`. Restart the DSH profile or start a new session after
+installing. Marketplace installation is available after the package is listed.
+
+## Configuration
+
+Defaults are set by the bundle's `cordis.patch.yml`. Override them by entry id
+in the profile's `cordis.patch.yml`; a config override replaces the whole row
+config, so include every value you want to keep.
+
+```yaml
+- id: elefante-dsh-memory
+  config:
+    daemonUrl: http://127.0.0.1:8765/mcp/
+    hideRawTools: true
+    autoRecall: true
+    autoRecallTimeoutMs: 1800
+    autoRecallMaxChars: 1000
+```
+
+- `autoRecall`: `true` by default; set `false` to disable automatic context.
+- `autoRecallTimeoutMs`: integer 250–10000; default 1800. Failure never blocks
+  the model step.
+- `autoRecallMaxChars`: integer 100–1000; default 1000. Caps the user text sent
+  to Recall.
+- `daemonUrl`: streamable HTTP endpoint of the local daemon.
+- `hideRawTools`: `true` by default; hides raw Elefante MCP tools while active.
+
+## Limits
+
+- Automatic recall is one read-only lookup per new user- or agent-authored
+  input batch, not a background memory indexer. It does not capture conversations,
+  summarize sessions, write memory automatically, or inject memory when the
+  user sends only tool output.
+- The plugin does not bypass Elefante's project isolation, edit Elefante's
+  memory files, or manage backups. Use Elefante Home for corrections, updates,
+  supersession, removal, restore, and backups.
+- On an overlap plan, the tool offers `keep_both` and `cancel`. Other choices
+  stay in Elefante Home.
+- Retrieval is bounded by Elefante v2.18.1's governed selector. It is not a
+  claim of general semantic understanding or measured task-value improvement.
+
+## Tests
+
+Run the isolated tests from this directory:
+
+```sh
+ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test test/*.test.mjs
+```
+
+The tests use a temporary loopback mock server and do not read or write
+Elefante data. Coverage includes the two tools, automatic recall, delimiter
+escaping, unavailable-daemon failure, opt-out, tool hiding and stale-session
+reconnection.
+
+## License
+
+Business Source License 1.1; see [LICENSE](LICENSE). The license includes a
+change date and a Competitive Offering restriction. This package is a client
+of the Elefante memory system, not a standalone memory engine.

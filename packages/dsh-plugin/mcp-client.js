@@ -1,0 +1,215 @@
+/**
+ * Small Streamable HTTP MCP client for the Elefante daemon.
+ *
+ * Only POST is used for JSON-RPC. This avoids opening an SSE stream for a
+ * synchronous tool call and keeps the plugin independent of Harness packages.
+ */
+
+const DEFAULT_TIMEOUT_MS = 75_000
+const PROTOCOL_VERSION = '2025-06-18'
+
+function abortReason(signal) {
+  return signal?.reason instanceof Error
+    ? signal.reason
+    : new DOMException('The operation was aborted', 'AbortError')
+}
+
+function decodeBody(text, response, expectedId) {
+  if (!text.trim()) return null
+  const contentType = response.headers.get('content-type') ?? ''
+  if (contentType.includes('text/event-stream')) {
+    const messages = []
+    for (const block of text.split(/\r?\n\r?\n/)) {
+      const data = block
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trimStart())
+        .join('\n')
+      if (!data || data === '[DONE]') continue
+      try {
+        messages.push(JSON.parse(data))
+      } catch {
+        // Ignore an unrelated event; a response matching this request is required.
+      }
+    }
+    return messages.find((message) => message?.id === expectedId) ?? messages.at(-1) ?? null
+  }
+  return JSON.parse(text)
+}
+
+export class ElefanteMcpClient {
+  constructor({
+    url = 'http://127.0.0.1:8765/mcp/',
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    fetchImpl = fetch,
+  } = {}) {
+    if (typeof url !== 'string' || !url.trim()) {
+      throw new Error('Elefante daemon URL must be a non-empty string')
+    }
+    this.url = url
+    this.timeoutMs = timeoutMs
+    this.fetchImpl = fetchImpl
+    this.sessionId = null
+    this.connecting = null
+    this.nextId = 1
+  }
+
+  async _post(message, { sessionId, signal } = {}) {
+    if (signal?.aborted) throw abortReason(signal)
+    const timeout = AbortSignal.timeout(this.timeoutMs)
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+    const headers = {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'x-elefante-client-tool': 'deepseek-harness',
+    }
+    if (sessionId) headers['mcp-session-id'] = sessionId
+
+    let response
+    try {
+      response = await this.fetchImpl(this.url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(message),
+        signal: requestSignal,
+      })
+    } catch (error) {
+      if (signal?.aborted) throw abortReason(signal)
+      if (error?.name === 'TimeoutError') {
+        throw new Error(`Elefante daemon timed out after ${this.timeoutMs} ms`)
+      }
+      throw new Error(
+        `Elefante daemon unavailable at ${this.url}. Check that Elefante is running. (${error?.message ?? error})`,
+        { cause: error },
+      )
+    }
+
+    let text
+    try {
+      text = await response.text()
+    } catch (error) {
+      if (signal?.aborted) throw abortReason(signal)
+      if (error?.name === 'TimeoutError') {
+        throw new Error(`Elefante daemon timed out after ${this.timeoutMs} ms`)
+      }
+      throw error
+    }
+
+    if (!response.ok) {
+      const failure = new Error(
+        `Elefante daemon rejected the request (HTTP ${response.status})`,
+      )
+      failure.httpStatus = response.status
+      failure.responseBody = text.slice(0, 500)
+      throw failure
+    }
+
+    return {
+      response,
+      message: decodeBody(text, response, message.id),
+    }
+  }
+
+  async _initialize() {
+    const id = this.nextId++
+    const initialized = await this._post({
+      jsonrpc: '2.0',
+      id,
+      method: 'initialize',
+      params: {
+        protocolVersion: PROTOCOL_VERSION,
+        capabilities: {},
+        clientInfo: { name: 'deepseek-harness', version: '0.1.0' },
+      },
+    })
+    if (initialized.message?.error) {
+      throw new Error(`Elefante initialize failed: ${initialized.message.error.message ?? 'unknown error'}`)
+    }
+    const sessionId = initialized.response.headers.get('mcp-session-id')
+    if (!sessionId) throw new Error('Elefante daemon did not return an MCP session id')
+
+    await this._post(
+      { jsonrpc: '2.0', method: 'notifications/initialized' },
+      { sessionId },
+    )
+    this.sessionId = sessionId
+    return sessionId
+  }
+
+  async _ensureSession() {
+    if (this.sessionId) return this.sessionId
+    if (!this.connecting) {
+      this.connecting = this._initialize().finally(() => {
+        this.connecting = null
+      })
+    }
+    return this.connecting
+  }
+
+  _invalidate(sessionId) {
+    if (this.sessionId === sessionId) this.sessionId = null
+  }
+
+  reset() {
+    this.sessionId = null
+    this.connecting = null
+  }
+
+  async callTool(name, args = {}, { signal } = {}) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const sessionId = await this._ensureSession()
+      if (signal?.aborted) throw abortReason(signal)
+      const id = this.nextId++
+      try {
+        const { message } = await this._post(
+          {
+            jsonrpc: '2.0',
+            id,
+            method: 'tools/call',
+            params: { name, arguments: args },
+          },
+          { sessionId, signal },
+        )
+        if (!message) throw new Error('Elefante returned an empty MCP response')
+        if (message.error) {
+          throw new Error(`Elefante ${name} failed: ${message.error.message ?? 'unknown error'}`)
+        }
+        const result = message.result
+        if (!result || typeof result !== 'object') {
+          throw new Error(`Elefante ${name} returned no tool result`)
+        }
+        const text = Array.isArray(result.content)
+          ? result.content
+            .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+            .map((block) => block.text)
+            .join('\n')
+          : ''
+        if (result.isError) {
+          throw new Error(text || `Elefante ${name} failed`)
+        }
+        if (result.structuredContent !== undefined) return result.structuredContent
+        if (text) {
+          try {
+            return JSON.parse(text)
+          } catch {
+            return text
+          }
+        }
+        return null
+      } catch (error) {
+        if (attempt === 0 && error?.httpStatus === 404) {
+          this._invalidate(sessionId)
+          continue
+        }
+        if (error?.httpStatus !== undefined) {
+          throw new Error(
+            `Elefante daemon rejected ${name} (HTTP ${error.httpStatus})`,
+            { cause: error },
+          )
+        }
+        throw error
+      }
+    }
+    throw new Error(`Elefante ${name} failed after reconnecting`)
+  }
+}

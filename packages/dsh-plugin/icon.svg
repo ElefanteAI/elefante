@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Layered memory">
+  <path d="M18 6.5 26 11.2v9.1L18 25l-8-4.7v-9.1L18 6.5Z" fill="#7193ad"/>
+  <path d="M10 15.6 18 20.3l8-4.7v4.7L18 25l-8-4.7v-4.7Z" fill="#3f6b8c"/>
+  <circle cx="18" cy="13.6" r="1.8" fill="#f3f0e6"/>
+  <path d="M18 25v4.1" stroke="#7193ad" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="18" cy="30.2" r="1.4" fill="#7193ad"/>
+</svg>

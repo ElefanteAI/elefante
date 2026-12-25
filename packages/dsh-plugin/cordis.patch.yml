@@ -1,0 +1,6 @@
+- insert:
+    - id: elefante-dsh-memory
+      name: elefante-dsh-memory
+      config:
+        daemonUrl: http://127.0.0.1:8765/mcp/
+        hideRawTools: true

@@ -11,6 +11,16 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- An optional DeepSeek Harness plugin (`packages/dsh-plugin`,
+  `elefante-dsh-memory@0.2.0`): automatic read-only recall of bounded,
+  governed Elefante evidence before new user- or agent-authored input, plus
+  explicit recall and verified Remember tools. It uses the current workspace,
+  hides the 18 generic MCP tools in DSH, strips relay boilerplate from delegated
+  prompts, has an end-to-end 1.8 s recall deadline, and never writes memory
+  automatically.
+
 ### Fixed
 
 - Explicit compound Recall questions now retain evidence for each coordinated

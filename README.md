@@ -90,6 +90,15 @@ Read-only Recall never edits a memory and a selected record does not prove that
 an answer is good. Conflicting or ineligible evidence can be withheld. The user
 remains responsible for deciding what is true and what should be kept.
 
+## DeepSeek Harness plugin
+
+The [DSH plugin package](packages/dsh-plugin/README.md) adds automatic read-only
+recall before new user- or agent-authored input, plus explicit recall and
+verified Remember tools, to DeepSeek Harness. It talks only to the local
+Elefante daemon and requires the session workspace to be registered in Elefante
+Home. Source builds on `main` include the streaming-GET and compound-question
+recall fixes; published v2.18.1 does not yet include those two fixes.
+
 ## Documentation map
 
 | If you are… | Start here | Continue with |

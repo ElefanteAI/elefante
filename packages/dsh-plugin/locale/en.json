@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Elefante memory for DSH",
+    "description": "Recalls relevant, governed memory from your local Elefante daemon before each new user- or agent-authored input batch and adds explicit recall and verified remember tools. Automatic recall is read-only, uses the current workspace, and sends at most 1,000 characters of new input to localhost; it never writes memory. Remember stores a decision, constraint, preference, or lesson only when the user asks, verifies the write, and hides Elefante's generic MCP tools. Requires Elefante v2.18.1+ running and a workspace registered in Elefante Home. No automatic capture, no cloud calls, no build step."
+  }
+}
