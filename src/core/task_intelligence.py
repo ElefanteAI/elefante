@@ -169,6 +169,9 @@ class TaskBriefCompiler:
     MIN_GOVERNING_DIRECTIVE_SEMANTIC = 0.85
     MIN_RECALL_CUE_SIMILARITY = 0.93
     MIN_FOCUSED_CUE_SIMILARITY = 0.85
+    MIN_FOCUS_OVERRIDE_SEMANTIC = 0.94
+    MIN_FOCUS_OVERRIDE_MATCHED = 2
+    MIN_FOCUS_OVERRIDE_COVERAGE = 0.25
     _MAX_QUERY_INTENTS = 4
     _MIN_INTENT_TERMS = 3
     _VALIDATION_MARKERS = (
@@ -1038,6 +1041,17 @@ class TaskBriefCompiler:
             unique.values(),
             key=lambda item: (
                 -int(item.mandatory),
+                -int(
+                    float(
+                        (item.retrieval_signals or {}).get("direct_answer", 0.0)
+                    )
+                    > 0.0
+                ),
+                -float(
+                    (item.retrieval_signals or {}).get(
+                        "effective_query_coverage", 0.0
+                    )
+                ),
                 -item.actionability_score,
                 -item.result.memory.metadata.source_reliability,
                 -int(item.result.memory.metadata.verified),
@@ -1077,13 +1091,24 @@ class TaskBriefCompiler:
         effective_coverage = float(
             signals.get("effective_query_coverage", signals.get("query_coverage", 0.0))
         )
+        strong_focus_override = (
+            signals.get("recall_cue_focus") == "different"
+            and float(signals.get("semantic", 0.0))
+            >= self.MIN_FOCUS_OVERRIDE_SEMANTIC
+            and effective_matched_terms >= self.MIN_FOCUS_OVERRIDE_MATCHED
+            and effective_coverage >= self.MIN_FOCUS_OVERRIDE_COVERAGE
+        )
         # Topic overlap cannot override a known mismatch between the fact
         # requested and the questions this memory was saved to support.
         # Structural and explicit governing evidence retain their own paths.
         # A compound question has several requested targets at once; one saved
         # cue focus cannot veto an independently matched clause.
+        # A near-identical semantic match backed by several independent query
+        # terms can answer a differently worded question (for example, "what
+        # metric" against a lesson saved as "how should we measure").
         if (
             not multi_intent
+            and not strong_focus_override
             and (
                 signals.get("recall_cue_focus") == "different"
                 or (

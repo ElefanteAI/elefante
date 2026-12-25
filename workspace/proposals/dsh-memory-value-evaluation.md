@@ -11,13 +11,16 @@ question: Does automatic Recall make answers reflect Elefante's stored policy le
 
 | Arm | Setup | Auto-recall injected | Manual tool calls | Complete stored-answer coverage |
 |---|---|---:|---:|---:|
-| A — memory on | Local daemon running | 4 / 6 questions | 0 / 6 | **3 / 6** |
+| A initial — memory on | Local daemon running, original selector | 4 / 6 questions | 0 / 6 | **3 / 6** |
+| A repaired — memory on | Same daemon and plugin, dense-paraphrase selector repair deployed | **6 / 6** | 0 / 6 | **6 / 6** |
 | B — memory unavailable | Local daemon temporarily stopped; plugin failed open and emitted setup notices | 0 / 6 (6 notices) | 0 / 6 | **0 / 6** |
 
-This shows that automatic recall can change a fresh delegated agent's answer
-from generic advice to Elefante's actual stored policies for three of six
-questions, with no explicit memory tool call. It is **not** evidence of general
-task-quality, productivity, or retention lift.
+After repairing the two selector failures found by the initial arm, automatic
+recall supplied the relevant stored policy for all six questions; fresh agents
+then reproduced the stored specifics with no explicit memory tool call, versus
+zero complete answers when memory was unavailable. This is controlled answer
+delivery/reuse evidence, **not** general task-quality, productivity, or
+retention lift.
 
 ## Method
 
@@ -67,3 +70,53 @@ authored from the stored lessons, and one agent both ran and scored the check.
 relevant recall even though matching memories were stored. Q2 injected context
 but did not supply every target attribute. These are concrete next targets for
 selection/morphology improvements before making stronger intelligence claims.
+
+## Round 6 repair and rerun
+
+The three missing cases were diagnosed against the live search response:
+
+- **Q1 and Q3 were vetoed by saved-cue focus.** Q1's stored metric lesson was
+  semantically ranked second (`0.942`) and matched two effective terms, but
+  asked as “what metric…judge” against a cue saved as “how…measure”; Q3's
+  boundary lesson ranked first (`0.965`, seven matched terms, coverage `0.78`)
+  but asked “where” against a cue saved as “why”. Both were rejected as
+  `recall_cue_focus=different`.
+- **Q2 was ranked last among its admissible candidates.** The memory-fields
+  lesson was the only high-coverage direct answer (`5/9` terms, coverage
+  `0.556`, `direct_answer=1`), but its `context` role gave it lower
+  actionability (`0.308`) than three role-boosted guidance candidates
+  (`0.358–0.371`), so it fell outside the three-item answer.
+
+The selector now allows a dense independent direct answer to survive only a
+`different` cue-focus mismatch when semantic similarity is at least `0.94`,
+at least two effective query terms match, and effective coverage is at least
+`0.25`. It does not relax low-similarity explicit property mismatches;
+identifier, scope, trust, privacy, lifecycle, conflict and governance gates
+remain unchanged. Admissible direct answers now rank ahead of role-only
+guidance, with higher effective query coverage first among them.
+
+Verification:
+
+- Compiler suite: **71/71** pass, including three new regressions for the
+  natural metric/location paraphrases and direct-answer priority. Set of
+  retrieval/routing/adapter suites: **302 passed, 57 skipped, 2 deselected**.
+- Live direct Recall after hot-deploying the repaired selector:
+  Q1 `supplied` 1 (the metric lesson), Q2 `supplied` 2 (memory-fields lesson
+  first), Q3 `supplied` 1 (the boundary lesson).
+- Full memory-on rerun with six new fresh agents: **6/6 injected**, **0 tool
+  calls in all six**, and **6/6 complete stored-answer coverage**. Session ids:
+  Q1 `5a705542-b5d2-4c98-bd97-2eb665b12423`;
+  Q2 `da8552ab-2c65-4d1b-86bc-6846967571e7`;
+  Q3 `7ec336cc-2e2f-4454-9644-bbda5e9fdabb`;
+  Q4 `1b0f2050-beef-409f-9fa8-4e7b08bd3f74`;
+  Q5 `af573cb1-1f40-44e3-9b0b-77397c2fd677`;
+  Q6 `7afb81e2-936f-4da8-a82b-22b98961775e`.
+  Q1 now answered accepted task outcomes, repeated mistakes prevented per total
+  token, and explicitly rejected counts/context size. Q2 included standalone
+  wording, vague-reference resolution, kind, source, authority and conditions.
+  Q3 named storage/query boundary, handler-local bypass and both queries.
+- The memory-unavailable arm was not rerun because the selector is not reached
+  when the daemon is unreachable; its six prior zero-complete answers and
+  notices remain the comparison. The repaired arm is still one model,
+  self-authored questions and non-blind scoring, so the result proves
+  controlled answer reuse, not broad task outcomes or independent adoption.

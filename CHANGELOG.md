@@ -36,6 +36,18 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Natural paraphrases of saved lessons no longer lose a relevant answer to an
+  overly strict saved-cue focus veto or role-boosted generic guidance. A
+  direct-answer candidate with dense independent evidence (semantic ≥ 0.94, at
+  least two matched query terms, coverage ≥ 0.25) can survive a
+  different-cue-focus mismatch, while low-similarity named-property mismatches
+  still abstain. Direct answers now rank ahead of role-only actionability, and
+  direct coverage breaks their ties. Live examples now recall the intelligence
+  metric lesson for “what metric/judge” wording, the memory-fields lesson for
+  “what must every durable memory contain,” and the boundary-enforcement lesson
+  for “where must Elefante enforce…,” each without tool-loop retries. Scope,
+  privacy, identifiers, governance, conflicts and all existing precision
+  regressions remain enforced.
 - Explicit compound Recall questions now retain evidence for each coordinated
   ask inside the same three-memory answer cap. Previously a multi-part question
   such as "How should Elefante measure intelligence, treat recalled memories,

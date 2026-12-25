@@ -1838,3 +1838,180 @@ def test_v2_compound_operational_question_survives_one_cue_focus_veto() -> None:
 def test_v2_query_intent_splitter_falls_back_for_unclear_compound_text(task: str) -> None:
     """Bad or excessive decomposition must leave the whole-question path intact."""
     assert TaskBriefCompiler._split_query_intents(task) == []
+
+
+def test_v2_direct_memory_field_answer_outranks_role_boosted_guidance() -> None:
+    """The exact lesson that answers the asked field must not lose to generic roles."""
+    question = (
+        "What must every durable Elefante memory contain so it can be applied "
+        "correctly later?"
+    )
+    fields = (
+        "Store each durable memory as a self-contained claim that resolves words "
+        'like "here" and "this project" and records its kind, source, authority, '
+        "and conditions of applicability, so it can be applied or ignored "
+        "correctly later.",
+        "What must a durable memory contain so it can be applied correctly later?",
+    )
+    selection_lesson = (
+        "Diagnose memory-recall misses by separating candidate retrieval from "
+        "governed selection. Elefante's semantic search found all eight relevant "
+        "lessons, but a compound question returned no_match because whole-question "
+        "lexical coverage and one saved cue focus vetoed every clause. For clear "
+        "2-4 clause questions, score each clause independently, prevent one "
+        "clause's cue from vetoing another, and reserve one leading evidence slot "
+        "per clause; keep all governance gates. Verify exact-question positives "
+        "and unrelated negative abstentions.",
+        "How should Elefante diagnose and fix a recall miss on a compound "
+        "question while preserving precision?",
+    )
+    distractor_specs = [
+        (
+            "Elefante should judge whether a memory applies from the memory's "
+            "meaning and the current task; repository or project context is only "
+            "a relevance clue, not a hard boundary. Users should not have to "
+            "register folders for DSH memory to work.",
+            "How should Elefante decide whether a memory applies to a task?",
+            MemoryType.DECISION,
+            0.646,
+            0.923,
+        ),
+        (
+            "Validate Elefante changes with an isolated real-daemon test: save a "
+            "memory through verified Remember, then recall it from a fresh "
+            "session. Mock responses can miss compliance-gate state and "
+            "installed-runtime dependency failures.",
+            "How should Elefante changes to save and recall be verified?",
+            MemoryType.INSIGHT,
+            0.629,
+            0.899,
+        ),
+        (selection_lesson[0], selection_lesson[1], MemoryType.INSIGHT, 0.618, 0.882),
+    ]
+    candidates = [
+        _result(
+            fields[0],
+            memory_type=MemoryType.INSIGHT,
+            score=0.629,
+            vector_score=0.899,
+            project=None,
+            workspace=None,
+        ),
+        *[
+            _result(
+                content,
+                memory_type=memory_type,
+                score=score,
+                vector_score=vector_score,
+                project=None,
+                workspace=None,
+            )
+            for content, _, memory_type, score, vector_score in distractor_specs
+        ],
+    ]
+    for candidate, cue in zip(
+        candidates,
+        [fields[1], *[cue for _, cue, *_ in distractor_specs]],
+        strict=True,
+    ):
+        candidate.memory.metadata.recall_cues = [cue]
+
+    compiler = TaskBriefCompiler()
+    ranked = compiler._rank_candidates_v2(
+        TaskBriefRequest(task=question, profile=TaskBriefProfile.V2), candidates,
+    )
+    assert ranked[0].result.memory.id == candidates[0].memory.id
+    assert ranked[0].retrieval_signals["direct_answer"] == 1.0
+    assert ranked[0].retrieval_signals["query_coverage"] > 0.5
+    brief = compiler.compile(
+        _bounded_answer_context_request(question), candidates,
+    )
+    assert brief.selected_memory_ids[0] == str(candidates[0].memory.id)
+    assert brief.abstained is False
+
+
+@pytest.mark.parametrize(
+    ("question", "target", "distractor", "vector", "distractor_vector"),
+    [
+        pytest.param(
+            "What metric should Elefante use to judge whether its memory is intelligent?",
+            (
+                "Measure Elefante's intelligence by accepted task quality and "
+                "mistakes or repeated explanations prevented per total token, not "
+                "by memory count, retrieval count, or how much context is injected.",
+                MemoryType.PREFERENCE,
+                "How should Elefante measure whether its memory is intelligent?",
+            ),
+            (
+                "Elefante should judge whether a memory applies from the memory's "
+                "meaning and the current task; repository or project context is "
+                "only a relevance clue, not a hard boundary.",
+                MemoryType.DECISION,
+                "How should Elefante decide whether a memory applies to a task?",
+            ),
+            0.942,
+            0.931,
+            id="metric-paraphrase",
+        ),
+        pytest.param(
+            "Where must Elefante enforce project and privacy boundaries to prevent "
+            "GraphQuery and ContextGet bypasses?",
+            (
+                "In Elefante, enforce project or privacy boundaries at the storage "
+                "and query boundary, not only in selected MCP handlers: GraphQuery "
+                "and ContextGet bypassed strict project gating when enforcement "
+                "was handler-local.",
+                MemoryType.INSIGHT,
+                "Why must Elefante enforce access boundaries below individual MCP "
+                "handlers?",
+            ),
+            (
+                "Elefante should judge whether a memory applies from the memory's "
+                "meaning and the current task; repository or project context is "
+                "only a relevance clue, not a hard boundary.",
+                MemoryType.DECISION,
+                "How should Elefante decide whether a memory applies to a task?",
+            ),
+            0.965,
+            0.904,
+            id="location-paraphrase",
+        ),
+    ],
+)
+def test_v2_dense_semantic_evidence_survives_a_different_saved_cue_focus(
+    question, target, distractor, vector, distractor_vector,
+) -> None:
+    """Strong independently matched evidence may answer a differently worded ask."""
+    target_result = _result(
+        target[0],
+        memory_type=target[1],
+        score=0.66,
+        vector_score=vector,
+        project=None,
+        workspace=None,
+    )
+    distractor_result = _result(
+        distractor[0],
+        memory_type=distractor[1],
+        score=0.69,
+        vector_score=distractor_vector,
+        project=None,
+        workspace=None,
+    )
+    target_result.memory.metadata.recall_cues = [target[2]]
+    distractor_result.memory.metadata.recall_cues = [distractor[2]]
+    compiler = TaskBriefCompiler()
+    ranked = compiler._rank_candidates_v2(
+        TaskBriefRequest(task=question, profile=TaskBriefProfile.V2),
+        [distractor_result, target_result],
+    )
+    by_id = {str(item.result.memory.id): item for item in ranked}
+    target_item = by_id[str(target_result.memory.id)]
+    assert target_item.retrieval_signals["recall_cue_focus"] == "different"
+    assert compiler._is_actionable(target_item) is True
+    assert compiler._is_actionable(by_id[str(distractor_result.memory.id)]) is False
+    brief = compiler.compile(
+        _bounded_answer_context_request(question),
+        [distractor_result, target_result],
+    )
+    assert brief.selected_memory_ids == [str(target_result.memory.id)]

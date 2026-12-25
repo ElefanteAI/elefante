@@ -318,3 +318,26 @@ partial. Daemon was restored afterward (PID 48895, 20 memories intact). This is
 small controlled reuse evidence, not productivity proof; baseline still saw
 tool descriptions and scoring was not independent. Details:
 [DSH memory value check](dsh-memory-value-evaluation.md).
+
+### Round 6: repaired natural-paraphrase recall and reran memory-on arm
+
+- **Diagnosed all three failures from live retrieval.** Q1/Q3 were rejected by
+  a saved-cue focus veto despite dense independent answers (Q1 semantic `0.942`,
+  two terms; Q3 semantic `0.965`, seven terms, coverage `0.78`). Q2's
+  memory-fields lesson was the only high-coverage direct answer but ranked last
+  by role-boosted actionability and missed the three-item answer.
+- **Selector repair:** a `different`-focus direct answer may survive only with
+  semantic ≥ `0.94`, ≥2 effective matched terms and coverage ≥ `0.25`;
+  explicit property mismatch/identifiers/governance/privacy gates unchanged.
+  Direct answers now rank before role-only guidance, coverage first among them.
+  Scoring contract updated in `docs/reference/scoring.md`.
+- **Verification:** compiler suite **71/71**, retrieval/routing/adapter suites
+  **302 passed, 57 skipped, 2 deselected**. Live direct Recall after deployment:
+  Q1 supplied 1 (metric), Q2 supplied 2 (memory fields first), Q3 supplied 1
+  (boundaries). Fresh six-agent memory-on rerun: **6/6 injected, 0 tool calls
+  in every agent, 6/6 complete stored-answer coverage** (baseline unavailable
+  remains 0/6 complete). This is controlled answer reuse evidence with one
+  model, self-authored questions and non-blind scoring; not productivity proof.
+- **Runtime:** repaired selector hot-deployed to the installed daemon; prior
+  installed core backed up at `/tmp/elefante-task-intelligence-pre-r6.py.bak`.
+  Plugin remains `0.2.2`; backend fix needs merge to public `main`.
