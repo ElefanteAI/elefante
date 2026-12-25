@@ -340,4 +340,9 @@ tool descriptions and scoring was not independent. Details:
   model, self-authored questions and non-blind scoring; not productivity proof.
 - **Runtime:** repaired selector hot-deployed to the installed daemon; prior
   installed core backed up at `/tmp/elefante-task-intelligence-pre-r6.py.bak`.
-  Plugin remains `0.2.2`; backend fix needs merge to public `main`.
+  PR #69 merged to public `main` at
+  `7db619fd68dbd23af210f73c3929e0eb3bbae83f`; fetched public selector SHA-256
+  `f716db6dd122c349bcce0c02c38f072ad55b041d1ec7a0ff55077bd81483a13e`
+  matches the deployed installed selector. Plugin remains `0.2.2`.
+  Python, dashboard and Ubuntu/macOS/Windows builds passed; only the tracked
+  external Pillow 13.0.0 dependency audits failed (issue #66).
