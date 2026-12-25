@@ -459,9 +459,14 @@ tool descriptions and scoring was not independent. Details:
   57 skipped, 2 deselected**. Real-embedding cold precision tests remain
   skipped locally and must pass in CI.
 - **Runtime:** candidate selector deployed to the live daemon for benchmark
-  measurement (`da518655…`); prior installed selector backed up at
-  `/tmp/elefante-task-intelligence-pre-r9-installed.bak`. Publication pending
-  PR merge/CI.
+  measurement; prior installed selector backed up at
+  `/tmp/elefante-task-intelligence-pre-r9-installed.bak`. PR #72 merged to
+  public `main` at `0e5db5eaac7a78a1ee403ddd14ffc919913856a0`; final source
+  deployed and public/deployed SHA-256 both
+  `114797bbfe930aa6f51a0e7225a3effbe660db35b951957cd0fb19846b30341c`.
+  CI rerun passed python (including real-embedding cold-domain precision),
+  dashboard and Ubuntu/macOS/Windows builds; only tracked external Pillow
+  13.0.0 audits fail (#66).
 - **Distribution:** listing PR is merged, but catalog site workflow has still
   not completed (in progress since 22:53 UTC; live `/p/...` 404 at last check).
   npm still has no auth (`ENEEDAUTH`) and the discovery index still omits the
