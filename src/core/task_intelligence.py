@@ -172,6 +172,9 @@ class TaskBriefCompiler:
     MIN_FOCUS_OVERRIDE_SEMANTIC = 0.94
     MIN_FOCUS_OVERRIDE_MATCHED = 2
     MIN_FOCUS_OVERRIDE_COVERAGE = 0.25
+    MIN_FOCUS_OVERRIDE_DIRECT_SEMANTIC = 0.88
+    MIN_FOCUS_OVERRIDE_DIRECT_MATCHED = 3
+    MIN_FOCUS_OVERRIDE_DIRECT_COVERAGE = 0.55
     _MAX_QUERY_INTENTS = 4
     _MIN_INTENT_TERMS = 3
     _VALIDATION_MARKERS = (
@@ -848,6 +851,9 @@ class TaskBriefCompiler:
             set(self._intent_term_counts(intent)) for intent in intent_queries
         ]
         intent_term_counts = [len(terms) for terms in intent_term_sets]
+        from src.utils.curation import canonicalize_recall_cues
+
+        query_focus = self._question_focus(query_text)
         for result in candidates:
             memory = result.memory
             memory_id = str(memory.id)
@@ -896,6 +902,14 @@ class TaskBriefCompiler:
             recall_cue_match = float(bool(result.recall_cue_match))
             recall_cue_similarity = float(result.recall_cue_similarity or 0.0)
             cue_focus = self._recall_cue_focus(query_text, memory)
+            saved_focuses = [
+                self._question_focus(cue)
+                for cue in canonicalize_recall_cues(memory.metadata.recall_cues)
+            ]
+            saved_cue_open_focus = all(
+                focus is None or focus in {"method", "mechanism", "reason"}
+                for focus in saved_focuses
+            )
             semantic = float(
                 0.0
                 if surface_match or recall_cue_match
@@ -971,6 +985,8 @@ class TaskBriefCompiler:
                 "recall_cue_match": recall_cue_match,
                 "recall_cue_similarity": recall_cue_similarity,
                 "recall_cue_focus": cue_focus,
+                "question_focus": query_focus or "unknown",
+                "saved_cue_open_focus": saved_cue_open_focus,
                 "recall_focus_similarity": float(result.recall_focus_similarity or 0.0),
                 "query_intent_count": len(intent_term_sets),
                 "query_intent_terms": intent_term_counts,
@@ -1093,10 +1109,29 @@ class TaskBriefCompiler:
         )
         strong_focus_override = (
             signals.get("recall_cue_focus") == "different"
-            and float(signals.get("semantic", 0.0))
-            >= self.MIN_FOCUS_OVERRIDE_SEMANTIC
-            and effective_matched_terms >= self.MIN_FOCUS_OVERRIDE_MATCHED
-            and effective_coverage >= self.MIN_FOCUS_OVERRIDE_COVERAGE
+            and (
+                (
+                    float(signals.get("semantic", 0.0))
+                    >= self.MIN_FOCUS_OVERRIDE_SEMANTIC
+                    and effective_matched_terms >= self.MIN_FOCUS_OVERRIDE_MATCHED
+                    and effective_coverage >= self.MIN_FOCUS_OVERRIDE_COVERAGE
+                )
+                or (
+                    (
+                        str(signals.get("question_focus", "")).startswith(
+                            ("choice", "property:")
+                        )
+                    )
+                    and bool(signals.get("saved_cue_open_focus"))
+                    and float(signals.get("direct_answer", 0.0)) > 0.0
+                    and float(signals.get("semantic", 0.0))
+                    >= self.MIN_FOCUS_OVERRIDE_DIRECT_SEMANTIC
+                    and effective_matched_terms
+                    >= self.MIN_FOCUS_OVERRIDE_DIRECT_MATCHED
+                    and effective_coverage
+                    >= self.MIN_FOCUS_OVERRIDE_DIRECT_COVERAGE
+                )
+            )
         )
         # Topic overlap cannot override a known mismatch between the fact
         # requested and the questions this memory was saved to support.

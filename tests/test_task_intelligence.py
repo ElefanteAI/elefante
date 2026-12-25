@@ -2015,3 +2015,134 @@ def test_v2_dense_semantic_evidence_survives_a_different_saved_cue_focus(
         [distractor_result, target_result],
     )
     assert brief.selected_memory_ids == [str(target_result.memory.id)]
+
+
+@pytest.mark.parametrize(
+    ("question", "content", "memory_type", "cue", "score", "vector"),
+    [
+        pytest.param(
+            "Is a repository or project folder a strict boundary for whether a "
+            "memory can be used?",
+            "Elefante should judge whether a memory applies from the memory's "
+            "meaning and the current task; repository or project context is only "
+            "a relevance clue, not a hard boundary. Users should not have to "
+            "register folders for DSH memory to work.",
+            MemoryType.DECISION,
+            "How should Elefante decide whether a memory applies to a task?",
+            0.655,
+            0.935,
+            id="folder-boundary-question",
+        ),
+        pytest.param(
+            "Should mocked recall tests be enough to ship a save or recall change?",
+            "Validate Elefante changes with an isolated real-daemon test: save a "
+            "memory through verified Remember, then recall it from a fresh "
+            "session. Mock responses can miss compliance-gate state and "
+            "installed-runtime dependency failures.",
+            MemoryType.INSIGHT,
+            "How should Elefante changes to save and recall be verified?",
+            0.651,
+            0.929,
+            id="mocked-tests-sufficiency",
+        ),
+        pytest.param(
+            "What runtime failures can mocks miss in memory tests?",
+            "Validate Elefante changes with an isolated real-daemon test: save a "
+            "memory through verified Remember, then recall it from a fresh "
+            "session. Mock responses can miss compliance-gate state and "
+            "installed-runtime dependency failures.",
+            MemoryType.INSIGHT,
+            "How should Elefante changes to save and recall be verified?",
+            0.630,
+            0.900,
+            id="what-mocks-miss",
+        ),
+    ],
+)
+def test_v2_dense_direct_answer_survives_a_different_saved_cue_focus(
+    question, content, memory_type, cue, score, vector,
+) -> None:
+    """High-coverage direct evidence answers a differently focused paraphrase."""
+    candidate = _result(
+        content,
+        memory_type=memory_type,
+        score=score,
+        vector_score=vector,
+        project=None,
+        workspace=None,
+    )
+    candidate.memory.metadata.recall_cues = [cue]
+    compiler = TaskBriefCompiler()
+    item = compiler._rank_candidates_v2(
+        TaskBriefRequest(task=question, profile=TaskBriefProfile.V2), [candidate],
+    )[0]
+    assert item.retrieval_signals["recall_cue_focus"] == "different"
+    assert item.retrieval_signals["direct_answer"] == 1.0
+    assert item.retrieval_signals["query_coverage"] >= 0.55
+    assert compiler._is_actionable(item) is True
+    brief = compiler.compile(
+        _bounded_answer_context_request(question), [candidate],
+    )
+    assert brief.selected_memory_ids == [str(candidate.memory.id)]
+
+
+@pytest.mark.parametrize(
+    ("question", "content", "cue", "expected_focus"),
+    [
+        pytest.param(
+            "Who approves the Elefante release artifacts?",
+            "Elefante release artifacts must be built from a clean source commit, "
+            "verified against published checksums, and installed through the "
+            "package installer. Never patch the installed runtime as source.",
+            "How should we verify and install an Elefante release?",
+            "person",
+            id="wrong-person",
+        ),
+        pytest.param(
+            "How many spare house keys do I have?",
+            "The spare house keys are kept in the kitchen drawer.",
+            "Where do I keep the spare house keys?",
+            "count",
+            id="wrong-count",
+        ),
+        pytest.param(
+            "Which room is the Tuesday planning meeting in?",
+            "On Tuesdays the planning meeting starts at ten in the morning.",
+            "When does the Tuesday planning meeting start?",
+            "property:room",
+            id="wrong-room-for-time-cue",
+        ),
+        pytest.param(
+            "How long is my cold-water cycle for dark clothes?",
+            "I wash dark clothes in cold water to reduce fading.",
+            "Do I wash dark clothes in warm or cold water?",
+            "duration",
+            id="wrong-duration-for-choice-cue",
+        ),
+    ],
+)
+def test_v2_named_fact_question_keeps_different_cue_focus_veto(
+    question, content, cue, expected_focus,
+) -> None:
+    """Dense words about the subject cannot answer a different named fact."""
+    candidate = _result(
+        content,
+        memory_type=MemoryType.FACT,
+        score=0.91,
+        vector_score=0.91,
+        project=None,
+        workspace=None,
+    )
+    candidate.memory.metadata.recall_cues = [cue]
+    compiler = TaskBriefCompiler()
+    item = compiler._rank_candidates_v2(
+        TaskBriefRequest(task=question, profile=TaskBriefProfile.V2), [candidate],
+    )[0]
+    assert item.retrieval_signals["question_focus"] == expected_focus
+    assert item.retrieval_signals["recall_cue_focus"] == "different"
+    assert item.retrieval_signals["direct_answer"] == 1.0
+    assert compiler._is_actionable(item) is False
+    brief = compiler.compile(
+        _bounded_answer_context_request(question), [candidate],
+    )
+    assert brief.selected_memory_ids == []
