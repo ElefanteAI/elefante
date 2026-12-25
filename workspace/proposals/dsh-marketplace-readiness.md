@@ -370,4 +370,15 @@ tool descriptions and scoring was not independent. Details:
   independent adoption proof. Full table:
   [natural-recall benchmark](dsh-natural-recall-benchmark.md).
 - **Runtime:** selector hot-deployed; previous installed core backed up at
-  `/tmp/elefante-task-intelligence-pre-r7.py.bak`. Plugin remains `0.2.2`.
+  `/tmp/elefante-task-intelligence-pre-r7.py.bak` (pre-round) and
+  `/tmp/elefante-task-intelligence-pre-r7-r2.py.bak` (before precision
+  scoping). Plugin remains `0.2.2`.
+- **Cold-domain precision catch:** PR #70 CI runs the real-embedding
+  `test_recall_cue_paraphrase_cold_domains` tests that skip locally without
+  the cached model. The first relaxed rule selected four wrong named facts
+  (release approver, laundry duration, key count, meeting room). The final rule
+  allows the second direct-evidence path only for a choice/property question
+  when saved cues are open-ended (method/mechanism/reason or unknown). Four
+  model-free precision regressions added; compiler suite **78/78**. The
+  27-question benchmark still selects **22/27** targets after scoping, with
+  median 187.2 ms in the final run (latency varies; not a perf claim).

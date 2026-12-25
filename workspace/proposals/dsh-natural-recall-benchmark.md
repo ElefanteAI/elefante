@@ -27,8 +27,12 @@ non-target selections were not penalized.
 |---|---:|---:|
 | Target lesson selected | 18 / 27 (66.7%) | **22 / 27 (81.5%)** |
 | Questions with no target selected | 9 | 5 |
-| Median search latency | 179.5 ms | 161.1 ms |
-| Maximum latency | 895 ms | 725 ms |
+| Median search latency | 179.5 ms | 187.2 ms |
+| Maximum latency | 895 ms | 1,921.7 ms |
+
+Latency varied between runs (a prior warm rerun was 161.1 ms median / 725.2 ms
+max); the daemon is local and not performance-isolated, so latency is context,
+not a controlled speed claim.
 
 The four changes were: folder-boundary question (previously selected only the
 memory-fields lesson; now returns applicability first), memory-field details,
@@ -80,9 +84,21 @@ terms, and coverage ≥0.55 when only the saved cue focus differs. Explicit
 low-similarity property mismatches and identifier, privacy, lifecycle, trust,
 conflict and governance gates are unchanged.
 
-Compiler tests: **74/74** pass, including three new direct-evidence cases and
-the existing unknown-property/noise abstention regressions. The deployed
-selector SHA-256 is `de4632b714d739e36fbf29633c34fb67b86bd41f6c8a14e31fd310e3520f1b98`.
+The first version of that relaxation was too broad: CI's real-embedding
+cold-domain precision suite found four wrong-property selections (who approves
+release artifacts, how long a laundry cycle lasts, how many spare keys, and
+which room a meeting uses). Those tests skip locally because the real embedding
+model is not cached, so a local pass did not cover them. The final selector
+restricts the second path to a `choice` or `property:` question whose saved cues
+are open-ended method/mechanism/reason questions (or have no recognized focus).
+Named-fact targets such as who/when/where/count/duration plus a differently
+focused saved cue remain vetoed. Four model-free regressions reproduce the CI
+precision failures.
+
+Compiler tests: **78/78** pass, including three direct-evidence cases, four
+named-fact precision cases, and the existing unknown-property/noise
+abstentions. The deployed selector SHA-256 is
+`e7f60f21527c13ebadc7e24a54de3e252910be38d7c0a0c7137bd81ea39c64db`.
 
 ## Remaining misses and noise
 
@@ -97,4 +113,6 @@ selector SHA-256 is `de4632b714d739e36fbf29633c34fb67b86bd41f6c8a14e31fd310e3520
   memory-fields lesson second. Selection is more useful than before on that
   query, but precision is not solved.
 - **Not evaluated here:** answer correctness in this 27-question set, general
-  coding tasks, token savings, long-term retention, or independent users.
+  coding tasks, token savings, long-term retention, or independent users. The
+  CI real-embedding precision suite must also pass before this is treated as a
+  safe release; local runs skip those tests without the cached model.

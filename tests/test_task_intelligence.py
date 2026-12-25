@@ -2084,3 +2084,65 @@ def test_v2_dense_direct_answer_survives_a_different_saved_cue_focus(
         _bounded_answer_context_request(question), [candidate],
     )
     assert brief.selected_memory_ids == [str(candidate.memory.id)]
+
+
+@pytest.mark.parametrize(
+    ("question", "content", "cue", "expected_focus"),
+    [
+        pytest.param(
+            "Who approves the Elefante release artifacts?",
+            "Elefante release artifacts must be built from a clean source commit, "
+            "verified against published checksums, and installed through the "
+            "package installer. Never patch the installed runtime as source.",
+            "How should we verify and install an Elefante release?",
+            "person",
+            id="wrong-person",
+        ),
+        pytest.param(
+            "How many spare house keys do I have?",
+            "The spare house keys are kept in the kitchen drawer.",
+            "Where do I keep the spare house keys?",
+            "count",
+            id="wrong-count",
+        ),
+        pytest.param(
+            "Which room is the Tuesday planning meeting in?",
+            "On Tuesdays the planning meeting starts at ten in the morning.",
+            "When does the Tuesday planning meeting start?",
+            "property:room",
+            id="wrong-room-for-time-cue",
+        ),
+        pytest.param(
+            "How long is my cold-water cycle for dark clothes?",
+            "I wash dark clothes in cold water to reduce fading.",
+            "Do I wash dark clothes in warm or cold water?",
+            "duration",
+            id="wrong-duration-for-choice-cue",
+        ),
+    ],
+)
+def test_v2_named_fact_question_keeps_different_cue_focus_veto(
+    question, content, cue, expected_focus,
+) -> None:
+    """Dense words about the subject cannot answer a different named fact."""
+    candidate = _result(
+        content,
+        memory_type=MemoryType.FACT,
+        score=0.91,
+        vector_score=0.91,
+        project=None,
+        workspace=None,
+    )
+    candidate.memory.metadata.recall_cues = [cue]
+    compiler = TaskBriefCompiler()
+    item = compiler._rank_candidates_v2(
+        TaskBriefRequest(task=question, profile=TaskBriefProfile.V2), [candidate],
+    )[0]
+    assert item.retrieval_signals["question_focus"] == expected_focus
+    assert item.retrieval_signals["recall_cue_focus"] == "different"
+    assert item.retrieval_signals["direct_answer"] == 1.0
+    assert compiler._is_actionable(item) is False
+    brief = compiler.compile(
+        _bounded_answer_context_request(question), [candidate],
+    )
+    assert brief.selected_memory_ids == []

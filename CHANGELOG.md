@@ -42,10 +42,14 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   different-cue-focus mismatch when either semantic ≥ 0.94, at least two
   matched query terms and coverage ≥ 0.25, or it is a direct answer with
   semantic ≥ 0.88, at least three matched terms and coverage ≥ 0.55.
+  The latter path applies only to a choice/property question whose saved cues
+  are open-ended method/mechanism/reason questions or have no recognized
+  focus, so dense shared words cannot answer “who approves?”, “how many?”,
+  “how long?” or “which room?” from a lesson about a different named fact.
   Low-similarity named-property mismatches still abstain. Direct answers now
   rank ahead of role-only actionability, and direct coverage breaks their ties.
   A 27-question natural-paraphrase benchmark over nine stored lessons improved
-  from 18 to 22 target hits with median 161 ms latency; metric, memory-field
+  from 18 to 22 target hits; metric, memory-field
   and boundary wording now recall their lessons, and a folder-boundary
   question now returns the applicable decision instead of misselecting a
   memory-fields lesson. Scope, privacy, identifiers, governance, conflicts and

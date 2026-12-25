@@ -102,10 +102,16 @@ focus veto only when either (a) its semantic score is at least `0.94`, at least
 two effective query terms match, and effective query coverage is at least
 `0.25`, or (b) it is a direct answer with semantic score at least `0.88`, at
 least three effective matched terms, and coverage at least `0.55`. The second
-path covers a paraphrase that asks about the stored lesson in a different
-question form with dense lexical overlap. This override does not apply to a
-low-similarity explicit property mismatch, and identifier, governance, scope,
-privacy, lifecycle, trust, and conflict gates remain in front of it.
+path covers a paraphrase that asks a choice or named-property question about
+the stored lesson with dense lexical overlap, but only when the saved cue or
+cues are open-ended method/mechanism/reason questions (or carry no recognized
+focus). It cannot answer a person, time, location, count, duration, frequency,
+age or other named-property request whose saved cue asks a different named
+fact; for example, “who approves release artifacts?” cannot use a “how to
+verify and install” lesson merely because both mention release artifacts. This
+override does not apply to a low-similarity explicit property mismatch, and
+identifier, governance, scope, privacy, lifecycle, trust, and conflict gates
+remain in front of it.
 Procedural questions such as “Which checks should we perform?” are method
 requests, not missing named facts. A simple subject question still asks for its
 named property. Specification/directive metadata can establish an unqualified
