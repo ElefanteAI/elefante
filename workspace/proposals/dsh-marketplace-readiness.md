@@ -299,7 +299,8 @@ The cutoff above is preserved. These changes landed or were verified after it:
   Public download matched; clean isolated install took 1.3 s with bundle
   selected and removed cleanly. Plugin tests: 12/12; routing/docs: 53/53.
 - **Listing updated:** PR #26669 branch commit `e24e5f01` pins the 0.2.2
-  tarball. Its registry check was re-queued; maintainer merge is still pending.
+  tarball. The registry check completed **SUCCESS**, `mergeStateStatus` is
+  `CLEAN`; maintainer merge is still pending.
 - **Screenshot capture remains blocked:** a throwaway DSH web profile with
   public 0.2.1 was installed and served for clean UI capture, but macOS locked
   before computer-use could open/capture it. Temporary server and profile were
