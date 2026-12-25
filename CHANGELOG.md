@@ -33,6 +33,12 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Plan selection stays with Elefante's governed selector; this changes only
   what question the automatic lookup asks. The bundle suite now covers 12
   cases.
+- Added two real DSH Plugins screenshots under
+  `packages/dsh-plugin/assets/screenshots/` and declared them in
+  `packages/dsh-plugin/screenshots.json` for marketplace storefronts: the
+  installed plugin detail page (`v0.2.2`, enabled) and the installed/enabled
+  card in the Plugins list. Both were captured on DSH `0.3.0-rc.4` from an
+  isolated local web profile with the public tarball; no user data is shown.
 
 ### Fixed
 
