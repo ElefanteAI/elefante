@@ -116,3 +116,36 @@ abstentions. The deployed selector SHA-256 is
   coding tasks, token savings, long-term retention, or independent users. The
   CI real-embedding precision suite must also pass before this is treated as a
   safe release; local runs skip those tests without the cached model.
+
+## Round 9: conservative inflection overlap
+
+Before round 9 the deployed selector selected **22/27** targets. Two misses
+had matching stored answers but failed direct-answer matching on inflection:
+“two stored memories **conflict**” (the conflicting-memory lesson was squeezed
+out by longer generic candidates) and “a **saved** memory can really be
+**recalled** afterward” (query saved/recalled vs body save/recall). The bounded
+stemmer already used for compound clauses was extended to a separate
+inflection-overlap signal for direct-answer qualification and ranking:
+save/saved/saving, recall/recalled, duplicate/duplicating and similar forms
+share evidence. Canonical lexical/actionability signals remain unchanged.
+
+Live rerun after deployment: **24/27 (88.9%) target selections**, with newly
+covered conflict-handling and proving-recall questions. Latency in this run:
+median 154.5 ms, max 699.7 ms (still local, uncontrolled). Compiler tests
+**80/80** pass, including two new inflection regressions; retrieval/routing/
+adapter set **311 passed, 57 skipped, 2 deselected**.
+
+Honest limitations:
+
+- **Three misses remain:** future-session usability of a saved lesson, handling
+  duplicate memories, and “at what layer” access control. The first and third
+  have low semantic/lexical alignment; the duplicate-memory lesson now
+  qualifies as a direct answer but ranks below longer, broadly matching
+  candidates and is not selected in the three-item context.
+- **Extra evidence remains:** “Can recalled memory override the user's
+  instructions?” still selects the correct evidence-write lesson, and now also
+  adds the safe-save lesson third (an extra non-target). Q1 swaps one
+  non-target for another. Target-hit rate is not a precision score.
+- **Cold-domain real-embedding tests are skipped locally** because fastembed/
+  gte-base is not installed here; the full remote suite, including those
+  precision tests, must pass before this selector change is trusted.

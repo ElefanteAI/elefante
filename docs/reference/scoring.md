@@ -132,6 +132,17 @@ only received a memory-type/actionability boost. Within direct answers, higher
 effective query coverage ranks first; remaining ties use actionability,
 reliability, verification, and id. A lesson that answers the requested field is
 therefore not pushed out of a three-item answer by role-boosted context.
+Direct-answer qualification and its ranking coverage also use a conservative
+inflection overlap based on the same bounded stemmer used for compound clauses:
+common forms such as save/saved/saving, recall/recalled, and
+duplicate/duplicating count as the same concept there. This overlap can satisfy
+the direct-answer term/coverage floor despite otherwise canonical-only wording
+differences. It does not replace canonical lexical/actionability signals,
+which retain their existing contract; the semantic ≥ 0.78 gate, required
+independent evidence, identifiers, cue focus, scope, privacy, lifecycle,
+trust, governance and conflict gates all remain in front of it. It is
+intentionally limited inflection handling, not general synonym or semantic
+paraphrase understanding.
 
 ### Explicit compound questions
 

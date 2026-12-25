@@ -2146,3 +2146,55 @@ def test_v2_named_fact_question_keeps_different_cue_focus_veto(
         _bounded_answer_context_request(question), [candidate],
     )
     assert brief.selected_memory_ids == []
+
+
+@pytest.mark.parametrize(
+    ("question", "content", "cue", "vector"),
+    [
+        pytest.param(
+            "How should Elefante handle a duplicate memory before saving a new one?",
+            "Before adding a memory, search for related knowledge, update or link "
+            "instead of duplicating, and verify a write or correction with a "
+            "fresh-scope recall check and a safe rollback path.",
+            "How should Elefante safely save or correct a memory?",
+            0.900,
+            id="duplicate-duplicating",
+        ),
+        pytest.param(
+            "How can we prove a saved memory can really be recalled afterward?",
+            "Validate Elefante changes with an isolated real-daemon test: save a "
+            "memory through verified Remember, then recall it from a fresh "
+            "session. Mock responses can miss compliance-gate state and "
+            "installed-runtime dependency failures.",
+            "How should Elefante changes to save and recall be verified?",
+            0.954,
+            id="saved-saving-recalled-recall",
+        ),
+    ],
+)
+def test_v2_conservative_inflections_qualify_short_direct_answers(
+    question, content, cue, vector,
+) -> None:
+    """Saved/saving and recalled/recall count as the same concept only for direct evidence."""
+    candidate = _result(
+        content,
+        memory_type=MemoryType.INSIGHT,
+        score=0.63,
+        vector_score=vector,
+        project=None,
+        workspace=None,
+    )
+    candidate.memory.metadata.recall_cues = [cue]
+    compiler = TaskBriefCompiler()
+    item = compiler._rank_candidates_v2(
+        TaskBriefRequest(task=question, profile=TaskBriefProfile.V2), [candidate],
+    )[0]
+    signals = item.retrieval_signals
+    assert signals["direct_matched_terms"] > signals["matched_terms"]
+    assert signals["inflection_matches"] >= 2
+    assert signals["direct_answer"] == 1.0
+    assert compiler._is_actionable(item) is True
+    brief = compiler.compile(
+        _bounded_answer_context_request(question), [candidate],
+    )
+    assert brief.selected_memory_ids == [str(candidate.memory.id)]

@@ -416,3 +416,53 @@ tool descriptions and scoring was not independent. Details:
   become public only after this asset commit reaches `main`. npm publication,
   automatic setup beyond notices, and independent adoption/long-term value
   evidence remain open.
+
+### Round 8 continued: listing merged, but npm-index discovery still absent
+
+- **Marketplace listing merged.** PR #26669 was merged by maintainer `fkysly`
+  at `2026-12-25T22:51:18Z` (merge commit
+  `627e5a07a9065da001706e8ab8ffff78ec0af14e`). Public `main` entry now points
+  at Elefante's plugin directory and the `0.2.2` tarball with the setup-notice
+  description; upstream README sync commit `8b068392` followed. This closes
+  the maintainer-merge blocker: the plugin is accepted into the catalog.
+- **Screenshots merged and publicly reachable.** PR #71 merged at
+  `fee5589177fe9ae084e09c596af156828f8887fb`; raw `screenshots.json` (118 B),
+  `plugin-detail.png` (505,427 B), and `installed-enabled.png` (440,995 B)
+  return HTTP 200 on public `main`. The catalog site rebuild was still queued
+  when checked; `/p/ElefanteAI/elefante--packages-dsh-plugin/` returned 404
+  pending that build. PR #71 CI: Python and dashboard pass; only tracked
+  external Pillow audit fails (#66).
+- **Discovery index still excludes Elefante.** Fetched
+  `https://awesome-dsh-plugin.com/index.json` (9,139 entries) and the jsDelivr
+  `dsh-plugin-catalog` mirror (9,140 entries): neither contains Elefante. The
+  catalog README states its Discover/index feed covers npm-published plugins
+  with a known version; GitHub-only entries remain command-install entries.
+  Elefante still has no npm publication (no npm auth in this environment), so
+  **one-click/in-app index discovery is not yet available** even though the
+  listing is merged. Do not present this as full marketplace distribution.
+- **Goal remains active:** npm publication/index inclusion, rendered storefront
+  verification, automatic setup beyond notices, and independent adoption /
+  task-outcome evidence are still outstanding.
+
+### Round 9: natural-recall selection reaches 24/27
+
+- **Retrieval repair:** extended the existing conservative stemmer to a
+  separate inflection-overlap signal for direct-answer qualification/ranking.
+  Saved/saving, recalled/recall, duplicate/duplicating now match without
+  changing canonical lexical/actionability or governance gates.
+- **Measured improvement:** live 27-question natural-paraphrase benchmark
+  **22/27 → 24/27** target selections. Newly covered: conflicting-memory
+  handling and proving a saved memory can be recalled later. Remaining misses:
+  future-session lesson usability, duplicate-memory handling, enforcement
+  layer. Extra non-target evidence remains, so this is recall not precision.
+- **Tests:** compiler **80/80**; retrieval/routing/adapter suites **311 passed,
+  57 skipped, 2 deselected**. Real-embedding cold precision tests remain
+  skipped locally and must pass in CI.
+- **Runtime:** candidate selector deployed to the live daemon for benchmark
+  measurement (`da518655…`); prior installed selector backed up at
+  `/tmp/elefante-task-intelligence-pre-r9-installed.bak`. Publication pending
+  PR merge/CI.
+- **Distribution:** listing PR is merged, but catalog site workflow has still
+  not completed (in progress since 22:53 UTC; live `/p/...` 404 at last check).
+  npm still has no auth (`ENEEDAUTH`) and the discovery index still omits the
+  GitHub-only plugin.
