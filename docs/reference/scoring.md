@@ -95,6 +95,14 @@ An explanatory question cannot select a different saved property using only a
 shared subject or memory-type label. Independently strong body evidence can
 still qualify: it must cover substantive terms from the question beyond those
 in the saved cue. Task success criteria are not mechanism-answer evidence.
+When the saved cue was written for a different interrogative focus (for example
+a lesson saved under “How should we measure…” and later asked as “What metric
+should …?”), an independently dense direct answer may qualify despite that
+focus veto only when its semantic score is at least `0.94`, at least two
+effective query terms match, and effective query coverage is at least `0.25`.
+This override does not apply to a low-similarity explicit property mismatch,
+and identifier, governance, scope, privacy, lifecycle, trust, and conflict
+gates remain in front of it.
 Procedural questions such as “Which checks should we perform?” are method
 requests, not missing named facts. A simple subject question still asks for its
 named property. Specification/directive metadata can establish an unqualified
@@ -110,6 +118,11 @@ Repeated question words help disambiguate generic context; they are not mandator
 answer tokens. A direct answer or decision-bearing record that meets the existing
 text-coverage floor may pass without repeating those words. Independent relevance,
 scope, trust, privacy, lifecycle, identifier and conflict checks are unchanged.
+Among admissible evidence, a direct answer ranks ahead of generic guidance that
+only received a memory-type/actionability boost. Within direct answers, higher
+effective query coverage ranks first; remaining ties use actionability,
+reliability, verification, and id. A lesson that answers the requested field is
+therefore not pushed out of a three-item answer by role-boosted context.
 
 ### Explicit compound questions
 

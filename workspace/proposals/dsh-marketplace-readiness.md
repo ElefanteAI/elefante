@@ -260,3 +260,84 @@ The cutoff above is preserved. These changes landed or were verified after it:
 - **Remaining after submission:** maintainer merge and catalog publication,
   screenshots, npm distribution, first-run diagnostics in DSH, independent
   external usage/retention/task-value evidence, and broader P1/P2 roadmap work.
+
+### Follow-up patches 0.2.1 and 0.2.2
+
+- **0.2.1 closed silent first-run failures.** A blocked workspace, unavailable
+  daemon, timeout, or failed lookup now adds one model-visible
+  `<elefante-memory-notice>` per agent with what to fix. Repeated failures do
+  not repeat it; successful recall or healthy `no_match` clears it. Still
+  read-only and fail-open. PR #67 merged at `f16c7f97`; release
+  `dsh-plugin-v0.2.1` carries SHA-256
+  `9cd1c6d5452073f3561fe1b2fecda58daf3ebb079e179392ff7048fe7b9c75bb`.
+  Plugin tests: 11/11; developer-routing/docs: 53/53.
+- **Public install → upgrade → remove verified:** a clean isolated profile
+  installed public `0.2.0`, then added the public `0.2.1` URL. The dependency
+  repointed to `dsh-plugin-v0.2.1`, manifest became 0.2.1, and removal left no
+  package, dependency, or lockfile reference. Installing the public `0.2.1`
+  tarball alone took 1.3 s in a clean profile.
+- **Live retrieval measurement:** 8 broad and exact questions × 3 repeats =
+  24/24 `supplied`. Average 2.38 results, max 3; average context 1,042 chars,
+  max 1,389. Latency: min 76.6 ms, median 94.4 ms, p95 372 ms, max 2,343.7 ms.
+  The max exceeded the 1,800 ms deadline and would fail open with a setup
+  notice. These measure retrieval/overhead availability, not task gain.
+- **0.2.2 fixed instruction dilution.** A question followed by ordinary
+  non-question instructions could return `no_match` when sent whole to Recall.
+  Automatic recall now extracts substantive interrogative sentences; inputs
+  without one keep the full stripped-prompt fallback.
+- **Live controlled before/after (one delegated prompt):** with 0.2.2, a
+  question plus trailing instructions produced one injected `<elefante-memory>`
+  message (1,344 chars, 3 evidence entries). Session
+  `7868ab54-a983-42d9-866c-b036c773b4c2` records 0 tool calls, one assistant
+  reply, 0 request errors; the agent reported all three expected lessons and
+  quoted the evidence warning. The prior full-prompt path returned no block.
+  This proves automatic delivery and answer reuse for one controlled question,
+  not general productivity lift.
+- **0.2.2 publication:** PR #68 merged at `26b0cb59`; release
+  `dsh-plugin-v0.2.2` carries SHA-256
+  `6f97b2be9bc325b40da4fbe6aaaf26440a820e388c37dbb1e49743c0224f6ac0`.
+  Public download matched; clean isolated install took 1.3 s with bundle
+  selected and removed cleanly. Plugin tests: 12/12; routing/docs: 53/53.
+- **Listing updated:** PR #26669 branch commit `e24e5f01` pins the 0.2.2
+  tarball. The registry check completed **SUCCESS**, `mergeStateStatus` is
+  `CLEAN`; maintainer merge is still pending.
+- **Screenshot capture remains blocked:** a throwaway DSH web profile with
+  public 0.2.1 was installed and served for clean UI capture, but macOS locked
+  before computer-use could open/capture it. Temporary server and profile were
+  removed. No screenshots added.
+
+### Round 5: first controlled memory-on vs memory-unavailable check
+
+Six matched fresh DSH agents per arm, no tool calls allowed, with daemon
+running vs intentionally stopped. Automatic recall injected for **4/6** memory-on
+questions and none when stopped; setup notices appeared on all six stopped
+steps. Complete stored-answer coverage: **3/6 memory-on vs 0/6 memory-unavailable**.
+Three answered lessons (HTTP buffering, real-daemon validation, evidence/write
+rules) matched their stored specifics; Q1 and Q3 did not retrieve; Q2 was
+partial. Daemon was restored afterward (PID 48895, 20 memories intact). This is
+small controlled reuse evidence, not productivity proof; baseline still saw
+tool descriptions and scoring was not independent. Details:
+[DSH memory value check](dsh-memory-value-evaluation.md).
+
+### Round 6: repaired natural-paraphrase recall and reran memory-on arm
+
+- **Diagnosed all three failures from live retrieval.** Q1/Q3 were rejected by
+  a saved-cue focus veto despite dense independent answers (Q1 semantic `0.942`,
+  two terms; Q3 semantic `0.965`, seven terms, coverage `0.78`). Q2's
+  memory-fields lesson was the only high-coverage direct answer but ranked last
+  by role-boosted actionability and missed the three-item answer.
+- **Selector repair:** a `different`-focus direct answer may survive only with
+  semantic ≥ `0.94`, ≥2 effective matched terms and coverage ≥ `0.25`;
+  explicit property mismatch/identifiers/governance/privacy gates unchanged.
+  Direct answers now rank before role-only guidance, coverage first among them.
+  Scoring contract updated in `docs/reference/scoring.md`.
+- **Verification:** compiler suite **71/71**, retrieval/routing/adapter suites
+  **302 passed, 57 skipped, 2 deselected**. Live direct Recall after deployment:
+  Q1 supplied 1 (metric), Q2 supplied 2 (memory fields first), Q3 supplied 1
+  (boundaries). Fresh six-agent memory-on rerun: **6/6 injected, 0 tool calls
+  in every agent, 6/6 complete stored-answer coverage** (baseline unavailable
+  remains 0/6 complete). This is controlled answer reuse evidence with one
+  model, self-authored questions and non-blind scoring; not productivity proof.
+- **Runtime:** repaired selector hot-deployed to the installed daemon; prior
+  installed core backed up at `/tmp/elefante-task-intelligence-pre-r6.py.bak`.
+  Plugin remains `0.2.2`; backend fix needs merge to public `main`.
