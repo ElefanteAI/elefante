@@ -471,3 +471,24 @@ tool descriptions and scoring was not independent. Details:
   not completed (in progress since 22:53 UTC; live `/p/...` 404 at last check).
   npm still has no auth (`ENEEDAUTH`) and the discovery index still omits the
   GitHub-only plugin.
+
+### Round 10: task-level memory A/B produced a null result
+
+- Tried to move from answer-reuse evidence to task-outcome evidence with two
+  matched pairs of fresh coding agents fixing project/privacy gating in tiny
+  isolated memory-gateway copies. Memory-on got the boundary-enforcement
+  lesson automatically on both runs; memory-off got only setup notices.
+- **Both arms passed everything:** 5/5 visible handler tests and 4/4 hidden
+  direct-store bypass tests in both memory-on runs and both memory-off runs.
+  Tool calls were 9/13 vs 14/12; all four edited `src/store.py` with shared
+  fail-closed gating. No task-quality lift was measured.
+- **Why:** the micro-task was too discoverable (README policy said boundaries
+  must hold for every query path; prompt named `GraphQuery`/`ContextGet`; model
+  priors favor defense in depth). This is a null result, not evidence memory
+  helps coding tasks, though it confirms memory injection was harmless and
+  fail-open notices worked. Recorded in
+  [dsh-memory-value-evaluation.md](dsh-memory-value-evaluation.md).
+- **State:** public selector restored/deployed at SHA-256 `114797bb…`; daemon
+  restored after the off arm (health `ok`, PID 61077, 20 memories intact).
+  Catalog site build remains in progress since 22:53 UTC, so the live detail
+  page is still 404; npm remains unauthenticated.

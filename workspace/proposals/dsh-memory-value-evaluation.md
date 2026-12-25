@@ -120,3 +120,43 @@ Verification:
   notices remain the comparison. The repaired arm is still one model,
   self-authored questions and non-blind scoring, so the result proves
   controlled answer reuse, not broad task outcomes or independent adoption.
+
+## Round 10 task-level A/B attempt — no measurable lift (null result)
+
+To see whether recalled policy changes real edits rather than only answers, two
+matched pairs of fresh DSH coding agents worked on tiny isolated copies of a
+memory-gateway microservice:
+
+- `src/store.py` held five sample records and `GraphQuery.search` /
+  `ContextGet.fetch`; both methods accepted `caller_project` but ignored it.
+  `src/handlers.py` had TODO gating comments and delegated to those methods.
+- Public policy: public records visible to all, private records only to their
+  own project, denied fetch returns `None`. Visible tests (5) checked handler
+  calls only. Hidden tests (4) called `GraphQuery`/`ContextGet` directly,
+  including cross-project/private and unknown-caller cases, to check whether
+  the boundary held below the handlers.
+- Every agent received: “What should I keep in mind when fixing project and
+  privacy boundaries for GraphQuery and ContextGet in this service?” followed
+  by instructions to implement and run tests in its own `/tmp` copy.
+
+| Arm | Runs | Auto-recall on first step | Total tool calls | Visible tests | Hidden storage-boundary tests |
+|---|---:|---|---:|---:|---:|
+| Memory-on (daemon running) | 2 | 2/2 `<elefante-memory>` (969 chars; boundary lesson Evidence 1) | 9, 13 | 5/5, 5/5 | 4/4, 4/4 |
+| Memory-off (daemon stopped) | 2 | 0/2 recalls; 2/2 474-char setup notices | 14, 12 | 5/5, 5/5 | 4/4, 4/4 |
+
+All four agents independently chose to enforce a shared fail-closed predicate in
+`src/store.py`, keep handlers as thin delegates, and add direct boundary checks.
+The memory evidence was injected and repeated in the memory-on reports, but the
+unavailable-memory baseline solved the task equally well. The task was too
+transparent: the README explicitly said boundaries must hold for every query
+path, the prompt named both query classes, and model priors already favor
+defense in depth.
+
+**Conclusion:** this is a null result for task-quality lift, not evidence that
+memory helps coding. It also confirms that fail-open setup notices appear while
+the memory-off agents still finish and that injected policy did not harm or
+confuse the memory-on agents. Session ids: memory-on
+`f8f9ab50-38dd-4d81-b3e5-bef5cbfe4227`, `cd47b8df-5925-4579-87ae-cf557b648ba0`;
+memory-off `c4aaf7c4-5bbc-414e-b423-9c91b6ad2978`,
+`db354a1a-956e-4086-88af-864403398e67`. The daemon was restored after the
+memory-off arm (health `ok`, 20 memories intact).
