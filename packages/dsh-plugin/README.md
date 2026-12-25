@@ -15,6 +15,12 @@ provenance and conflict warnings instead of injecting a raw history dump.
   returns governed evidence, it is added to that same step inside an
   `<elefante-memory>` block marked as evidence, not instructions. If remember
   setup is missing, one visible `<elefante-memory-notice>` says what to fix.
+- **Question-focused lookup.** When the new text contains substantive
+  interrogative sentences, only those sentences are sent to Recall, so trailing
+  instructions such as “be brief” or “do not edit files” do not dilute the
+  lookup. Prompts without such a question (or with only a tiny fragment such as
+  “Why?”) use the whole stripped prompt. Either way the result is capped at
+  1,000 characters.
 - **Explicit recall tool.** `elefante_memory_recall(question)` returns bounded
   evidence on demand. The current DSH workspace is supplied automatically.
 - **Verified remember tool.** `elefante_memory_remember(content,
@@ -31,11 +37,12 @@ provenance and conflict warnings instead of injecting a raw history dump.
 
 - Automatic recall is read-only and contacts the configured daemon only,
   `http://127.0.0.1:8765/mcp/` by default.
-- It sends at most the first 1,000 characters of the new user- or agent-authored
-  input batch and its workspace path for a recall lookup. Harness-generated
-  runtime context, skills, tool results, assistant messages, and earlier
-  conversation history are not sent. DSH's relay prefix and delegated-result
-  boilerplate are stripped so they do not dilute the recall question.
+- It sends at most the first 1,000 characters of the recall question selected
+  from the new user- or agent-authored input batch, plus its workspace path.
+  Harness-generated runtime context, skills, tool results, assistant messages,
+  and earlier conversation history are not sent. DSH's relay prefix and
+  delegated-result boilerplate are stripped, and non-question instruction
+  sentences are omitted when a substantive question is present.
 - It never writes memory automatically. Memory writes go through the explicit
   tool after a user asks to remember something.
 - Auto-recall has a 1,800 ms end-to-end deadline and fails open: if Elefante is
@@ -93,7 +100,7 @@ config, so include every value you want to keep.
 - `autoRecallTimeoutMs`: integer 250–10000; default 1800. Failure never blocks
   the model step.
 - `autoRecallMaxChars`: integer 100–1000; default 1000. Caps the user text sent
-  to Recall.
+  to Recall after question-focused selection.
 - `daemonUrl`: streamable HTTP endpoint of the local daemon.
 - `hideRawTools`: `true` by default; hides raw Elefante MCP tools while active.
 
@@ -106,6 +113,10 @@ config, so include every value you want to keep.
 - Setup notices are model-visible context, not a separate toast or settings
   panel. The model is asked to relay them briefly; this package does not
   register the workspace, start Elefante, or diagnose arbitrary OS failures.
+- Question-focused selection is a small English sentence heuristic, not full
+  intent parsing. A prompt without a question mark or with a very short
+  question falls back to sending the stripped prompt; context carried only in
+  trailing non-question sentences is not sent.
 - The plugin does not bypass Elefante's project isolation, edit Elefante's
   memory files, or manage backups. Use Elefante Home for corrections, updates,
   supersession, removal, restore, and backups.
@@ -125,7 +136,8 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test test/*.test.mjs
 The tests use a temporary loopback mock server and do not read or write
 Elefante data. Coverage includes the two tools, automatic recall, delimiter
 escaping, one-time setup notices for blocked and unavailable daemons, recovery
-reset, end-to-end deadline, opt-out, tool hiding and stale-session reconnection.
+reset, question-focused selection and fallback, end-to-end deadline, opt-out,
+tool hiding and stale-session reconnection.
 
 ## License
 

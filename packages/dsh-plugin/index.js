@@ -137,6 +137,20 @@ function userTextFromMessages(messages) {
   return parts.join('\n\n')
 }
 
+function autoRecallQuestion(text) {
+  const collapsed = String(text).replace(/\s+/g, ' ').trim()
+  if (!collapsed) return ''
+  const questions = collapsed
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => sentence.trim().endsWith('?'))
+    .join(' ')
+    .trim()
+  if (questions && questions.split(' ').filter(Boolean).length >= 4) {
+    return questions
+  }
+  return collapsed
+}
+
 function autoRecallMessage(context) {
   const safe = String(context)
     .replace(/<\/elefante-memory>/gi, '&lt;/elefante-memory>')
@@ -260,7 +274,7 @@ export function apply(ctx, config = {}) {
       ) {
         return decision
       }
-      const question = userTextFromMessages(decision.messages)
+      const question = autoRecallQuestion(userTextFromMessages(decision.messages))
       if (!question) return decision
       let workspace
       try {
