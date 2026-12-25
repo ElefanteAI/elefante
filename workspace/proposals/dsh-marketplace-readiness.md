@@ -382,3 +382,37 @@ tool descriptions and scoring was not independent. Details:
   model-free precision regressions added; compiler suite **78/78**. The
   27-question benchmark still selects **22/27** targets after scoping, with
   median 187.2 ms in the final run (latency varies; not a perf claim).
+- **Published after rerun:** PR #70 merged to public `main` at
+  `0a8393aff31dbcdbe7ca2d676fe94ebb08a90a90`. Public selector SHA-256
+  `e7f60f21527c13ebadc7e24a54de3e252910be38d7c0a0c7137bd81ea39c64db`
+  matches the deployed daemon. CI rerun passed python (full suite including
+  real-embedding cold precision), dashboard and Ubuntu/macOS/Windows builds;
+  only tracked external Pillow 13.0.0 audits fail (#66).
+
+### Round 8: real storefront screenshots captured and declared
+
+- **Screenshot blocker cleared:** macOS was unlocked, so a clean Chrome window
+  opened an isolated DSH web profile (`/tmp/elefante-storefront`, separate
+  `DSH_HOME`, temporary pnpm shim) with the public `elefante-dsh-memory@0.2.2`
+  tarball installed. No user DSH profile, sessions, memories, or account data
+  were shown.
+- **Two real UI screenshots captured** via computer use and cropped to the DSH
+  application area (2000×864 PNG):
+  - `packages/dsh-plugin/assets/screenshots/plugin-detail.png` — plugin detail
+    page: icon, “Elefante memory for DSH”, `v0.2.2`, description, Uninstall and
+    enabled toggle, README introduction. SHA-256
+    `9a80c85891356ddf74adba6070ee049461ddd3dc2b26ccfec7d1f5faabff4de1`.
+  - `packages/dsh-plugin/assets/screenshots/installed-enabled.png` — Plugins
+    list with the installed Elefante card and enabled toggle. SHA-256
+    `4285997493555b8aa2335d1cde9299b3753067484a2ec9ec56f7a465419508ac`.
+- **Marketplace declaration:** added `packages/dsh-plugin/screenshots.json`
+  listing both relative paths (own-repository convention; storefronts pick
+  them up from `main` on the next nightly build without a registry PR edit).
+  README now embeds both screenshots; CHANGELOG records capture provenance.
+  Tarball contents are unchanged (`0.2.2`), so no release bump is required.
+- **Cleanup:** temporary DSH web server stopped, `/tmp/elefante-storefront`
+  removed, and the Chrome instance launched for capture closed.
+- **Remaining:** listing PR #26669 still needs maintainer merge; screenshots
+  become public only after this asset commit reaches `main`. npm publication,
+  automatic setup beyond notices, and independent adoption/long-term value
+  evidence remain open.

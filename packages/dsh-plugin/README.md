@@ -7,6 +7,16 @@ Elefante separates remembering from recalling: useful memory is written only
 when the user explicitly asks, and recall returns bounded evidence with
 provenance and conflict warnings instead of injecting a raw history dump.
 
+## In DeepSeek Harness
+
+![Elefante memory plugin detail in DSH Plugins](assets/screenshots/plugin-detail.png)
+
+![Elefante memory installed and enabled in DSH Plugins](assets/screenshots/installed-enabled.png)
+
+Screenshots were captured on DSH `0.3.0-rc.4` from an isolated local web
+profile with the public `0.2.2` tarball installed. They contain no user
+sessions, memories, or account data.
+
 ## What it does
 
 - **Automatic read-only recall.** Before a model step that contains a new
