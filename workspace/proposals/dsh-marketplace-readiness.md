@@ -474,6 +474,9 @@ tool descriptions and scoring was not independent. Details:
 
 ### Round 10: task-level memory A/B produced a null result
 
+**Retracted as controlled evidence:** hidden checks were readable by agents;
+see Round 12 correction below. Treat this as an exploratory pilot only.
+
 - Tried to move from answer-reuse evidence to task-outcome evidence with two
   matched pairs of fresh coding agents fixing project/privacy gating in tiny
   isolated memory-gateway copies. Memory-on got the boundary-enforcement
@@ -493,27 +496,39 @@ tool descriptions and scoring was not independent. Details:
   Catalog site build remains in progress since 22:53 UTC, so the live detail
   page is still 404; npm remains unauthenticated.
 
-### Round 11: task-level outcome lift observed for saved applicability decision
+### Round 11/12: applicability task initially positive, retracted; clean replication mixed
 
 - **A more discriminating coding micro-task:** implement `select_applicable`
   under the natural question “How should this service decide whether a stored
   memory applies to a new task?” Visible tests covered same-workspace relevance
   and empty/unrelated inputs; hidden tests checked that a relevant memory from
   another repository is not hard-filtered.
-- **Result:** memory-on agents passed **4/4 hidden tests in both runs** (and 3/3
-  visible); memory-off agents passed **1/4 hidden in both runs** (3/3 visible).
-  Both memory-off solutions added a strict workspace/project scope gate; both
-  memory-on solutions treated scope as a ranking clue and relevance as the
-  basis for applicability. Tool calls: 18/25 on, 21/20 off.
+- **Initial result retracted:** memory-on agents passed 4/4 hidden in both
+  runs and memory-off 1/4 in both, but hidden checks existed on disk during
+  those runs and a memory-on agent explicitly ran them. That 2/2 vs 0/2
+  comparison is contaminated and not cited as evidence.
+- **Clean replication (Round 12):** fresh copies contained no evaluator checks
+  while agents ran; the four hidden checks were recreated only after all four
+  finished. Result: memory-on **4/4 hidden in both runs** (2/2 complete);
+  memory-off **1/4 in one run and 4/4 in the other** (1/2 complete); all visible
+  tests passed. Tool calls were 20/24 memory-on versus 19/33 memory-off. One
+  offline agent independently chose meaning-based relevance and passed every
+  hidden check, showing baseline priors can solve this task and behavior is
+  stochastic.
 - **Injection evidence:** on 2/2 runs the applicability decision was recalled
   automatically (1,352 chars, Evidence 1); off 0/2 recalls with 474-char setup
   notices. All arms finished without blocking.
-- **Meaning:** first task-level evidence that recalled governed memory changes
-  an implementation toward the user's saved decision. It is a small synthetic
-  micro-task with two runs per arm, one model, author-authored hidden tests and
-  scoring; not general coding productivity or independent-user proof.
+- **Meaning:** clean task-level result is **2/2 memory-on vs 1/2 memory-off**
+  complete hidden passes — consistent with policy steering memory-on agents
+  but too small/mixed to claim task-quality lift. A planned metrics task was
+  abandoned and its data discarded because its hidden checks had been exposed.
+  Answer-reuse evidence remains; productivity/value claims remain unproven.
   Details/session ids in [dsh-memory-value-evaluation.md](dsh-memory-value-evaluation.md).
-- **State:** daemon restored after off arm (`ok`, PID 63498, 20 memories
-  intact); selector remains public/deployed `114797bb…`. Catalog site build is
-  still in progress since 22:53 UTC; npm remains unauthenticated and index
-  discovery absent.
+- **State:** daemon restored (`ok`, PID 67611, 20 memories intact); selector
+  remains public/deployed `114797bb…`.
+- **Listing visibility confirmed:** upstream generated `README.md` and
+  `README.zh.md` on `main` now contain the Elefante entry at line 7932 with the
+  0.2.2 tarball and setup-notice description. The site-build workflow is still
+  stuck in progress since 22:53 UTC (live `/p/...` 404), and the npm catalog
+  package remains the earlier `2026.1225.40680` build (07:22 UTC), so index
+  discovery is still absent. npm auth remains `ENEEDAUTH`.

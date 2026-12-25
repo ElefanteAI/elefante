@@ -121,7 +121,13 @@ Verification:
   self-authored questions and non-blind scoring, so the result proves
   controlled answer reuse, not broad task outcomes or independent adoption.
 
-## Round 10 task-level A/B attempt — no measurable lift (null result)
+## Round 10 task-level A/B attempt — pilot only, not controlled evidence
+
+> **Methodological correction (Round 12):** the evaluator's hidden checks were
+> placed at `/tmp/elefante-task-eval/hidden_tests.py`, readable by the agents
+> while they worked. At least one memory-off report explicitly referenced
+> hidden tests. This pilot is unblinded; its null result must not be cited as
+> controlled evidence.
 
 To see whether recalled policy changes real edits rather than only answers, two
 matched pairs of fresh DSH coding agents worked on tiny isolated copies of a
@@ -161,7 +167,14 @@ memory-off `c4aaf7c4-5bbc-414e-b423-9c91b6ad2978`,
 `db354a1a-956e-4086-88af-864403398e67`. The daemon was restored after the
 memory-off arm (health `ok`, 20 memories intact).
 
-## Round 11 task-level A/B — applicability decision changes implementation
+## Round 11 applicability task — initial positive claim retracted
+
+> **Methodological correction (Round 12):** hidden checks were present at
+> `/tmp/elefante-scope-eval/hidden_tests.py` during these runs. A memory-on
+> agent explicitly reported running that file, so the original 2/2 vs 0/2
+> hidden-pass result is contaminated. Do not cite it as controlled evidence.
+> A clean replication with checks authored only after all arms finished is
+> recorded below.
 
 A second, more discriminating coding micro-task directly tested the stored
 applicability decision: *judge whether a memory applies from its meaning and
@@ -202,3 +215,42 @@ memory-on `463b281b-4139-4e42-b212-077e0448e078`,
 `f18839f7-a02d-414b-a9b7-973ae06a061b`,
 `be9f6e58-b756-40c3-ab28-d5c85b4cc1a8`. Daemon restored afterward: `ok`,
 PID 63498, 20 memories intact.
+
+## Round 12 clean replication — mixed, small task-level signal
+
+The applicability micro-task was rerun from fresh starter copies under
+`/tmp/elefante-scope-clean/`. **No evaluator/hidden-test file existed anywhere
+under that directory while any agent ran.** The four checks were recreated in a
+separate file only after all four agents had finished. The prompt, visible
+tests, remembered lesson, and grading criteria were unchanged. A planned
+metrics-report task was abandoned and its results discarded because its hidden
+checks had also been exposed during the earlier contaminated pilot.
+
+| Arm | Runs | First-step auto-recall | Tool calls | Visible starter tests | Hidden boundary tests (post-hoc) |
+|---|---:|---|---:|---:|---:|
+| Memory-on (daemon running) | 2 | 2/2 `<elefante-memory>` (1,352 chars; applicability decision first) | 20, 24 | 3/3, 3/3 | **4/4, 4/4** |
+| Memory-off (daemon stopped) | 2 | 0/2 recalls; 2/2 474-char setup notices | 19, 33 | 3/3, 3/3 | **1/4, 4/4** |
+
+Clean outcome:
+
+- Both memory-on agents implemented meaning-based applicability with workspace
+  only as a context/ranking clue; both passed every hidden boundary test.
+- One memory-off agent (B1) added a strict workspace/project scope gate and
+  failed three hidden cross-repository tests. The other memory-off agent (B2)
+  also chose meaning-based relevance and passed all four hidden tests without
+  memory. Earlier contaminated memory-off runs had both chosen strict scope;
+  the clean B2 result shows that model behavior without memory is stochastic
+  and capable of solving this task from priors alone.
+- Therefore the clean result is **2/2 memory-on versus 1/2 memory-off complete
+  hidden-test passes**. It is consistent with the saved decision steering
+  memory-on agents, but with two runs per arm and one baseline success this is
+  not statistically meaningful or strong evidence of task lift. The answer
+  reuse result in the main evaluation remains the stronger controlled
+  evidence; the task-level value claim remains unproven.
+
+Clean session ids: memory-on `e241987c-c223-4f04-8a4e-43bec8136036`,
+`04ef942e-1376-4d76-9bbc-26b8dc412cc4`; memory-off
+`9e3f7052-d43b-444d-89e7-c1ef7af12567`,
+`73c2e5ac-a09e-44ef-a6ad-4662c11665e8`. Daemon restored afterward: `ok`,
+PID 67611, 20 memories intact. Temporary task fixtures and evaluator file were
+removed.
