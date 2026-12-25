@@ -11,7 +11,32 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-_No unreleased changes._
+### Added
+
+- An optional DeepSeek Harness plugin (`packages/dsh-plugin`,
+  `elefante-dsh-memory@0.2.0`): automatic read-only recall of bounded,
+  governed Elefante evidence before new user- or agent-authored input, plus
+  explicit recall and verified Remember tools. It uses the current workspace,
+  hides the 18 generic MCP tools in DSH, strips relay boilerplate from delegated
+  prompts, has an end-to-end 1.8 s recall deadline, and never writes memory
+  automatically.
+
+### Fixed
+
+- Explicit compound Recall questions now retain evidence for each coordinated
+  ask inside the same three-memory answer cap. Previously a multi-part question
+  such as "How should Elefante measure intelligence, treat recalled memories,
+  and safely save or correct memory?" could return `no_match` or spend every
+  slot on one clause because whole-question coverage and one saved cue focus
+  vetoed the other clauses. Only interrogative questions with two to four
+  substantive clauses coordinated by comma or an interrogative conjunction
+  ("and how…", "and what…") use this path; ambiguous text and all governance,
+  scope, trust, conflict, privacy, and budget gates are unchanged.
+- The Streamable HTTP request-size wrapper now buffers only methods that carry
+  a request body (POST, PUT, PATCH). It previously consumed GET with a replayed
+  one-shot receive channel, so every MCP event-stream GET ended as
+  `ASGI callable returned without completing response` and grew `daemon.err.log`
+  without bound. GET is passed through with its live receive channel intact.
 
 ## [2.18.1] - 2026-12-20
 

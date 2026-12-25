@@ -111,6 +111,24 @@ answer tokens. A direct answer or decision-bearing record that meets the existin
 text-coverage floor may pass without repeating those words. Independent relevance,
 scope, trust, privacy, lifecycle, identifier and conflict checks are unchanged.
 
+### Explicit compound questions
+
+A question that asks several coordinated things in one sentence can dilute
+whole-question coverage below that floor, or let a cue for one clause veto a
+memory that answers another clause. For interrogative questions with two to four
+substantive clauses coordinated by commas or an interrogative "and how/what/
+which/..." conjunction, each clause is scored separately with conservative
+morphological normalization. That clause evidence may satisfy the
+direct-answer coverage floor, and a single clause's saved cue focus cannot veto
+the whole question. One leading slot is reserved for the strongest admissible
+memory for each clause before ordinary actionability ordering; every candidate
+still passes the same lifecycle, scope, reliability, trust, privacy, conflict,
+identifier, relevance, and token-budget gates. A question with unclear
+decomposition, fewer than two usable clauses, or more than four falls back to
+the unchanged whole-question path. This is bounded coordination handling, not
+general multi-intent understanding or proof that every requested clause is
+answered.
+
 The bounded paraphrase path reuses the existing local embedding model over at
 most 12 retrieved memories and 5 cues per memory. A matching explicit target
 requires question cosine at least `0.85`; an unclassified target still requires

@@ -1,0 +1,235 @@
+---
+status: RESEARCH — MARKETPLACE READINESS PROPOSAL; NOT IMPLEMENTED
+document_owner: Elefante founder and product owner
+target: Next Elefante release and DSH marketplace listing
+question: What does it take for Elefante's DSH memory plugin to be listed and competitive?
+audit_cutoff: 2026-12-25 16:35 EST
+---
+
+# DSH marketplace readiness: Elefante memory plugin
+
+> **Bottom line.** Listing is a tractable packaging-and-truth exercise, not a popularity contest: the registry has no star or download floor. Competition is harder. The top of the 722-plugin memory category is dominated by automatic recall and local-first storage, not by graph canvases or governance adjectives. Elefante's defensible wedge is **verified local project memory that shows its evidence, writes only on request, and can be corrected/rolled back** — but today that is a backend capability behind a two-tool adapter, not yet a proven marketplace product. The immediate work is P0: publish the unreleased backend fixes, ship and list the package, prove auto-recall end to end, remove two README overclaims, and make first-run activation visible.
+
+**Evidence basis.** Live catalog snapshot `/tmp/elefante-market-research/plugins.json` (`updated: 2026-12-25`); registry checkout at `b8ba80f` (2026-12-26 UTC); Elefante working tree `b5a40fa` on `fix/dsh-mcp-stream-errors`; running DSH `0.3.0-rc.4` (Runtime.getVersion). The working tree changed during the audit (16:26–16:33 EST): `packages/dsh-plugin` was copied from the workspace, `package.json`/README/locale were rewritten, a raster icon was added, and auto-recall tests were extended. Everything below is the **16:35 EST snapshot**; `packages/dsh-plugin` was still untracked. Re-check before submitting.
+
+## 1. Exact listing/submission bar
+
+The listing path is the curated **Awesome DSH Plugin** registry ([repo](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin), [live site](https://awesome-dsh-plugin.com)), whose README calls it a plugin-market index consumed by DSH Discover/dsh-market. These docs define no separate first-party DeepSeek submission process.
+
+| Gate | Exact official requirement | Our state at cutoff |
+|---|---|---|
+| PR artifact | Add **one file** at `data/plugins/<owner>__<repo>.yml`; that file is the submission; READMEs are generated, do not edit them. Max 3 entries per PR. ([contributing L9–L31, L194–L202](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L9-L31), [template](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/.github/pull_request_template.md)) | Not created. Expected file: `data/plugins/ElefanteAI__elefante--packages-dsh-plugin.yml`. |
+| Installability | Repo root **or subpackage** `package.json` declares `dsh.bundle` (with a `cordis.patch.yml`); `dsh.client` alone fails. Monorepo URL must point at the subdirectory. ([contributing L84–L107](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L84-L107)) | Passes in working tree: `packages/dsh-plugin/package.json` has `dsh.bundle.patch: ./cordis.patch.yml`. Package is untracked and absent from public `main`. |
+| Repo age / status / topic | Public GitHub repo at least **1 day old** (no commit-count floor), active, not archived; add the **`dsh-plugin`** topic. ([contributing L117–L127](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L117-L127)) | Age passes: repo created `2026-02-06`, public, `archived: false`. Topic is **missing** (API returned 17 topics, none `dsh-plugin`). `pushed_at` was `2026-12-21`; public `main` was `1c74b0f`. |
+| Entry content | `url`, `name`, `category`, `description.en`; `.zh` optional. For a subpackage: URL at `/tree/main/packages/dsh-plugin`, name `ElefanteAI/elefante#dsh-plugin`, category `memory`; filename must equal the slug. Description is one line, ends in a period, accurate, no superlatives. ([contributing L9–L35, L84–L90](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L9-L35); [slug rules](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/lib/entries.mjs)) | Draft below. Two README claims currently exceed the evidence (Section 3). |
+| Maintainer review | A human reads the repo: code does what the entry claims; category fits; real working code; not already duplicated (better-maintained wins); nothing alarming; PR touches only its entry; not a meta-package; dependencies point upstream. ([contributing L128–L150](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L128-L150)) | Not submitted. Listing is **not a security review**; CI green is only the precondition. |
+| Storefront tile | `icon` is **optional**: a GitHub-hosted **raster** (`png`, `jpg`, `jpeg`, `webp`), ideally square for ~96 px. SVG and third-party hosts are refused; omission falls back to owner avatar. ([contributing L234–L239](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L234-L239)) | `assets/icon-256.png` exists (256×256 RGBA) but is not in `package.json.files` and no entry points to it. `icon.svg` is not valid as entry `icon`. |
+| Screenshots | **Optional, recommended**: 1–8 images declared in `screenshots.json` beside `package.json` (subdir for monorepo), relative paths inside plugin dir, or GitHub-hosted https URLs. ([contributing L240–L278](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L240-L278)) | None yet. |
+| npm | **Optional** for listing; recommended for one-command install and download metrics. Package `repository` must point back to this repo; mapping is automatic; a hand-written `npm:` key is rejected. ([contributing L280–L289](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L280-L289)) | `elefante-dsh-memory@0.2.0` metadata now fits and the name was available (`registry.npmjs.org` HTTP 404 at 16:33). Not published. |
+| tarball | **Optional** unless source install is impossible; if used, a GitHub Release-hosted `.tgz` linked by `tarball:`. ([contributing L28–L31, L157–L173](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L157-L173)) | Not required: zero install dependencies, no native build, no build step. Source install is viable. |
+| Automated checks | Entry count ≤3; `dsh.bundle` in repo tree; repo age ≥1 day; not archived; not DSH itself; entry shape/filename/category/icon/tarball; awesome-lint and site build. ([check-submission.mjs](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/check-submission.mjs); [contributing L204–L212](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L204-L212)) | Topic/active-state is a contributor requirement, not something `check-submission.mjs` asserted. Never assume CI covers it. |
+| Disclosure | Registry displays read-only scanner facts (files, network, shell, credentials) and red lines; a failed scan is "not checked", never "clean". ([capabilities.mjs](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/lib/capabilities.mjs#L1-L17)) | Expect `network` disclosure for the localhost MCP client. |
+
+**Draft entry** (use only after the package and asset are pushed; keep YAML comments out of the real file):
+
+```yaml
+url: https://github.com/ElefanteAI/elefante/tree/main/packages/dsh-plugin
+name: ElefanteAI/elefante#dsh-plugin
+category: memory
+description:
+  en: Adds automatic read-only recall of governed project memory and explicit, verified memory writes to DeepSeek Harness through a local Elefante daemon.
+  zh: 通过本地 Elefante 守护进程，为 DeepSeek Harness 提供受治理项目记忆的自动只读召回和显式、经过验证的记忆写入。
+icon: https://raw.githubusercontent.com/ElefanteAI/elefante/main/packages/dsh-plugin/assets/icon-256.png
+```
+
+**Install-channel caveats from the docs.** npm is recommended because prebuilt installs skip `allowBuilds` approval, and download-sort lists only see npm-published entries. For a brand-new npm name, verify `dist-tags.latest` **and** that `dist.tarball` actually downloads; a mirror may serve an empty `0.0.0-stage` placeholder. `dsh plugin add <pkg>` also skips versions published in the last 24 h — pin `@0.2.x` for launch tests. ([contributing L108–L127, L280–L289](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md#L108-L127)) Source install from the monorepo follows the catalog's `github:owner/repo#path:/packages/...` form.
+
+## 2. What the memory category looks like
+
+**Scope and method.** 17,541 live entries; **722 are `category: memory`** (4.12%, 8th of 23 categories). 390 (54.0%) have 30-day npm download counts, all npm-linked; 332 (46.0%) are unknown, not zero. Window: 2026-11-25 to 2026-12-24. Stars are repository-level, not plugin-level. Feature frequencies below are keyword-coded from the 722 English snapshot descriptions (multi-label, approximate lower bounds — synonyms and omissions are real, and descriptions are not runtime tests). "What it does" is what the listing claims, not an independent product test. The category is broad: 112 entries (15.5%) mention persona/emotion/companion, and the top 20 includes a token-saving tool (#13) and a context compressor (#16). Also, 696/722 entries were added Oct–Dec 2026; 113 are monorepo subdirectory entries.
+
+| Distribution | 30-day npm downloads | Stars (repo-level) |
+|---|---:|---:|
+| Observed / missing | 390 / 332 | 717 / 5 |
+| Min / median | 151 / 1,477 | 0 / 1 |
+| p75 / p90 | 2,814 / 7,546 | 3 / 20 |
+| p95 / p99 | 13,164 / 51,125 | 76 / 1,282 |
+| Max | 243,693 | 76,277 |
+
+Concentration is extreme: the top 10 take **718,511 downloads = 42.3%** of the observed 1,699,255; the top 20 take 52.6%; the top decile (39 entries) takes 63.2%. Ranking cutoffs: **#10 = 23,711; #20 = 13,576; #25 = 10,486; #50 = 5,415**. Stars are even more skewed and misleading: 267 entries have zero, 34 have ≥100, 9 have ≥1,000, and the top 10 hold 94.6% of all stars — largely parent projects (Hindsight 76,277 stars with no 30-day download count; OpenViking 44,073 stars). Do not use stars as adoption proof for a DSH plugin.
+
+### Top 10 by downloads
+
+| # | Plugin | 30d dl | ★ | What it does, per snapshot description |
+|---:|---|---:|---:|---|
+| 1 | `dsh-mnemon` | 243,693 | 1,329 | Cross-agent local-first memory; runtime memory, searchable project docs, semantic recall, knowledge graph, sidebar UI. |
+| 2 | `Mebular#packages/dsh-plugin` | 145,899 | 565 | Cross-device/agent shared memory and task graph; attaches to Mebular app/runtime, panel installs runtime; 2 screenshots. |
+| 3 | `lingshu-skill` | 58,034 | 2 | Multi-agent skill: hippocampus/cortex memory, forgetting, dream consolidation, associative recall, persona/emotion, local web panel; conditional startup injector. |
+| 4 | `OpenViking#examples/dsh-memory-plugin` | 57,412 | 44,073 | Pre-step auto-recall and profile injection, session capture, URI guard, recall/write tools; requires OpenViking server. |
+| 5 | `memsearch#MemSearch` | 50,348 | 3,105 | Shared Markdown memory: automatic capture, pre-step context injection, search, memory-to-skill self-evolution via review panel. |
+| 6 | `dsh-macro-memory` | 43,094 | 6 | Eight tools plus one 1,235-character prompt block over a seven-layer SQLite store; self-reported hit@1 and latency benchmark. |
+| 7 | `dsh-auto-memory` | 34,805 | 138 | Claude-Code-style typed Markdown memory; `MEMORY.md` index auto-injected into system prompt, explicit write rules, dedupe/update, scopes, file locking. |
+| 8 | `dsh-plugin-memory` | 32,770 | 51 | LLM-Wiki + SOUL persona; session-start injection after first message, remember/recall/consolidate/forget, 3D graph/timeline/dashboard, pack/unpack migration. |
+| 9 | `dsh-fish-memory` | 28,745 | 576 | Per-session fading memory; evidence-score recall, injects a few entries into the system prompt each turn. |
+| 10 | `dsh-meow-memory` | 23,711 | 436 | Project-scoped seven-layer SQLite store; first-message injection plus per-message keyword hits, idle "dream" consolidation, multilingual prompts. |
+
+### Table stakes vs. differentiators
+
+"Top 10 manual" is an audit of the descriptions above; it is the more decision-relevant column. Counts across 722 are keyword-coded, so read them as approximate.
+
+| Feature | All 722 (keyword-coded) | Top 10 manual | Reading |
+|---|---:|---|---|
+| Automatic recall / prompt or context injection | 107 (14.8%) | **7 explicit**, plus #6's standing prompt block | The clearest table stake at the top. Auto-recall is now implemented in our working tree. |
+| Local-first or local Markdown/SQLite storage | 133 (18.4%) "local-first/offline" wording | **7/10** local files or local-first; #2/#4 need an external runtime | The dominant architecture. External-daemon plugins must compensate with distribution or much easier setup. |
+| Semantic / hybrid / lexical retrieval | 207 (28.7%) | — | Common capability; not a differentiator by itself. |
+| Decay, dreaming, consolidation, forgetting | 223 (30.9%) | 4/10 explicit | Crowded sophistication signal; not required to reach the top (#7 has none explicit). |
+| Memory UI (sidebar/panel/dashboard/viewer) | 188 (26.0%) | **5/10** | Helps, but half the top 10 describe no UI. Not a P0 prerequisite. |
+| Knowledge or memory graph | 26 (3.6%) | **2/10** (#1, #8) | Niche. #2's task graph is not memory graph. Do not fund this as a wedge. |
+| Automatic capture / passive capture | 29 strict (4.0%); 71 broad "capture/extract" wording (9.8%) | **2/10** explicit (#4 session capture, #5 automatic capture) | Not table stakes for top-10 reach; expensive to build and easy to describe loosely. |
+| Provenance / verification / audit / citation | 114 (15.8%) | **0/10** explicit | Crowded language, absent from the leaders' claims. Whitespace for evidence, not for adjectives. |
+| Rollback / undo / correction / versioning | 59 (8.2%) | **0/10** explicit | Sparse claim; complements provenance. Elefante core has real machinery here. |
+| Human approval / review gate for writes | 26 (3.6%) | **0/10** explicit | Differentiating, but niche; keep writes explicit rather than building a review console first. |
+| Any trust-language claim (union of above, incl. review) | 174 (24.1%); observed n=96, median dl 1,619, p75 3,019 | — | One in four already claims governance. Claims are table stakes; demonstrated receipts are not. |
+| Import/export/backup/portable | 86 (11.9%) | 1/10 explicit (#8 pack/unpack) | P1 platform feature, not a listing prerequisite. |
+| Cross-agent / shared / team | 26 (3.6%) | 2/10 (#1 cross-agent, #2 cross-device) | Real differentiator, but tied to external distribution/runtime. P1. |
+| Screenshots declared or extracted | 98 (13.6%) | 1/10 (#2); 4/20 in top 20 | Not a top-download driver. Still cheap evidence on the detail page. |
+| npm-linked | 391 (54.2%) | **10/10** | Needed for the download sorting and one-command install users expect. |
+
+### High-trust competitors and the estimated bar
+
+"High-trust" here means explicit governance/verification claims, not an audit. Dedicated trust-first peers sit below the top 10 but above the category median:
+
+| Plugin | 30d dl | ★ | Claimed trust/governance surface |
+|---|---:|---:|---|
+| `StrataGate-AgentMemory` (#11) | 23,198 | 125 | "Memory ledger you can verify"; auto daily notes; layered condensation with originals reopenable; source-traceable decisions; import from other AIs; 4 screenshots. |
+| `mneme#dsh-mneme` (#20) | 13,576 | 281 | Auto-dream consolidation, conflicting memories frozen for review, replayable audit trail, four-way recall incl. entity graph, panel, 12 tools, MCP/API/CLI. |
+| `dsh-memento` (#22) | 11,894 | 148 | Approval-gated, bounded, auditable memory; frozen snapshot injection; protocol v1 + distributable conformance suite. |
+| `dsh-selfnote` (#26) | 10,442 | 1 | Traceable fact IDs, retire/clear, candidates never auto-approved, conflicts side by side, heartbeat/diagnostics, export/import. |
+| `QuoteMem` (#29) | 9,436 | 50 | Keeps exact source words with every memory; history/provenance, two-step forget, MCP server, health check. |
+| `OpenViking` (#4) | 57,412 | 44,073 | Not a governance proof, but the high-trust benchmark for upstream distribution: 44k-star project, server-backed auto-recall/capture. |
+
+**Estimated download bar (observed, not a forecast).** Listing has no download minimum. For storefront visibility, top quartile starts at **~2.8k/30d**, top decile at **~7.5k**, top 25 at **~10.5k**, and top 10 at **~23.7k**. Trust-first peers cluster at **9.4k–23.2k**; below ~3k an entrant is outside the top quartile. The 1.5k median is typicality, not a target. Downloads are a noisy proxy (other-host consumers, CI/mirrors, re-downloads); none of these numbers are DSH installs or users.
+
+## 3. Gap audit against the bar
+
+**What already exists at cutoff (not zero):** `dsh.bundle` and patch; renamed non-private `elefante-dsh-memory@0.2.0` with repository/license/author metadata; a 256×256 PNG tile; working-tree auto-recall (default on; 1,800 ms per-request timeout; 1,000 input chars; fail-open; delimiter escaping); two focused tools; raw-tool hiding; 9 `node:test` cases, including auto-recall; README/locale rewritten to describe auto-recall and limits; package LICENSE; git commit `b5a40fa` with two backend fixes on the branch.
+
+**Effort scale:** S ≤ 0.5 day, M = 1–3 days, L = 4–10 days (one engineer, rough).
+
+| # | Gap | Evidence at cutoff | Severity | Effort |
+|---:|---|---|---|---|
+| 1 | **Not public, not published** | `git status` = `?? packages/`; public `origin/main` (`1c74b0f`) has no `packages/dsh-plugin`; npm name 404; no registry entry; no `dsh-plugin` topic. | Blocker | S–M |
+| 2 | **Backend fixes are unreleased** | `git describe` = `v2.18.1-3-gb5a40fa`; `b5a40fa` is unpushed and absent from tag `v2.18.1`; `CHANGELOG.md` lists both fixes under `[Unreleased]`. README lines 46 and 101 advertise `v2.18.1 or later`, but public v2.18.1 lacks the compound-Recall selection fix (and the MCP GET-stream fix). | Blocker for real installs | M |
+| 3 | **README overclaims recall proof** | README lines 21–22 say verified Remember "verifies recall from a fresh session." Backend `_verified_remember_service` re-runs scoped Recall in-process (`search_memories` + context compile), checks selected IDs/conflicts and compensates on failure; docs call this "proves scoped Recall," not a fresh session. Unit test asserts only search→add and mocked `VERIFIED_COMPLETE`. | High — accuracy gate | S |
+| 4 | **Auto-recall timeout is per request, not whole lookup** | `index.js` gives `autoClient` a 1,800 ms `timeoutMs`; `mcp-client.js` line 59 applies `AbortSignal.timeout(this.timeoutMs)` to each POST. A cold lookup can chain initialize + initialized notification + tools/call, so total added latency can exceed the README's "1,800 ms timeout." No overall deadline or worst-case latency test. | High — latency claim + UX | S |
+| 5 | **Onboarding is daemon-first and failure is silent** | Requires a separately running Elefante daemon and a Home-registered workspace. Auto-recall returns the original step on `blocked`, `no_match`, daemon-down, or timeout; only exceptions log one warning. No status/health tool or visible first-run hint in DSH; install section shows only a local absolute path. | High — activation | M–L |
+| 6 | **No real-DSH, clean-install, or external evidence** | Tests use a temporary loopback mock and fake context; no plugin CI job (`.github/workflows/quality.yml` runs Python tests only); no clean-profile install log, real DSH trace, relevance/latency/token measurement, or non-team tester. | High — trust wedge | M |
+| 7 | **Storefront/detail assets incomplete** | Raster tile exists but not linked or included in `package.json.files`; no `screenshots.json`; root README does not mention DSH or the plugin. `icon.svg` is valid for DSH itself but not as registry `icon`. | Medium — conversion | S |
+| 8 | **Governance is Home-only, not in the DSH product** | Plugin exposes two tools + auto-recall. No user-visible recall receipt, correction/rollback, backup, export/import, Team Sync, or UI in DSH; README tells users to go to Elefante Home for all of it. Fine for a narrow adapter; insufficient for a broad "governed platform" claim. | Medium for wedge; High for platform positioning | L to build; M to surface/link |
+| 9 | **No proof of safety against injected memory** | Auto-recall wraps memory as evidence and escapes `</elefante-memory>`, but there is no red-team/eval of stored prompt injection, cross-project leakage, or fork/resume reconstruction. Session/log durability of the synthetic message is only asserted against a fake context. | Medium | S–M |
+| 10 | **License / compatibility friction** | BSL 1.1 with Competitive Offering restriction and 2029 change date: source-available, not OSI open source. Not a listing blocker, but an adoption and contributor friction to state plainly. Engines pin `^0.3.0-rc.4`; only that runtime was observed; raw hiding relies on `agent.ctx.tools.restrict` and silently returns without it. | Medium (business); Low–Medium (technical) | Decision; S–M |
+
+The blunt read: the concept is not missing and the code is not trivial, but **none of the marketplace-facing proof exists yet**. Shipping the package without items 1–4 would be premature; expecting trust-first differentiation without items 5–7 would be wishful.
+
+## 4. Recommended narrow positioning
+
+**Position now (P0):**
+> **Verified local project memory for DSH: it recalls the relevant evidence automatically, writes only when you ask, and proves every save.**
+
+This is a wedge, not a platform claim. It fights on three things the top 10 mostly do not show together: (1) automatic recall of *governed* evidence with type/source/verified/selection labels and conflict warnings; (2) no silent memory writes — search-first, explicit user request, overlap handling, verified terminal status, rollback on failed postconditions; (3) workspace-scoped and local by construction, with a bounded first-1,000-char query and bounded context, not a history dump. Elefante's Recall payload already begins to carry this proof ([tools docs](https://github.com/ElefanteAI/elefante/blob/main/docs/reference/tools.md)); the plugin and evidence pack must make it visible.
+
+**Do not lead with "portable / cross-host / team" yet.** Those are real Elefante-core assets — portable JSON export/import and signed scope-bound Team Sync bundles ([rollback docs](https://github.com/ElefanteAI/elefante/blob/main/docs/how-to/rollback.md), [product map](https://github.com/ElefanteAI/elefante/blob/main/docs/README.md)) — but the DSH plugin does not surface or test them. Lead with cross-host/portable only after P1 proves: write in DSH, recall elsewhere (and reverse), export/import, and rollback. Until then "cross-host" is a roadmap claim that invites the exact accuracy objection that bounces entries.
+
+**Do not chase the leaders' arms race.** No auto-capture, embeddings stack, graph canvas, companion/persona system, or second dashboard in P0. None of those is a feature of most top-10 descriptions, and Elefante already has a maintenance dashboard/backup/rollback. Reuse Home; spend the differentiation budget on receipts, corrections, and reproducible proof. If auto-capture is ever added, make it opt-in and human-approved; silent capture would contradict the brand.
+
+**Who this is for:** developers/teams already using Elefante or willing to run a local daemon who need project decisions, constraints, preferences, and lessons to survive sessions and be auditable. That is narrower than "every DSH user." The go-to-market must respect that: solve daemon onboarding first, or the plugin silently does nothing.
+
+## 5. Prioritized next steps
+
+### P0 — be listable and prove the wedge (do these before broad marketing)
+
+**P0.1 Release and list the real artifact** — owner: release + plugin; S–M.
+- Land the plugin, icon asset, and `b5a40fa` backend fixes; cut/push a tagged Elefante release with the fixes, bump version/CHANGELOG, and update README to the **actual released** minimum. Add `dsh-plugin` topic and a short root-README DSH section.
+- Publish `elefante-dsh-memory@0.2.x` to npm (re-check name availability), include `assets/icon-256.png` in `files`, verify `dist-tags.latest`, `dist.tarball`, and repository link; submit the one-file registry PR.
+- **Acceptance:** release tag visible on GitHub includes `b5a40fa`; `packages/dsh-plugin` present on public `main`; topic present; npm tarball downloads; pinned `dsh plugin --profile <clean> add elefante-dsh-memory@0.2.x` and the public GitHub-path install both exit 0 with no `allowBuilds` step and load the plugin; registry gate passes with one entry; default unpinned install resolves the right version after 24 h.
+
+**P0.2 Harden and prove auto-recall end to end** — owner: plugin; S–M.
+- Wrap the whole auto-recall lookup in a single end-to-end deadline (≤ configured timeout, default 1,800 ms) so initialize/notify/tool cannot serially exceed it; test slow initialize, slow tools/call, abort, and unavailable daemon. Correct the timeout wording in README/locale.
+- Run a clean-profile matrix against the **released** daemon and DSH 0.3.0-rc.4: relevant first message; follow-up needing memory; `no_match`; unregistered workspace; daemon stopped; `autoRecall:false`; raw-tool hiding; resumed/forked session. Inspect the durable session log and actual prompt/trace to confirm the injected `elefante-memory` evidence is recorded and reconstructed, not just accepted by a mock.
+- Replace "verifies recall from a fresh session" with the exact backend behavior (scoped Recall proof + compensation), or build a fresh-session proof and test it.
+- **Acceptance:** 8/8 scenarios pass; 0 user steps blocked or errored by recall; unhealthy-daemon pre-step delay ≤1,800 ms in the worst case; warm-healthy added latency published (target p50 <250 ms, p95 ≤500 ms over 30 calls); no write calls during auto-recall; 20-case eval (10 target, 10 negative) delivers expected evidence in ≥8/10 targets, injects nothing on no_match/negative controls, stays within the backend cap, and reports failures; CI runs the tests.
+
+**P0.3 Make first-run activation visible** — owner: plugin + docs; M.
+- Add a tiny status/doctor surface (tool or command) showing: daemon reachable + version, workspace registration/active project, auto-recall setting, last recall outcome/skip reason. On session start or first skipped recall, show one non-blocking, actionable diagnostic for daemon-down/unregistered workspace (do not spam; cap at one hint per cause per session). Document the shortest honest install path for daemon + registration + plugin, with public commands, not absolute local paths.
+- **Acceptance:** in 3 clean-profile runs, a new user can install/register and see a first auto-recalled evidence block; median time from plugin install to first auto-recall ≤5 min once daemon is installed (≤10 min including daemon on macOS); daemon-down and unregistered-workspace cases each name the cause and next step within one step; no setup hint repeats more than once per session.
+
+**P0.4 Ship the evidence pack and storefront assets** — owner: product/DevRel; S–M.
+- Add 4–5 real screenshots via `screenshots.json` beside `package.json`: (1) DSH turn with auto-recalled evidence/provenance, (2) diagnostic for failed activation, (3) verified remember receipt including `memory_id`/status, (4) Home provenance/correction or rollback evidence, (5) optional overlap plan. Use real released builds, no mock UI; check 96 px icon legibility.
+- Publish a reproducible evidence bundle: commit/tag/version matrix, test log, clean-profile install log, prompt/session evidence, SHA-256 of the tarball, measured latency/token overhead, known limits. Recruit **2 external DSH users** outside the team to install and reproduce unassisted; record failures, not just successes.
+- **Acceptance:** all 4–5 images load from `raw.githubusercontent.com` (1–8 allowed); CI green; 2 external testers complete install + first recall (at most one may require a documented docs/product fix, with before/after recorded); README's Limits states what is not proven. Claim no task-value improvement at P0.
+
+### P1 — turn the wedge into an inspectable, reversible, portable product
+
+**P1.1 Recall receipt / evidence inspector** (M). Surface the last recall(s) in DSH, or via a status command, with evidence count, type/source/verified labels, conflict warnings, skip reason, and what was transmitted. **Acceptance:** a user can inspect the last auto-recall in ≤2 steps; recorded fields reconstruct what the model saw across resume/fork; no additional conversation history is sent; receipt contains no secrets or raw prompt beyond the bounded payload.
+
+**P1.2 Explicit correction and rollback loop** (M–L). Expose verified correct/replace/archive/restore (or deep-link each record into Home's guided flow) and allow more than `keep_both`/`cancel` for overlaps. **Acceptance:** a 5-operation drill (correct, supersede, archive, restore, failed-remember rollback) returns terminal verified status with receipts; injected failure or rejected postcondition leaves zero partial records; each action takes ≤2 user actions from the receipt; project isolation is never bypassed.
+
+**P1.3 Portable export/import and team bundles** (M). Surface or document the existing portable JSON export/import and signed scope-bound Team Sync path; add verification tests and a DSH walkthrough. **Acceptance:** export 20 memories from profile A, import into fresh profile B; 20/20 IDs and metadata preserved and all 20 recallable (vector regeneration noted); out-of-scope data count 0; tampered/out-of-scope Team Sync bundle rejected; two workspaces share only allowlisted memories; graph/relationship boundary is stated truthfully (portable JSON does not restore graph).
+
+**P1.4 Home-first UI integration** (M). Keep Home as the dashboard for graph, health, backups, and corrections; add deep links from DSH receipts to the relevant record. Build a DSH sidebar only if user tests show the browser hop blocks use. **Acceptance:** one click from receipt to the relevant Home record; no duplicate storage; accessibility/theme check passes; screenshots updated.
+
+**P1.5 Outcomes and independent replication** (M). Pre-register a small evaluation on 20–30 real coding tasks with recurring project constraints (memory-on vs. no-memory or plain AGENTS.md), measuring correct reuse of prior decisions, repeated-explanation/rework reduction, latency, tokens, and failure modes. **Acceptance:** public protocol + held-out tasks + all results; an independent tester reproduces the direction; no "measured task value" marketing until reproduced. Independent replication and prompt-injection testing/remediation belong here.
+
+### P2 — ecosystem leverage, not feature sprawl
+
+- **Cross-host proof and receipt standard:** demonstrate DSH→another Elefante host→DSH memory round-trips with provenance/scope intact; publish sample receipts and conformance tests; get at least 2 independent host integrations or external users to consume them. Acceptance: 3-host round-trip, 0 scope leaks, all writes/exports/rollbacks auditable.
+- **Team/org operations:** 2+ external teams using Team Sync/allowlisted export with rollback drills; retention/support policy documented; no cloud dependency introduced silently.
+- **Distribution outcomes (targets, not promises):** 90 days post-launch ≥2.8k 30-day npm downloads (top quartile); 6 months ≥7.5k (top decile); a credible trust position approaches ≥10k, where governance peers sit. Keep the listing maintained and respond to breakage; do not buy download numbers.
+
+### What is not yet proven
+
+- **Listing/publishing:** not listed, not on public `main`, no tag containing the fixes, not on npm, no `dsh-plugin` topic.
+- **Installability:** no clean-profile install of a public artifact was observed; only a local profile link and mock-based tests exist.
+- **Auto-recall correctness:** no real-DSH E2E, no durable-session/prompt inspection, no total-deadline guarantee, no measured latency or relevance; "fresh-session" recall proof is not what the backend currently implements.
+- **Onboarding:** no evidence a non-team user can reach first recall; silent no-op on daemon/registration problems.
+- **Governance/portability:** no in-DSH receipt, rollback, export/import, Team Sync, or cross-host test; these are backend/Home capabilities today, not marketplace features.
+- **Outcome claims:** no task-value, token-savings, independent replication, external user, or security/prompt-injection audit. Registry listing would not change that.
+- **Market inferences:** 722-entry statistics are descriptive, description-keyword-coded, and from one 2026-12-25 snapshot; downloads are npm events, not users; top-10 behavior is claimed in copy, not independently tested. No revenue, retention, or conversion data exist.
+
+## 6. Post-audit verification
+
+The cutoff above is preserved. These changes landed or were verified after it:
+
+- **Live automatic recall now proven in DSH.** Read-only Recall found the three
+  relevant lessons for the standalone engineering question. The first live
+  delegated prompt produced `no_match` because DSH's relay prefix and
+  result-delivery footer diluted the query. The plugin now removes those two
+  wrapper blocks before Recall. A fresh live DSH subagent session
+  (`404bc442-f8dc-41d0-b345-c411a4275e5c`) recorded one injected user-role
+  message with `source.kind="elefante-memory"`, `form="recall"`, the evidence
+  warning, and the three expected evidence entries. This verifies DSH-side
+  delivery and logging for a delegated agent prompt, not a human-authored turn
+  or task-quality lift.
+- **End-to-end deadline added.** One `AbortSignal` deadline now covers
+  initialization and the auto-recall call, layered over the configured
+  per-request timeout. A stalled-initialize test returned the original step
+  unchanged in 254 ms under a 250 ms configuration and logged one warning.
+  Plugin tests: 10/10 pass.
+- **Clean-profile package lifecycle verified.** Using the DSH CLI and bundled
+  pnpm in an isolated `DSH_HOME`, the packed `.tgz` installed as
+  `elefante-dsh-memory@0.2.0`, upgraded to a synthetic `0.2.1` tarball, and
+  removed cleanly: dependency, node_modules entry, and lockfile references
+  disappeared and only `@deepseek-ai/dsh-base` remained in bundle selection.
+- **Live profile migrated.** The desktop profile now links
+  `elefante-dsh-memory` to `packages/dsh-plugin`; `plugin_manager` reported
+  `application="applied"`. A fresh DSH agent saw exactly the two Elefante tools
+  and no raw `mcp__elefante__*` tools.
+- **README accuracy corrected.** "Fresh-session" Recall verification is replaced
+  with the backend's actual scoped-Recall postcondition plus rollback on failure;
+  auto-recall timeout now describes the enforced end-to-end deadline. The
+  plugin README states that the published v2.18.1 runtime predates the two
+  backend fixes on `main`.
+- **Still not done:** public push/release tag, npm publication, `dsh-plugin`
+  topic, registry entry/PR, screenshots, external tester evidence, first-run
+  activation diagnostics, and any task-value proof. Download estimates above are
+  descriptive targets, not forecasts.

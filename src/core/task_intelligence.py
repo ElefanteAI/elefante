@@ -169,6 +169,8 @@ class TaskBriefCompiler:
     MIN_GOVERNING_DIRECTIVE_SEMANTIC = 0.85
     MIN_RECALL_CUE_SIMILARITY = 0.93
     MIN_FOCUSED_CUE_SIMILARITY = 0.85
+    _MAX_QUERY_INTENTS = 4
+    _MIN_INTENT_TERMS = 3
     _VALIDATION_MARKERS = (
         "acceptance",
         "assert",
@@ -414,6 +416,7 @@ class TaskBriefCompiler:
                 continue
             eligible.append(item)
 
+        eligible = self._prioritize_query_intents(request, eligible)
         if mandatory_governance_failures:
             return self._blocked_v2_brief(
                 request,
@@ -649,6 +652,169 @@ class TaskBriefCompiler:
             governance_warnings=[warning],
         )
 
+    @staticmethod
+    def _intent_stem(term: str) -> str:
+        """Conservative stem for splitting a compound question into tasks.
+
+        This is intentionally used only for multi-intent coverage. The normal
+        lexical signals retain their existing canonical terms and contract.
+        """
+        if len(term) > 5 and term.endswith("ly"):
+            term = term[:-2]
+        if len(term) > 6 and term.endswith("tion"):
+            term = term[:-3]
+        elif len(term) > 6 and term.endswith("sion"):
+            term = term[:-3]
+        elif len(term) > 6 and term.endswith("ment"):
+            term = term[:-4]
+        elif len(term) > 5 and term.endswith("ing"):
+            term = term[:-3]
+        elif len(term) > 5 and term.endswith("ied"):
+            term = term[:-3] + "y"
+        elif len(term) > 4 and term.endswith("ed"):
+            term = term[:-2]
+        if len(term) > 4 and term.endswith("e"):
+            term = term[:-1]
+        return term
+
+    @classmethod
+    def _intent_term_counts(cls, value: str) -> Counter[str]:
+        counts: Counter[str] = Counter()
+        for term, count in cls._canonical_term_counts(value).items():
+            counts[cls._intent_stem(term)] += count
+        return counts
+
+    @classmethod
+    def _split_query_intents(cls, task: str) -> list[str]:
+        """Split an explicit compound question into independently answerable asks.
+
+        Only interrogative questions with coordinated substantive clauses are
+        split. Missing, malformed, or very large decompositions fall back to
+        the unchanged whole-question path.
+        """
+        text = " ".join(task.strip().split())
+        if not re.match(
+            r"^(?:how|what|which|why|when|where|who|should|can|could|would)\b",
+            text,
+            re.IGNORECASE,
+        ):
+            return []
+        clear_coordination = re.search(
+            r"(?:,\s*)?\b(?:and|then)\s+"
+            r"(?:how|what|which|why|when|where|who|should|can|could|would)\b",
+            text,
+            re.IGNORECASE,
+        )
+        if text.count(",") < 2 and ";" not in text and not clear_coordination:
+            return []
+        if not re.search(r"(?:;|\band\b)", text, re.IGNORECASE):
+            return []
+        pieces = re.split(
+            r"\s*;\s*|\s*,\s*(?:and\s+|then\s+)?"
+            r"|\s+(?:and|then)\s+"
+            r"(?=(?:how|what|which|why|when|where|who|should|can|could|would)\b)",
+            text,
+            flags=re.IGNORECASE,
+        )
+        intents: list[str] = []
+        for piece in pieces:
+            cleaned = re.sub(
+                r"^(?:and|then)\s+", "", piece.strip(), flags=re.IGNORECASE,
+            ).strip(" ,;")
+            if len(cls._intent_term_counts(cleaned)) < cls._MIN_INTENT_TERMS:
+                return []
+            intents.append(cleaned)
+        if not 2 <= len(intents) <= cls._MAX_QUERY_INTENTS:
+            return []
+        return intents
+
+    @classmethod
+    def _request_intents(cls, request: TaskBriefRequest) -> list[str]:
+        if request.success_criteria:
+            return []
+        return cls._split_query_intents(request.task)
+
+    def _intent_coverages(
+        self,
+        *,
+        text: str,
+        intent_term_sets: Sequence[set[str]],
+    ) -> tuple[list[float], list[int], int | None, float, int]:
+        """Compare one candidate with every independent ask in the question."""
+        evidence = set(self._intent_term_counts(text))
+        coverages: list[float] = []
+        matches: list[int] = []
+        for terms in intent_term_sets:
+            matched = len(terms & evidence)
+            matches.append(matched)
+            coverages.append(matched / len(terms) if terms else 0.0)
+        if not coverages:
+            return coverages, matches, None, 0.0, 0
+        best = max(
+            range(len(coverages)),
+            key=lambda index: (coverages[index], matches[index], -index),
+        )
+        return coverages, matches, best, coverages[best], matches[best]
+
+    def _prioritize_query_intents(
+        self,
+        request: TaskBriefRequest,
+        items: Sequence[_RankedEvidence],
+    ) -> list[_RankedEvidence]:
+        """Reserve the leading optional slots for distinct explicit asks.
+
+        Evergreen guidance answers remain in the normal actionability order.
+        A compound question otherwise lets one strongly worded clause spend the
+        entire small evidence budget and hide the answer to another clause.
+        """
+        intents = self._request_intents(request)
+        if len(intents) < 2 or len(items) < 2:
+            return list(items)
+        mandatory = [item for item in items if item.mandatory]
+        used = {str(item.result.memory.id) for item in mandatory}
+        prioritized: list[_RankedEvidence] = list(mandatory)
+        for index in range(len(intents)):
+            choices = []
+            for item in items:
+                memory_id = str(item.result.memory.id)
+                signals = item.retrieval_signals or {}
+                coverages = signals.get("intent_coverages") or []
+                matches = signals.get("intent_matched_terms") or []
+                term_counts = signals.get("query_intent_terms") or []
+                if (
+                    memory_id in used
+                    or index >= len(coverages)
+                    or index >= len(matches)
+                    or index >= len(term_counts)
+                ):
+                    continue
+                coverage = float(coverages[index])
+                if coverage < self.MIN_ROLE_ANCHOR_COVERAGE:
+                    continue
+                minimum_matches = min(2, int(term_counts[index]))
+                if int(matches[index]) < minimum_matches:
+                    continue
+                choices.append((coverage, item))
+            if not choices:
+                continue
+            best = max(
+                choices,
+                key=lambda pair: (
+                    pair[0],
+                    float((pair[1].retrieval_signals or {}).get(
+                        "intent_matched_terms", [0],
+                    )[index]),
+                    pair[1].actionability_score,
+                ),
+            )[1]
+            prioritized.append(best)
+            used.add(str(best.result.memory.id))
+        prioritized.extend(
+            item for item in items
+            if str(item.result.memory.id) not in used
+        )
+        return prioritized
+
     def _rank_candidates_v2(
         self,
         request: TaskBriefRequest,
@@ -674,6 +840,11 @@ class TaskBriefCompiler:
         }
         anchor_terms = {term for term, count in query_counts.items() if count >= 2}
         query_intent = CognitiveRetriever.infer_intent(query_text)
+        intent_queries = self._request_intents(request)
+        intent_term_sets = [
+            set(self._intent_term_counts(intent)) for intent in intent_queries
+        ]
+        intent_term_counts = [len(terms) for terms in intent_term_sets]
         for result in candidates:
             memory = result.memory
             memory_id = str(memory.id)
@@ -683,6 +854,23 @@ class TaskBriefCompiler:
             path_terms = self._canonical_terms(memory.metadata.file_path or "")
             custom = memory.metadata.custom_metadata or {}
             symbol_terms = self._canonical_terms(str(custom.get("symbol", "")))
+            (
+                intent_coverages,
+                intent_matches,
+                best_intent,
+                best_intent_coverage,
+                best_intent_matches,
+            ) = self._intent_coverages(
+                text=" ".join(
+                    [
+                        memory.content,
+                        memory.metadata.summary or "",
+                        memory.metadata.file_path or "",
+                        str(custom.get("symbol", "")),
+                    ]
+                ),
+                intent_term_sets=intent_term_sets,
+            )
             lexical = self._overlap(query_terms, content_terms)
             path = self._location_overlap(query_terms, path_terms)
             symbol = self._location_overlap(query_terms, symbol_terms)
@@ -751,6 +939,11 @@ class TaskBriefCompiler:
                 )
             )
             actionability = min(1.0, max(raw_actionability, recall_cue_similarity))
+            effective_matched_terms = max(len(matched_terms), best_intent_matches)
+            effective_coverage = max(
+                len(matched_terms) / len(query_terms) if query_terms else 0.0,
+                best_intent_coverage,
+            )
             signals = {
                 "semantic": round(semantic, 6),
                 "lexical": round(lexical, 6),
@@ -776,11 +969,21 @@ class TaskBriefCompiler:
                 "recall_cue_similarity": recall_cue_similarity,
                 "recall_cue_focus": cue_focus,
                 "recall_focus_similarity": float(result.recall_focus_similarity or 0.0),
+                "query_intent_count": len(intent_term_sets),
+                "query_intent_terms": intent_term_counts,
+                "query_intent_index": best_intent,
+                "intent_coverages": [
+                    round(value, 6) for value in intent_coverages
+                ],
+                "intent_matched_terms": intent_matches,
+                "intent_lexical": round(best_intent_coverage, 6),
+                "effective_matched_terms": effective_matched_terms,
+                "effective_query_coverage": round(effective_coverage, 6),
             }
             signals["direct_answer"] = float(
                 semantic >= 0.78
-                and len(matched_terms) >= minimum_text_matches
-                and float(signals["query_coverage"]) >= 0.25
+                and effective_matched_terms >= minimum_text_matches
+                and effective_coverage >= 0.25
                 and (not query_identifiers or bool(matched_identifiers))
             )
             # A saved example question is not an exhaustive content boundary.
@@ -867,11 +1070,21 @@ class TaskBriefCompiler:
         governing_directive = (
             float(signals.get("governing_directive", 0.0)) > 0.0
         )
+        multi_intent = int(signals.get("query_intent_count", 0)) >= 2
+        effective_matched_terms = int(
+            signals.get("effective_matched_terms", signals.get("matched_terms", 0))
+        )
+        effective_coverage = float(
+            signals.get("effective_query_coverage", signals.get("query_coverage", 0.0))
+        )
         # Topic overlap cannot override a known mismatch between the fact
         # requested and the questions this memory was saved to support.
         # Structural and explicit governing evidence retain their own paths.
+        # A compound question has several requested targets at once; one saved
+        # cue focus cannot veto an independently matched clause.
         if (
-            (
+            not multi_intent
+            and (
                 signals.get("recall_cue_focus") == "different"
                 or (
                     signals.get("recall_cue_focus") == "choice"
@@ -911,7 +1124,7 @@ class TaskBriefCompiler:
                 signals.get("query_identifiers", 0)
             )
         if (
-            int(signals.get("matched_terms", 0)) < minimum_matches
+            effective_matched_terms < minimum_matches
             and float(signals.get("dependency", 0.0)) == 0.0
             and not strong_location_match
             and not governing_directive
@@ -921,6 +1134,7 @@ class TaskBriefCompiler:
             (
                 float(signals.get("semantic", 0.0)) >= 0.55,
                 float(signals.get("lexical", 0.0)) > 0.0,
+                float(signals.get("intent_lexical", 0.0)) > 0.0,
                 float(signals.get("path", 0.0)) > 0.0,
                 float(signals.get("symbol", 0.0)) > 0.0,
                 float(signals.get("dependency", 0.0)) > 0.0,
@@ -935,9 +1149,8 @@ class TaskBriefCompiler:
         }
         role_text_anchor = (
             decision_bearing_role
-            and int(signals.get("matched_terms", 0)) >= minimum_matches
-            and float(signals.get("query_coverage", 0.0))
-            >= self.MIN_ROLE_ANCHOR_COVERAGE
+            and effective_matched_terms >= minimum_matches
+            and effective_coverage >= self.MIN_ROLE_ANCHOR_COVERAGE
         )
         # Repeated words are useful for disambiguating generic context, not
         # mandatory answer tokens. Preserve independently qualified answers
