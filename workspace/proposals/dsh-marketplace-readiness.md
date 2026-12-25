@@ -233,3 +233,30 @@ The cutoff above is preserved. These changes landed or were verified after it:
   topic, registry entry/PR, screenshots, external tester evidence, first-run
   activation diagnostics, and any task-value proof. Download estimates above are
   descriptive targets, not forecasts.
+
+### Publication state after verification
+
+- **Public source merged:** PR #65 merged to `main` at
+  `1551959a546067f9d67b43281a7ae5979bc8137a`; the public repository now has the
+  `dsh-plugin` topic and serves `packages/dsh-plugin/package.json` and the
+  raster icon from `main`.
+- **Release tarball published:** tag/release `dsh-plugin-v0.2.0` carries
+  `elefante-dsh-memory-0.2.0.tgz`, SHA-256
+  `1e51d1e6eac88718aca9c24b812dc0af0041155e2308c38582b3b76d9e8dc0ae`.
+  Downloading that public URL and installing it into another clean, isolated
+  DSH profile succeeded (`0.2.0`, bundle selected, 1.2 s install); removal left
+  no package. No npm publication exists.
+- **Marketplace listing submitted:** fork branch commit `b610f7ee` in
+  [awesome-dsh-plugin/awesome-dsh-plugin#26669](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26669)
+  adds only `data/plugins/ElefanteAI__elefante--packages-dsh-plugin.yml`.
+  The official registry check completed **success**, and GitHub reports
+  `mergeStateStatus: CLEAN`. It is open awaiting maintainer review/merge; it is
+  **not listed yet**.
+- **CI note on Elefante PR #65:** Python tests, dashboard, and Ubuntu build
+  passed. The dependency-audit checks and macOS client build failed only on
+  external Pillow 13.0.0 CVE-2026-137940, with no patched Pillow release on
+  PyPI at the time. The finding is tracked in Elefante issue #66; CI is not
+  all-green and this was not silently waived.
+- **Remaining after submission:** maintainer merge and catalog publication,
+  screenshots, npm distribution, first-run diagnostics in DSH, independent
+  external usage/retention/task-value evidence, and broader P1/P2 roadmap work.
