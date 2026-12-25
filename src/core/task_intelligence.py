@@ -660,10 +660,11 @@ class TaskBriefCompiler:
 
     @staticmethod
     def _intent_stem(term: str) -> str:
-        """Conservative stem for splitting a compound question into tasks.
+        """Conservative stem for compound tasks and inflection-only recall.
 
-        This is intentionally used only for multi-intent coverage. The normal
-        lexical signals retain their existing canonical terms and contract.
+        Used for multi-intent coverage and, on a separate signal, as a bounded
+        inflection overlap for direct-answer qualification and ranking. The
+        normal lexical/actionability signals retain their canonical terms.
         """
         if len(term) > 5 and term.endswith("ly"):
             term = term[:-2]
@@ -836,6 +837,9 @@ class TaskBriefCompiler:
         )
         query_counts = self._canonical_term_counts(lexical_query)
         query_terms = set(query_counts)
+        query_inflection_stems = {
+            self._intent_stem(term) for term in query_terms
+        }
         mechanism = re.search(
             r"\bhow\s+(?:do|does|did)\s+(.+)", request.task.partition("?")[0], re.IGNORECASE,
         )
@@ -884,6 +888,9 @@ class TaskBriefCompiler:
             path = self._location_overlap(query_terms, path_terms)
             symbol = self._location_overlap(query_terms, symbol_terms)
             matched_terms = query_terms & (content_terms | path_terms | symbol_terms)
+            inflection_matches = query_inflection_stems & {
+                self._intent_stem(term) for term in content_terms
+            }
             matched_identifiers = query_identifiers & matched_terms
             matched_anchors = anchor_terms & matched_terms
             relationships = [
@@ -961,6 +968,13 @@ class TaskBriefCompiler:
                 len(matched_terms) / len(query_terms) if query_terms else 0.0,
                 best_intent_coverage,
             )
+            inflection_coverage = (
+                len(inflection_matches) / len(query_terms) if query_terms else 0.0
+            )
+            direct_matched_terms = max(
+                effective_matched_terms, len(inflection_matches)
+            )
+            direct_coverage = max(effective_coverage, inflection_coverage)
             signals = {
                 "semantic": round(semantic, 6),
                 "lexical": round(lexical, 6),
@@ -998,11 +1012,15 @@ class TaskBriefCompiler:
                 "intent_lexical": round(best_intent_coverage, 6),
                 "effective_matched_terms": effective_matched_terms,
                 "effective_query_coverage": round(effective_coverage, 6),
+                "inflection_matches": len(inflection_matches),
+                "inflection_coverage": round(inflection_coverage, 6),
+                "direct_matched_terms": direct_matched_terms,
+                "direct_query_coverage": round(direct_coverage, 6),
             }
             signals["direct_answer"] = float(
                 semantic >= 0.78
-                and effective_matched_terms >= minimum_text_matches
-                and effective_coverage >= 0.25
+                and direct_matched_terms >= minimum_text_matches
+                and direct_coverage >= 0.25
                 and (not query_identifiers or bool(matched_identifiers))
             )
             # A saved example question is not an exhaustive content boundary.
@@ -1065,7 +1083,10 @@ class TaskBriefCompiler:
                 ),
                 -float(
                     (item.retrieval_signals or {}).get(
-                        "effective_query_coverage", 0.0
+                        "direct_query_coverage",
+                        (item.retrieval_signals or {}).get(
+                            "effective_query_coverage", 0.0
+                        ),
                     )
                 ),
                 -item.actionability_score,
@@ -1185,6 +1206,7 @@ class TaskBriefCompiler:
             )
         if (
             effective_matched_terms < minimum_matches
+            and float(signals.get("direct_answer", 0.0)) <= 0.0
             and float(signals.get("dependency", 0.0)) == 0.0
             and not strong_location_match
             and not governing_directive

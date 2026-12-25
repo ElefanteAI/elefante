@@ -443,3 +443,26 @@ tool descriptions and scoring was not independent. Details:
 - **Goal remains active:** npm publication/index inclusion, rendered storefront
   verification, automatic setup beyond notices, and independent adoption /
   task-outcome evidence are still outstanding.
+
+### Round 9: natural-recall selection reaches 24/27
+
+- **Retrieval repair:** extended the existing conservative stemmer to a
+  separate inflection-overlap signal for direct-answer qualification/ranking.
+  Saved/saving, recalled/recall, duplicate/duplicating now match without
+  changing canonical lexical/actionability or governance gates.
+- **Measured improvement:** live 27-question natural-paraphrase benchmark
+  **22/27 → 24/27** target selections. Newly covered: conflicting-memory
+  handling and proving a saved memory can be recalled later. Remaining misses:
+  future-session lesson usability, duplicate-memory handling, enforcement
+  layer. Extra non-target evidence remains, so this is recall not precision.
+- **Tests:** compiler **80/80**; retrieval/routing/adapter suites **311 passed,
+  57 skipped, 2 deselected**. Real-embedding cold precision tests remain
+  skipped locally and must pass in CI.
+- **Runtime:** candidate selector deployed to the live daemon for benchmark
+  measurement (`da518655…`); prior installed selector backed up at
+  `/tmp/elefante-task-intelligence-pre-r9-installed.bak`. Publication pending
+  PR merge/CI.
+- **Distribution:** listing PR is merged, but catalog site workflow has still
+  not completed (in progress since 22:53 UTC; live `/p/...` 404 at last check).
+  npm still has no auth (`ENEEDAUTH`) and the discovery index still omits the
+  GitHub-only plugin.

@@ -60,6 +60,15 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   question now returns the applicable decision instead of misselecting a
   memory-fields lesson. Scope, privacy, identifiers, governance, conflicts and
   all existing precision regressions remain enforced.
+- Direct-answer qualification and ranking now also recognize conservative
+  inflection variants (save/saved/saving, recall/recalled,
+  duplicate/duplicating) through the bounded stemmer already used for
+  compound clauses. Canonical lexical and actionability signals are unchanged;
+  semantic, independent-evidence, cue-focus, identifier, scope, privacy and
+  conflict gates remain. Two additional natural questions now reach their
+  stored lessons: conflicting-memory handling and proving a saved memory can
+  be recalled. The 27-question paraphrase benchmark is 24/27 target selections;
+  three semantic/coverage misses remain.
 - Explicit compound Recall questions now retain evidence for each coordinated
   ask inside the same three-memory answer cap. Previously a multi-part question
   such as "How should Elefante measure intelligence, treat recalled memories,
