@@ -20,6 +20,11 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   hides the 18 generic MCP tools in DSH, strips relay boilerplate from delegated
   prompts, has an end-to-end 1.8 s recall deadline, and never writes memory
   automatically.
+- Updated the DSH plugin to `0.2.1`: a blocked workspace, timed-out lookup, or
+  unavailable daemon now adds one model-visible `<elefante-memory-notice>` per
+  agent with what to fix, instead of failing silently. Recovery resets the
+  notice; `no_match` remains a healthy lookup. The bundle suite now covers 11
+  cases.
 
 ### Fixed
 
