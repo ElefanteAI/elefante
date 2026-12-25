@@ -172,6 +172,9 @@ class TaskBriefCompiler:
     MIN_FOCUS_OVERRIDE_SEMANTIC = 0.94
     MIN_FOCUS_OVERRIDE_MATCHED = 2
     MIN_FOCUS_OVERRIDE_COVERAGE = 0.25
+    MIN_FOCUS_OVERRIDE_DIRECT_SEMANTIC = 0.88
+    MIN_FOCUS_OVERRIDE_DIRECT_MATCHED = 3
+    MIN_FOCUS_OVERRIDE_DIRECT_COVERAGE = 0.55
     _MAX_QUERY_INTENTS = 4
     _MIN_INTENT_TERMS = 3
     _VALIDATION_MARKERS = (
@@ -1093,10 +1096,23 @@ class TaskBriefCompiler:
         )
         strong_focus_override = (
             signals.get("recall_cue_focus") == "different"
-            and float(signals.get("semantic", 0.0))
-            >= self.MIN_FOCUS_OVERRIDE_SEMANTIC
-            and effective_matched_terms >= self.MIN_FOCUS_OVERRIDE_MATCHED
-            and effective_coverage >= self.MIN_FOCUS_OVERRIDE_COVERAGE
+            and (
+                (
+                    float(signals.get("semantic", 0.0))
+                    >= self.MIN_FOCUS_OVERRIDE_SEMANTIC
+                    and effective_matched_terms >= self.MIN_FOCUS_OVERRIDE_MATCHED
+                    and effective_coverage >= self.MIN_FOCUS_OVERRIDE_COVERAGE
+                )
+                or (
+                    float(signals.get("direct_answer", 0.0)) > 0.0
+                    and float(signals.get("semantic", 0.0))
+                    >= self.MIN_FOCUS_OVERRIDE_DIRECT_SEMANTIC
+                    and effective_matched_terms
+                    >= self.MIN_FOCUS_OVERRIDE_DIRECT_MATCHED
+                    and effective_coverage
+                    >= self.MIN_FOCUS_OVERRIDE_DIRECT_COVERAGE
+                )
+            )
         )
         # Topic overlap cannot override a known mismatch between the fact
         # requested and the questions this memory was saved to support.

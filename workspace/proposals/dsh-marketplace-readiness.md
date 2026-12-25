@@ -346,3 +346,28 @@ tool descriptions and scoring was not independent. Details:
   matches the deployed installed selector. Plugin remains `0.2.2`.
   Python, dashboard and Ubuntu/macOS/Windows builds passed; only the tracked
   external Pillow 13.0.0 dependency audits failed (issue #66).
+
+### Round 7: 27-question natural-paraphrase benchmark and direct-evidence repair
+
+- **Expanded evaluation beyond the six controlled prompts:** 27 read-only
+  paraphrases over nine stored lessons measured whether the intended lesson
+  reached governed `answer_context.selected_evidence`. Initial result: **18/27
+  (66.7%)**, median search 179.5 ms. A folder-boundary question was a wrong-target
+  selection; four misses were direct answers with dense lexical evidence but
+  semantic 0.892–0.935, still vetoed by the old saved-cue focus threshold.
+- **Repair:** a direct answer may also survive only a `different` cue-focus
+  mismatch at semantic ≥0.88, ≥3 effective matched terms and coverage ≥0.55.
+  Explicit low-similarity property mismatches and all privacy/governance/
+  identifier/lifecycle/conflict gates remain.
+- **Rerun after live deployment:** **22/27 (81.5%)** target hits, median 161.1 ms,
+  max 725 ms. Folder-boundary now returns applicability first; memory-field
+  details, mocked-test sufficiency and “what mocks miss” now reach their lessons.
+  Compiler tests **74/74** pass.
+- **Honest limits:** extra non-target selections remain (A often accompanies the
+  target; folder-boundary still includes memory-fields second), **five misses**
+  remain (future-session usability, conflicts, duplicates, enforcement layer,
+  prove recall afterward), and this is retrieval only, not task outcome or
+  independent adoption proof. Full table:
+  [natural-recall benchmark](dsh-natural-recall-benchmark.md).
+- **Runtime:** selector hot-deployed; previous installed core backed up at
+  `/tmp/elefante-task-intelligence-pre-r7.py.bak`. Plugin remains `0.2.2`.

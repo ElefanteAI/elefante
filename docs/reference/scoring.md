@@ -98,11 +98,14 @@ in the saved cue. Task success criteria are not mechanism-answer evidence.
 When the saved cue was written for a different interrogative focus (for example
 a lesson saved under “How should we measure…” and later asked as “What metric
 should …?”), an independently dense direct answer may qualify despite that
-focus veto only when its semantic score is at least `0.94`, at least two
-effective query terms match, and effective query coverage is at least `0.25`.
-This override does not apply to a low-similarity explicit property mismatch,
-and identifier, governance, scope, privacy, lifecycle, trust, and conflict
-gates remain in front of it.
+focus veto only when either (a) its semantic score is at least `0.94`, at least
+two effective query terms match, and effective query coverage is at least
+`0.25`, or (b) it is a direct answer with semantic score at least `0.88`, at
+least three effective matched terms, and coverage at least `0.55`. The second
+path covers a paraphrase that asks about the stored lesson in a different
+question form with dense lexical overlap. This override does not apply to a
+low-similarity explicit property mismatch, and identifier, governance, scope,
+privacy, lifecycle, trust, and conflict gates remain in front of it.
 Procedural questions such as “Which checks should we perform?” are method
 requests, not missing named facts. A simple subject question still asks for its
 named property. Specification/directive metadata can establish an unqualified
