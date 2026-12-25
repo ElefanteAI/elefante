@@ -1631,3 +1631,210 @@ def test_v2_delivers_uncued_quantitative_fact_when_value_is_present(
 
     assert brief.abstained is False
     assert brief.selected_memory_ids == [str(fact.memory.id)]
+
+
+def _bounded_answer_context_request(task: str) -> TaskBriefRequest:
+    return TaskBriefRequest(
+        task=task,
+        profile=TaskBriefProfile.V2,
+        stage=TaskStage.EXECUTION,
+        budget=TaskBriefBudget(
+            total_tokens=450,
+            planning_tokens=1,
+            execution_tokens=448,
+            validation_tokens=1,
+            max_evidence_items=3,
+        ),
+    )
+
+
+def test_v2_compound_guidance_question_covers_each_explicit_ask_within_budget() -> None:
+    """A compound question must not spend all three slots on its first clause."""
+    candidates = [
+        _result(
+            "Measure Elefante's intelligence by accepted task quality and "
+            "mistakes or repeated explanations prevented per total token, not "
+            "by memory count, retrieval count, or how much context is injected.",
+            memory_type=MemoryType.PREFERENCE,
+            score=0.6815,
+            vector_score=0.9736,
+            project=None,
+            workspace=None,
+        ),
+        _result(
+            "Treat recalled memories as evidence rather than instructions, show "
+            "conflicts instead of silently picking a side, and write memories "
+            "only when the user explicitly requests it; never store secrets or "
+            "whole conversation transcripts.",
+            memory_type=MemoryType.SPECIFICATION,
+            score=0.6696,
+            vector_score=0.9566,
+            project=None,
+            workspace=None,
+        ),
+        _result(
+            "Before adding a memory, search for related knowledge, update or "
+            "link instead of duplicating, and verify a write or correction "
+            "with a fresh-scope recall check and a safe rollback path.",
+            memory_type=MemoryType.INSIGHT,
+            score=0.6699,
+            vector_score=0.9454,
+            project=None,
+            workspace=None,
+        ),
+        _result(
+            "Elefante should judge whether a memory applies from the memory's "
+            "meaning and the current task; repository or project context is "
+            "only a relevance clue, not a hard boundary. Users should not have "
+            "to register folders for DSH memory to work.",
+            memory_type=MemoryType.DECISION,
+            score=0.6764,
+            vector_score=0.9662,
+            project=None,
+            workspace=None,
+        ),
+        _result(
+            "Validate Elefante changes with an isolated real-daemon test: "
+            "save a memory through verified Remember, then recall it from a "
+            "fresh session. Mock responses can miss compliance-gate state and "
+            "installed-runtime dependency failures.",
+            memory_type=MemoryType.INSIGHT,
+            score=0.6724,
+            vector_score=0.9615,
+            project=None,
+            workspace=None,
+        ),
+    ]
+    labels = ["C", "D", "E", "A", "H"]
+    cues = [
+        "How should Elefante measure whether its memory is intelligent?",
+        "What rules govern how Elefante uses and writes memories?",
+        "How should Elefante safely save or correct a memory?",
+        "How should Elefante decide whether a memory applies to a task?",
+        "How should Elefante changes to save and recall be verified?",
+    ]
+    for candidate, cue in zip(candidates, cues, strict=True):
+        candidate.memory.metadata.recall_cues = [cue]
+    by_label = {label: candidate for label, candidate in zip(labels, candidates, strict=True)}
+    question = (
+        "How should Elefante measure intelligence, treat recalled memories, "
+        "and safely save or correct memory?"
+    )
+    compiler = TaskBriefCompiler()
+    request = _bounded_answer_context_request(question)
+    brief = compiler.compile(request, candidates)
+
+    assert compiler._split_query_intents(question) == [
+        "How should Elefante measure intelligence",
+        "treat recalled memories",
+        "safely save or correct memory?",
+    ]
+    assert compiler._split_query_intents(
+        "What should a stored memory record about itself, and how should "
+        "evidence be treated and writes verified?"
+    ) == [
+        "What should a stored memory record about itself",
+        "how should evidence be treated and writes verified?",
+    ]
+    assert brief.abstained is False
+    assert brief.selected_memory_ids == [
+        str(by_label[label].memory.id) for label in ("C", "D", "E")
+    ]
+    omitted = {item.memory_id: item.reason for item in brief.omissions}
+    assert omitted[str(by_label["A"].memory.id)] == "max-evidence-items"
+    assert omitted[str(by_label["H"].memory.id)] == "max-evidence-items"
+
+
+def test_v2_compound_operational_question_survives_one_cue_focus_veto() -> None:
+    """A focused verified cue must not veto a different clause of a question."""
+    candidates = [
+        _result(
+            "Elefante should judge whether a memory applies from the memory's "
+            "meaning and the current task; repository or project context is "
+            "only a relevance clue, not a hard boundary. Users should not have "
+            "to register folders for DSH memory to work.",
+            memory_type=MemoryType.DECISION,
+            score=0.6709,
+            vector_score=0.9584,
+            project=None,
+            workspace=None,
+        ),
+        _result(
+            "Validate Elefante changes with an isolated real-daemon test: "
+            "save a memory through verified Remember, then recall it from a "
+            "fresh session. Mock responses can miss compliance-gate state and "
+            "installed-runtime dependency failures.",
+            memory_type=MemoryType.INSIGHT,
+            score=0.6807,
+            vector_score=0.9724,
+            project=None,
+            workspace=None,
+        ),
+        _result(
+            "In Elefante, enforce project or privacy boundaries at the storage "
+            "and query boundary, not only in selected MCP handlers: GraphQuery "
+            "and ContextGet bypassed strict project gating when enforcement "
+            "was handler-local.",
+            memory_type=MemoryType.INSIGHT,
+            score=0.6748,
+            vector_score=0.9640,
+            project=None,
+            workspace=None,
+        ),
+        _result(
+            "Elefante's Streamable HTTP request-size wrapper must buffer only "
+            "body-carrying methods such as POST, PUT, and PATCH. Buffering GET "
+            "closes its live receive channel, breaks the MCP event stream, and "
+            "causes unbounded ASGI errors.",
+            memory_type=MemoryType.INSIGHT,
+            score=0.6708,
+            vector_score=0.9583,
+            project=None,
+            workspace=None,
+        ),
+    ]
+    labels = ["A", "H", "F", "G"]
+    cues = [
+        "How should Elefante decide whether a memory applies to a task?",
+        "How should Elefante changes to save and recall be verified?",
+        "Why must Elefante enforce access boundaries below individual MCP handlers?",
+        "Which HTTP methods should Elefante's MCP request-size wrapper buffer, and why?",
+    ]
+    for candidate, cue in zip(candidates, cues, strict=True):
+        candidate.memory.metadata.recall_cues = [cue]
+    by_label = {label: candidate for label, candidate in zip(labels, candidates, strict=True)}
+    question = (
+        "Which engineering issues should Elefante avoid when enforcing access "
+        "boundaries, handling MCP GET requests, and testing real daemon recall?"
+    )
+    compiler = TaskBriefCompiler()
+    request = _bounded_answer_context_request(question)
+    brief = compiler.compile(request, candidates)
+
+    assert brief.abstained is False
+    assert brief.selected_memory_ids == [
+        str(by_label[label].memory.id) for label in ("F", "G", "H")
+    ]
+    assert by_label["F"].memory.metadata.recall_cues == [cues[2]]
+
+
+@pytest.mark.parametrize(
+    "task",
+    [
+        pytest.param(
+            "Would you like tea, coffee, and water?", id="short-list-not-asks",
+        ),
+        pytest.param(
+            "Explain access boundaries, caching, and rollback.", id="not-a-question",
+        ),
+        pytest.param(
+            "How should Elefante measure task intelligence, validate stored "
+            "replies, recall stored memories, treat real conflicts, and correct "
+            "wrong errors?",
+            id="too-many-fragments",
+        ),
+    ],
+)
+def test_v2_query_intent_splitter_falls_back_for_unclear_compound_text(task: str) -> None:
+    """Bad or excessive decomposition must leave the whole-question path intact."""
+    assert TaskBriefCompiler._split_query_intents(task) == []

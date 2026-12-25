@@ -2017,6 +2017,48 @@ async def test_daemon_request_boundary_replays_valid_bodies_and_rejects_oversize
     assert chunked[0]["status"] == 413
 
 
+@pytest.mark.asyncio
+async def test_daemon_request_boundary_passes_streaming_get_without_buffering():
+    """GET must retain its live receive channel so the SSE response can complete."""
+    from src.mcp.daemon import BoundedRequestBody
+
+    receive_calls = 0
+    observed_types: list[str] = []
+
+    async def receive():
+        nonlocal receive_calls
+        receive_calls += 1
+        if receive_calls == 1:
+            return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.disconnect"}
+
+    async def sse_app(_scope, inner_receive, send):
+        observed_types.append((await inner_receive())["type"])
+        observed_types.append((await inner_receive())["type"])
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", b"text/event-stream")],
+            }
+        )
+        await send({"type": "http.response.body", "body": b"data: ready\n\n"})
+
+    sent: list[dict[str, object]] = []
+
+    async def send(message):
+        sent.append(message)
+
+    await BoundedRequestBody(sse_app, max_bytes=4)(
+        {"type": "http", "method": "GET", "headers": []}, receive, send
+    )
+
+    assert observed_types == ["http.request", "http.disconnect"]
+    assert receive_calls == 2
+    assert sent[0]["status"] == 200
+    assert sent[1]["body"] == b"data: ready\n\n"
+
+
 @pytest.mark.parametrize("port", ("0", "65536", "invalid"))
 def test_daemon_rejects_invalid_local_port(monkeypatch, port):
     from src.mcp import daemon

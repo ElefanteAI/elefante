@@ -141,7 +141,14 @@ class BoundedRequestBody:
         self.max_bytes = max_bytes
 
     async def __call__(self, scope, receive, send) -> None:
-        if scope["type"] != "http":
+        # Only requests that carry a body need buffering. Passing GET through
+        # preserves the live receive channel required by the transport's SSE
+        # stream; replaying a consumed request there aborts the response.
+        if scope["type"] != "http" or scope.get("method") not in {
+            "POST",
+            "PUT",
+            "PATCH",
+        }:
             await self.app(scope, receive, send)
             return
 
