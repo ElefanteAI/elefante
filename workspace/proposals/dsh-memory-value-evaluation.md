@@ -160,3 +160,45 @@ confuse the memory-on agents. Session ids: memory-on
 memory-off `c4aaf7c4-5bbc-414e-b423-9c91b6ad2978`,
 `db354a1a-956e-4086-88af-864403398e67`. The daemon was restored after the
 memory-off arm (health `ok`, 20 memories intact).
+
+## Round 11 task-level A/B — applicability decision changes implementation
+
+A second, more discriminating coding micro-task directly tested the stored
+applicability decision: *judge whether a memory applies from its meaning and
+the current task; repository/project context is only a relevance clue, not a
+hard boundary.* Two fresh agents per arm received the same prompt:
+
+> “How should this service decide whether a stored memory applies to a new
+> task?” followed by instructions to implement `select_applicable(memories,
+> task, workspace)` in their own isolated copy and run the visible tests.
+
+The starter returned `[]`. Public tests checked same-workspace relevant
+selection, unrelated exclusion, and empty input. Hidden tests checked the
+stored policy: a relevant memory saved in another repository must remain
+applicable, while an unrelated memory from another repository stays excluded;
+another workspace's caller can still use a memory saved elsewhere.
+
+| Arm | Runs | Auto-recall on first step | Tool calls | Visible starter tests | Hidden applicability-boundary tests |
+|---|---:|---|---:|---:|---:|
+| Memory-on (daemon running) | 2 | **2/2** `<elefante-memory>` (1,352 chars; applicability decision Evidence 1) | 18, 25 | **3/3, 3/3** | **4/4, 4/4** |
+| Memory-off (daemon stopped) | 2 | **0/2** recalls; 2/2 474-char setup notices | 21, 20 | **3/3, 3/3** | **1/4, 1/4** |
+
+Both memory-on agents implemented relevance from meaning and treated
+workspace/project as an ordering clue only; both returned cross-repository
+relevant memories and passed all hidden tests. Both memory-off agents
+independently added a **strict scope gate**: a memory from another workspace or
+project was excluded even when relevant, which passed every visible test but
+failed three hidden tests. The one hidden test both offline agents passed was
+the unrelated-memory exclusion.
+
+**Interpretation:** this is concrete task-level evidence that automatically
+recalled governed memory changed an implementation and outcome toward the
+user's saved decision (2/2 vs 0/2 complete hidden-test passes). It is still a
+small synthetic micro-task (two runs per arm, one model, author-designed hidden
+tests, scoring by the author); it does not establish general coding
+productivity, token savings, retention, or independent-user value. Session ids:
+memory-on `463b281b-4139-4e42-b212-077e0448e078`,
+`a3d76dd5-9c7b-4125-be46-2a7c6aefd832`; memory-off
+`f18839f7-a02d-414b-a9b7-973ae06a061b`,
+`be9f6e58-b756-40c3-ab28-d5c85b4cc1a8`. Daemon restored afterward: `ok`,
+PID 63498, 20 memories intact.

@@ -492,3 +492,28 @@ tool descriptions and scoring was not independent. Details:
   restored after the off arm (health `ok`, PID 61077, 20 memories intact).
   Catalog site build remains in progress since 22:53 UTC, so the live detail
   page is still 404; npm remains unauthenticated.
+
+### Round 11: task-level outcome lift observed for saved applicability decision
+
+- **A more discriminating coding micro-task:** implement `select_applicable`
+  under the natural question “How should this service decide whether a stored
+  memory applies to a new task?” Visible tests covered same-workspace relevance
+  and empty/unrelated inputs; hidden tests checked that a relevant memory from
+  another repository is not hard-filtered.
+- **Result:** memory-on agents passed **4/4 hidden tests in both runs** (and 3/3
+  visible); memory-off agents passed **1/4 hidden in both runs** (3/3 visible).
+  Both memory-off solutions added a strict workspace/project scope gate; both
+  memory-on solutions treated scope as a ranking clue and relevance as the
+  basis for applicability. Tool calls: 18/25 on, 21/20 off.
+- **Injection evidence:** on 2/2 runs the applicability decision was recalled
+  automatically (1,352 chars, Evidence 1); off 0/2 recalls with 474-char setup
+  notices. All arms finished without blocking.
+- **Meaning:** first task-level evidence that recalled governed memory changes
+  an implementation toward the user's saved decision. It is a small synthetic
+  micro-task with two runs per arm, one model, author-authored hidden tests and
+  scoring; not general coding productivity or independent-user proof.
+  Details/session ids in [dsh-memory-value-evaluation.md](dsh-memory-value-evaluation.md).
+- **State:** daemon restored after off arm (`ok`, PID 63498, 20 memories
+  intact); selector remains public/deployed `114797bb…`. Catalog site build is
+  still in progress since 22:53 UTC; npm remains unauthenticated and index
+  discovery absent.
