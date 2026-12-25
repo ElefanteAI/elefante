@@ -290,3 +290,26 @@ The cutoff above is preserved. These changes landed or were verified after it:
   independent external adoption, and outcome/task-value proof. Elefante CI on
   PR #67 continues to show only the baseline dependency-audit failure tracked
   in issue #66; Python and dashboard checks pass.
+
+### Round 3: public upgrade and retrieval measurements
+
+- **Public update path verified:** in a fresh isolated DSH profile, installed
+  public release `0.2.0`, then added the public URL for `0.2.1`. The profile
+  dependency changed from the `dsh-plugin-v0.2.0` URL to the
+  `dsh-plugin-v0.2.1` URL, installed manifest version became `0.2.1`, and
+  `dsh plugin remove elefante-dsh-memory` removed the package and lockfile
+  references. Together with earlier fresh installs/removals, public
+  install → upgrade → remove is exercised end to end.
+- **Retrieval measurements, live daemon and real saved memories:** 8 broad and
+  exact questions × 3 repeats = **24/24 `supplied`**. Average supplied results:
+  2.38 (maximum 3); average rendered context 1,042 characters, maximum 1,389.
+  Latency: minimum 76.6 ms, median 94.4 ms, p95 372 ms, maximum 2,343.7 ms.
+  The maximum exceeded the plugin's 1,800 ms end-to-end auto-recall deadline,
+  so that slow tail would fail open with a setup notice instead of injection.
+  These measure retrieval/overhead availability, not whether an answer or task
+  improved.
+- **Screenshot attempt blocked by environment:** a separate throwaway DSH web
+  profile with the public `0.2.1` package was installed and served on loopback
+  for clean UI capture, but macOS locked before computer-use could open and
+  capture it. The temporary server/profile were stopped and removed. No
+  screenshots were added; the storefront still relies on the icon and README.
