@@ -382,3 +382,9 @@ tool descriptions and scoring was not independent. Details:
   model-free precision regressions added; compiler suite **78/78**. The
   27-question benchmark still selects **22/27** targets after scoping, with
   median 187.2 ms in the final run (latency varies; not a perf claim).
+- **Published after rerun:** PR #70 merged to public `main` at
+  `0a8393aff31dbcdbe7ca2d676fe94ebb08a90a90`. Public selector SHA-256
+  `e7f60f21527c13ebadc7e24a54de3e252910be38d7c0a0c7137bd81ea39c64db`
+  matches the deployed daemon. CI rerun passed python (full suite including
+  real-embedding cold precision), dashboard and Ubuntu/macOS/Windows builds;
+  only tracked external Pillow 13.0.0 audits fail (#66).
