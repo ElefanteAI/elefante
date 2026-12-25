@@ -13,7 +13,8 @@ provenance and conflict warnings instead of injecting a raw history dump.
   user-authored message, including a delegated task from another DSH agent, the
   plugin asks the local Elefante daemon for relevant memory. When Elefante
   returns governed evidence, it is added to that same step inside an
-  `<elefante-memory>` block marked as evidence, not instructions.
+  `<elefante-memory>` block marked as evidence, not instructions. If remember
+  setup is missing, one visible `<elefante-memory-notice>` says what to fix.
 - **Explicit recall tool.** `elefante_memory_recall(question)` returns bounded
   evidence on demand. The current DSH workspace is supplied automatically.
 - **Verified remember tool.** `elefante_memory_remember(content,
@@ -37,12 +38,16 @@ provenance and conflict warnings instead of injecting a raw history dump.
   boilerplate are stripped so they do not dilute the recall question.
 - It never writes memory automatically. Memory writes go through the explicit
   tool after a user asks to remember something.
-- Auto-recall has a 1,800 ms end-to-end deadline and fails open: if Elefante is stopped,
-  slow, blocked, or returns `no_match`, the user's step proceeds unchanged.
+- Auto-recall has a 1,800 ms end-to-end deadline and fails open: if Elefante is
+  stopped, slow, blocked, or returns `no_match`, the task still proceeds
+  without fabricated memory. A blocked workspace or failed lookup adds one
+  `<elefante-memory-notice>` per agent until recall recovers; repeated failures
+  do not repeat the notice. `no_match` is treated as a healthy lookup.
 - Recalled text is treated as evidence. Delimiters are escaped and the injected
   preamble tells the model to ignore irrelevant or untrustworthy evidence.
 
-Set `autoRecall: false` to disable automatic recall and use only the two tools.
+Set `autoRecall: false` to disable automatic recall and setup notices and use
+only the two tools.
 
 ## Requirements
 
@@ -98,6 +103,9 @@ config, so include every value you want to keep.
   input batch, not a background memory indexer. It does not capture conversations,
   summarize sessions, write memory automatically, or inject memory when the
   user sends only tool output.
+- Setup notices are model-visible context, not a separate toast or settings
+  panel. The model is asked to relay them briefly; this package does not
+  register the workspace, start Elefante, or diagnose arbitrary OS failures.
 - The plugin does not bypass Elefante's project isolation, edit Elefante's
   memory files, or manage backups. Use Elefante Home for corrections, updates,
   supersession, removal, restore, and backups.
@@ -116,8 +124,8 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test test/*.test.mjs
 
 The tests use a temporary loopback mock server and do not read or write
 Elefante data. Coverage includes the two tools, automatic recall, delimiter
-escaping, unavailable-daemon failure, opt-out, tool hiding and stale-session
-reconnection.
+escaping, one-time setup notices for blocked and unavailable daemons, recovery
+reset, end-to-end deadline, opt-out, tool hiding and stale-session reconnection.
 
 ## License
 

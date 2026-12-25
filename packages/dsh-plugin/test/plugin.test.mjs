@@ -463,20 +463,90 @@ test('auto-recall never blocks the user step when Elefante is unavailable', asyn
     source: { kind: 'user' },
   }
   const decision = { kind: 'enter', messages: [original] }
-  assert.equal(
-    await preStep(
-      { agent, signal: AbortSignal.timeout(5000) },
-      async () => decision,
-    ),
-    decision,
-  )
-  await preStep(
+  const first = await preStep(
     { agent, signal: AbortSignal.timeout(5000) },
     async () => decision,
   )
+  assert.equal(first.kind, 'enter')
+  assert.equal(first.messages.length, 2)
+  const notice = first.messages[1]
+  assert.equal(notice.role, 'user')
+  assert.deepEqual(notice.source, {
+    kind: 'elefante-memory',
+    form: 'notice',
+    summary: 'Elefante memory needs setup',
+  })
+  assert.match(notice.content[0].text, /^<elefante-memory-notice>\nAutomatic Elefante recall was skipped/)
+  assert.match(notice.content[0].text, /Start Elefante or correct the daemonUrl setting/)
+  assert.match(notice.content[0].text, /Continue the current task without memory if needed/)
+  const second = await preStep(
+    { agent, signal: AbortSignal.timeout(5000) },
+    async () => decision,
+  )
+  assert.equal(second, decision)
   assert.equal(warnings.length, 1)
   assert.match(warnings[0], /Elefante auto-recall skipped this step/)
   harness.cleanup()
+})
+
+test('auto-recall gives one visible setup notice for a blocked workspace and resets after recovery', async () => {
+  const agent = fakeAgent('auto-blocked')
+  const harness = fakeContext([agent])
+  let status = 'blocked'
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-auto-blocked' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    const result = status === 'blocked'
+      ? { success: false, status: 'blocked', failed_project_resolution: true, error: 'not registered' }
+      : { success: true, status: 'no_match', supplied_count: 0, delivery_blocked: false }
+    sendJson(response, {
+      jsonrpc: '2.0',
+      id: message.id,
+      result: { content: [{ type: 'text', text: JSON.stringify(result) }] },
+    })
+  }, async (url, requests) => {
+    apply(harness.ctx, { daemonUrl: url })
+    const preStep = harness.handlers.get('agent/pre-step')
+    const decision = {
+      kind: 'enter',
+      messages: [{
+        id: 'user-blocked',
+        role: 'user',
+        content: [{ type: 'text', text: 'What did we decide about deployment?' }],
+        source: { kind: 'user' },
+      }],
+    }
+    const run = () => preStep(
+      { agent, signal: AbortSignal.timeout(5000) },
+      async () => decision,
+    )
+
+    const first = await run()
+    assert.equal(first.messages.length, 2)
+    assert.equal(first.messages[1].source.form, 'notice')
+    assert.match(first.messages[1].content[0].text, /not registered in Elefante Home/)
+    assert.match(first.messages[1].content[0].text, /http:\/\/localhost:8000/)
+    assert.equal((await run()), decision)
+
+    status = 'no_match'
+    assert.equal(await run(), decision)
+    status = 'blocked'
+    const returned = await run()
+    assert.equal(returned.messages.length, 2)
+    assert.equal(returned.messages[1].source.form, 'notice')
+    assert.equal(requests.filter((entry) => entry.message?.method === 'tools/call').length, 4)
+    harness.cleanup()
+  })
 })
 
 test('auto-recall enforces one end-to-end deadline across initialization and recall', async () => {
@@ -505,7 +575,10 @@ test('auto-recall enforces one end-to-end deadline across initialization and rec
       async () => decision,
     )
     const elapsed = Date.now() - started
-    assert.equal(output, decision)
+    assert.equal(output.messages.length, 2)
+    assert.equal(output.messages[0], decision.messages[0])
+    assert.equal(output.messages[1].source.form, 'notice')
+    assert.match(output.messages[1].content[0].text, /timed out after 250 ms/)
     assert.ok(elapsed >= 200, `deadline returned too early: ${elapsed}ms`)
     assert.ok(elapsed < 1200, `whole lookup exceeded deadline window: ${elapsed}ms`)
     assert.equal(warnings.length, 1)

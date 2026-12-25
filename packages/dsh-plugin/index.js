@@ -11,6 +11,7 @@ const AUTO_RECALL_SOURCE_KINDS = new Set(['user', 'agent-message', 'team-message
 const RELAY_PREFIX = /^(?:Agent \S+ sent a message:|Team message\b.*\bfrom .+:)\s*$/
 const RESULT_DELIVERY_GUIDANCE =
   'Your final answer is delivered automatically if your parent is still online.'
+const ELEFANTE_HOME_URL = 'http://localhost:8000'
 
 // Raw Elefante MCP tools stay registered for advanced callers, but the model
 // sees only this plugin's focused memory tools while it is enabled.
@@ -158,6 +159,32 @@ function autoRecallMessage(context) {
   }
 }
 
+function autoRecallNotice(reason) {
+  const safe = String(reason)
+    .replace(/<\/elefante-memory-notice>/gi, '&lt;/elefante-memory-notice>')
+    .trim()
+  if (!safe) return null
+  return {
+    id: randomUUID(),
+    role: 'user',
+    content: [
+      {
+        type: 'text',
+        text:
+          '<elefante-memory-notice>\n'
+          + 'Automatic Elefante recall was skipped for this step. '
+          + `${safe} Continue the current task without memory if needed; do not retry automatically. Briefly tell the user what to fix so memory can resume.\n`
+          + '</elefante-memory-notice>',
+      },
+    ],
+    source: {
+      kind: 'elefante-memory',
+      form: 'notice',
+      summary: 'Elefante memory needs setup',
+    },
+  }
+}
+
 export function apply(ctx, config = {}) {
   const daemonUrl = config.daemonUrl ?? process.env.ELEFANTE_DAEMON_URL ?? DEFAULT_DAEMON_URL
   const client = new ElefanteMcpClient({
@@ -180,6 +207,7 @@ export function apply(ctx, config = {}) {
   })
   const hideRawTools = config.hideRawTools !== false
   const restrictedAgents = new Map()
+  const autoRecallNotices = new Map()
   let lastAutoRecallWarning = ''
 
   const restrictAgent = (agent) => {
@@ -221,6 +249,7 @@ export function apply(ctx, config = {}) {
     })
     const offDisposed = ctx.on('agent/disposed', ({ agent }) => {
       releaseAgent(agent)
+      autoRecallNotices.delete(agent)
     })
     const offPreStep = ctx.on('agent/pre-step', async (payload, next) => {
       const decision = await next()
@@ -255,11 +284,25 @@ export function apply(ctx, config = {}) {
           || result.status !== 'supplied'
           || typeof result.context !== 'string'
         ) {
+          if (result?.status === 'blocked') {
+            lastAutoRecallWarning = ''
+            const notice = autoRecallNotice(
+              `This workspace is not registered in Elefante Home. Register this folder at ${ELEFANTE_HOME_URL}, or open a DSH session in a registered project.`,
+            )
+            if (notice && autoRecallNotices.get(payload.agent) !== 'blocked') {
+              autoRecallNotices.set(payload.agent, 'blocked')
+              return { ...decision, messages: [...decision.messages, notice] }
+            }
+          } else if (result?.success === true) {
+            lastAutoRecallWarning = ''
+            autoRecallNotices.delete(payload.agent)
+          }
           return decision
         }
         const message = autoRecallMessage(result.context)
         if (!message) return decision
         lastAutoRecallWarning = ''
+        autoRecallNotices.delete(payload.agent)
         return { ...decision, messages: [...decision.messages, message] }
       } catch (error) {
         if (!payload.signal?.aborted) {
@@ -267,6 +310,15 @@ export function apply(ctx, config = {}) {
           if (warning !== lastAutoRecallWarning) {
             lastAutoRecallWarning = warning
             ctx.logger?.warn?.(`Elefante auto-recall skipped this step: ${warning}`)
+          }
+          if (autoRecallNotices.get(payload.agent) !== warning) {
+            const notice = autoRecallNotice(
+              `The local Elefante daemon could not be reached at ${daemonUrl}. Start Elefante or correct the daemonUrl setting. (${warning})`,
+            )
+            if (notice) {
+              autoRecallNotices.set(payload.agent, warning)
+              return { ...decision, messages: [...decision.messages, notice] }
+            }
           }
         }
         return decision
@@ -277,6 +329,7 @@ export function apply(ctx, config = {}) {
       offDisposed()
       offPreStep()
       for (const agent of [...restrictedAgents.keys()]) releaseAgent(agent)
+      autoRecallNotices.clear()
       client.reset()
       autoClient.reset()
     }
