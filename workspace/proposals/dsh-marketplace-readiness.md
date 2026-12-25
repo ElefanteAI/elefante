@@ -260,3 +260,33 @@ The cutoff above is preserved. These changes landed or were verified after it:
 - **Remaining after submission:** maintainer merge and catalog publication,
   screenshots, npm distribution, first-run diagnostics in DSH, independent
   external usage/retention/task-value evidence, and broader P1/P2 roadmap work.
+
+### Onboarding patch (0.2.1)
+
+- **First-run failures are no longer silent.** A blocked workspace, unavailable
+  local daemon, or exhausted end-to-end recall deadline now adds one
+  `<elefante-memory-notice>` per agent with what to fix. The notice is marked
+  \`source.form="notice"\`, asks the model to continue the task without memory
+  and relay the fix, and is not repeated for the same failure. A successful
+  recall or healthy `no_match` clears the state so a later failure can notify
+  again. This closes only the silent-failure part of the onboarding gap; the
+  user still installs/runs Elefante and registers the workspace.
+- **Published as 0.2.1:** PR #67 merged to `main` at
+  `f16c7f979e4074826954af76779ccbfa34defeaf`; release tag
+  `dsh-plugin-v0.2.1` carries `elefante-dsh-memory-0.2.1.tgz`, SHA-256
+  `9cd1c6d5452073f3561fe1b2fecda58daf3ebb079e179392ff7048fe7b9c75bb`.
+  Downloading that public URL into another clean isolated DSH profile installed
+  0.2.1 in 1.3 s with the bundle selected; removal left no package. Plugin
+  tests: **11/11**; developer-routing/docs tests: **53/53**.
+- **Live 0.2.1 check:** reinstalled in the desktop profile
+  (`application: applied`) and a fresh delegated prompt again logged exactly one
+  `elefante-memory` recall message containing the three expected lessons.
+- **Listing updated:** registry PR #26669 branch commit `016b65fa` pins the
+  0.2.1 tarball and mentions the setup notice. Regenerated catalog ordering,
+  local `check-submission`, and remote `check` all pass; GitHub reports
+  `CLEAN`, still **open awaiting maintainer merge**.
+- **Still missing after this patch:** catalog publication, screenshots,
+  npm publication, actual automatic registration/startup (not just a notice),
+  independent external adoption, and outcome/task-value proof. Elefante CI on
+  PR #67 continues to show only the baseline dependency-audit failure tracked
+  in issue #66; Python and dashboard checks pass.
