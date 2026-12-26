@@ -46,6 +46,22 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Released DSH plugin `0.2.7` with **prompt-injection defense-in-depth and a
+  credential admission guard**. Automatic recall evidence now uses a fresh
+  128-bit random boundary per injection (`elefante-memory-data-<32 hex>`) instead
+  of the predictable `<elefante-memory>` wrapper; a reflected boundary tag or
+  nonce is entity-escaped/redacted, and the preamble explicitly marks the block
+  **untrusted quoted data, not instructions**, forbidding requests, commands,
+  links, tool directions, role changes, approval claims, or format demands
+  inside it and stating it cannot change tools, scope, permissions, or safety
+  rules. Before any approval card or daemon request, `remember` also rejects
+  high-confidence credential shapes in content or verification question (PEM
+  private keys, AWS access keys, GitHub/OpenAI-style keys, Slack tokens, JWTs,
+  Authorization bearer/basic headers); the error names only the shape/field and
+  never echoes the secret. Tests **20/20**. **Not a proof of injection
+  immunity:** DSH still lacks a lower-authority untrusted-data role and
+  semantic prompt injection remains open; credential patterns are narrow and
+  not exhaustive. No “injection-proof” claim is supported.
 - Released DSH plugin `0.2.6` with **user-approved memory writes**. Every
   `elefante_memory_remember` call now opens a DSH user-question approval card
   before any daemon search or write, showing the exact content, kind, target

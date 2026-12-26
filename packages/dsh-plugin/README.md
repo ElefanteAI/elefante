@@ -22,9 +22,13 @@ sessions, memories, or account data.
 - **Automatic read-only recall.** Before a model step that contains a new
   user-authored message, including a delegated task from another DSH agent, the
   plugin asks the local Elefante daemon for relevant memory. When Elefante
-  returns governed evidence, it is added to that same step inside an
-  `<elefante-memory>` block marked as evidence, not instructions. If remember
-  setup is missing, one visible `<elefante-memory-notice>` says what to fix.
+  returns governed evidence, it is added to that same step inside a
+  **fresh per-recall random boundary** (`elefante-memory-data-<32 hex>`), marked
+  **untrusted quoted data, not instructions**. The preamble explicitly forbids
+  following requests, commands, links, tool directions, role changes, approval
+  claims, or format demands inside the quote, and says it cannot change tools,
+  scope, permissions, or safety rules. If remember setup is missing, one
+  visible `<elefante-memory-notice>` says what to fix.
 - **A receipt you can see.** DSH renders automatic recall as a native,
   collapsed context row in the transcript. It shows the source
   `elefante-memory` and a plain-language summary such as
@@ -47,6 +51,13 @@ sessions, memories, or account data.
   the stored record through its scoped Recall postcondition. A failed
   postcondition triggers Elefante's rollback. It stores only after an explicit
   user request.
+- **Credential admission guard.** Before any approval card or daemon contact,
+  the tool refuses content or verification questions that match high-confidence
+  credential shapes (PEM private keys, AWS access keys, GitHub/OpenAI-style
+  keys, Slack tokens, JWTs, or Authorization bearer/basic headers). The error
+  names the shape and field but never echoes the suspected secret, and nothing
+  is saved. This is a narrow deterministic guard, not a complete secret
+  detector; the human approval card remains the final check.
 - **User-approved writes.** Before any search or write, the tool opens a DSH
   approval card showing the exact memory content, kind, target workspace, and
   verification question. Nothing is sent to the daemon until the user selects
@@ -89,8 +100,14 @@ sessions, memories, or account data.
   The 4-second default covers a measured 2.34 s cold local recall plus MCP
   handshake on a busy CPU; the earlier 1.8 s default could time out after idle
   and show a spurious setup notice.
-- Recalled text is treated as evidence. Delimiters are escaped and the injected
-  preamble tells the model to ignore irrelevant or untrustworthy evidence.
+- Recalled text is framed as untrusted quoted data for defense in depth. Each
+  injection gets a fresh 128-bit random boundary; the preamble explicitly
+  denies any instruction authority to the quote, and reflected boundary/nonce
+  text is escaped/redacted before wrapping. This protects the **structural**
+  boundary and states the data-only contract, but it does not prove immunity
+  to natural-language prompt injection: DSH still delivers this block in a
+  user-role context message, and no lower-authority untrusted-data role is
+  available in this DSH version. Do not claim “injection-proof.”
 
 Set `autoRecall: false` to disable automatic recall and setup notices and use
 only the two tools.
@@ -201,9 +218,10 @@ config, so include every value you want to keep.
 - The bearer token and Host/Origin checks protect the daemon from other local
   processes and browser-originated requests that cannot read the user's token
   file; they do not protect against malware running as the same OS user, which
-  can read the file. Recalled memory is still delivered as user-role evidence
-  and is not a proven prompt-injection boundary; explicit-write approval is not
-  yet a daemon-enforced user UI gate.
+  can read the file. Recalled memory is still delivered as user-role evidence;
+  the random boundary and quoted-data preamble are defense in depth, not proof
+  of prompt-injection immunity. Write approval is enforced by the DSH plugin
+  tool, not cryptographically by the daemon.
 - Question-focused selection is a small English sentence heuristic, not full
   intent parsing. A prompt without a question mark or with a very short
   question falls back to sending the stripped prompt; context carried only in
@@ -219,6 +237,11 @@ config, so include every value you want to keep.
   the same-user token and call the daemon outside this card; contain such tools
   with DSH approvals/sandboxing. Delegated DSH agents cannot approve or perform
   these plugin writes.
+- Credential detection is deliberately narrow and pattern-based. Obfuscated,
+  partial, encoded, or unlisted secret formats can pass the guard; do not paste
+  secrets into memory, and reject anything suspicious at the approval card.
+  Random-boundary/quoting reduces structural injection but semantic prompt
+  injection remains an open critical limitation.
 - On an overlap plan, the tool offers `keep_both` and `cancel`. Other choices
   stay in Elefante Home.
 - Retrieval is bounded by Elefante v2.18.1's governed selector. It is not a
@@ -233,11 +256,12 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test test/*.test.mjs
 ```
 
 The tests use a temporary loopback mock server and do not read or write
-Elefante data. Coverage includes the two tools, automatic recall, delimiter
-escaping, native receipt summaries for singular and plural recall counts,
-one-time setup notices for blocked and unavailable daemons, recovery reset,
-question-focused selection and fallback, end-to-end deadline, opt-out, tool
-hiding and stale-session reconnection.
+Elefante data. Coverage includes the two tools, automatic recall, per-recall
+random boundaries and boundary escaping, native receipt summaries for singular
+and plural recall counts, credential admission blocking, approval-card
+contract/denial/delegated/no-UI fail-closed paths, one-time setup notices,
+recovery reset, question-focused selection and fallback, end-to-end deadline,
+opt-out, bearer rotation/rejection, tool hiding and stale-session reconnection.
 
 ## License
 
