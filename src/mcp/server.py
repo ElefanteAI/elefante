@@ -836,6 +836,13 @@ class ElefanteMCPServer:
         # a synchronous lock wait can block the event loop that must complete
         # the current writer.
         self._write_serialization = asyncio.Lock()
+        # Transaction-scoped Kuzu lock ownership is only safe to release when
+        # no other MCP invocation is in flight. Concurrent recalls share this
+        # one server (and one global GraphStore); an earlier call closing the
+        # store in its finally block could race a peer's graph query and take
+        # the daemon down. Increment/decrement on the serving event loop and
+        # close only on the last active invocation.
+        self._active_tool_invocations = 0
         # Direct stdio transports do not provide an MCP session identifier. Give
         # each server process a stable, explicit origin for its lifetime.
         self._stdio_instance_id = self._provenance_value(
@@ -2563,6 +2570,7 @@ ritual for a self-contained question, and never store secrets or routine chat.""
         @self.server.call_tool()
         async def call_tool(name: str, arguments: Dict[str, Any]) -> Sequence[TextContent | ImageContent | EmbeddedResource]:
             """Handle tool calls"""
+            self._active_tool_invocations += 1
             try:
                 capture_context = self._new_usage_capture_context()
             except Exception as error:
@@ -2772,11 +2780,16 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                 # Release Kuzu write lock after every tool call.
                 # This makes the lock transaction-scoped (held only during the operation)
                 # allowing multiple MCP server instances to take turns without deadlock.
-                try:
-                    from src.core.graph_store import close_graph_store
-                    close_graph_store()
-                except Exception:
-                    pass
+                # Wait until the last concurrent invocation: closing a shared
+                # GraphStore while a peer is querying it races Kuzu's native
+                # connection/database close and can crash the daemon.
+                self._active_tool_invocations = max(0, self._active_tool_invocations - 1)
+                if self._active_tool_invocations == 0:
+                    try:
+                        from src.core.graph_store import close_graph_store
+                        close_graph_store()
+                    except Exception:
+                        pass
     
     async def _handle_enable_elefante(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """Handle elefante-System tool call (action=enable) - Activate Elefante Mode"""

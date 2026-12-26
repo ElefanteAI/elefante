@@ -46,6 +46,21 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Fixed a **daemon crash under concurrent automatic recalls**. The MCP
+  server released its transaction-scoped Kuzu graph lock (`close_graph_store()`)
+  in every tool call’s `finally` block, so a finishing recall could close the
+  shared graph store while peer recalls were still querying it. Under a
+  100-way shared-client burst this produced `GraphStore is closing` /
+  `failed_to_initialize_kuzu` errors, 82/100 failed recalls, and a daemon
+  restart (PID changed `8164 → 8393`). `ElefanteMCPServer` now tracks active
+  tool invocations and closes the graph store only when the last in-flight
+  call finishes; sequential calls still release it after each call. Live
+  after-fix results: **100/100 successful recalls in each of three runs**
+  (p50 2.06–2.34 s, p95 3.32–3.36 s, max ≤3.37 s on the authenticated
+  loopback transport), daemon PID `8566` unchanged, health `ok`, no graph-close
+  errors. New tests `tests/test_mcp_concurrency.py` 2/2; auth 7/7. Note: p95
+  leaves ~0.64 s under the plugin’s 4 s auto-recall deadline at this stress
+  level; 100 concurrent recalls is a stress probe, not a normal workload.
 - Released backend auth hardening and DSH plugin `0.2.5`, closing the
   red-team’s top critical transport finding. The daemon now creates/loads a
   per-install random MCP bearer token at `~/.elefante/daemon.token` (mode
