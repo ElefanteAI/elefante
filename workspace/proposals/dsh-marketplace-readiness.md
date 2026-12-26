@@ -690,3 +690,42 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
   pins the registry entry to `0.2.3`; local `check-submission` passes.
   Existing catalog entry remains valid on `0.2.2` until merged.
+
+### Red-team loop: 100 reviewers and native recall receipts (0.2.4)
+
+- **100 independent red-team reviewers launched in parallel** (10 lenses × 10
+  adversarial personas) through the workflow fan-out. 88 returned valid
+  structured reports (176 findings: 6 critical, 125 high, 20 medium, 25 viral);
+  12 returned no structured output and are not counted. Reviews were
+  closed-book hypotheses grounded in a verified dossier, not an independent
+  audit. Dataset: `dsh-red-team-100-results.json`; synthesis:
+  `dsh-red-team-100-synthesis.md`.
+- **Dominant highest-leverage finding:** make memory visible. Receipt/status
+  was the top action for dozens of reviewers across every lens; “receipt”
+  appeared in 110 finding titles/fixes. Reviewers converged on a visible
+  per-recall receipt as the one artifact that improves comprehension, trust,
+  and shareability together.
+- **Root cause verified in DSH's shipped client bundle:** non-user context
+  rows recognize `instructions`, `catalog`, `snapshot`, `notice`, `relay`, and
+  `recall`. `recall` is reserved for DSH session references; Elefante's
+  evidence used `form: 'recall'` without references and therefore rendered
+  opaque. `form: 'notice'` with a non-empty `summary` renders a native row.
+- **Implemented in 0.2.4:** evidence now emits `form: 'notice'` with summary
+  `Recalled N local memories · evidence only` (singular/plural) and explicit
+  skip summaries for unregistered workspace and unavailable/slow daemon.
+  Evidence text, tags, deadline, fail-open behavior and deduplication are
+  unchanged. Tests **15/15**. README adds a 30-second synthetic acceptance
+  check and accurate install/receipt wording.
+- **Live 0.2.4 verification:** a fresh delegated prompt (no tools) received a
+  context message with source `{kind:'elefante-memory', form:'notice',
+  summary:'Recalled 3 local memories · evidence only'}`, 1,318 chars, 3
+  evidence entries; the answer used the recalled storage-boundary/applicability
+  policy. Native row rendering was verified from the DSH client code, not a
+  screenshot.
+- **Critical findings remain open, not papered over:** loopback daemon lacks
+  caller authentication/origin checks; memory remains a user-role
+  prompt-injection channel; `remember` has policy-level but not daemon-enforced
+  user confirmation; stale 0.2.2 site/no npm; dead-end Discover CTA. No
+  “best-ever,” ROI, dollar-value, injection-proof or full-audit claim is
+  supported. Next loop should prioritize daemon auth/origin enforcement,
+  write-approval enforcement, and adversarial tests before growth promotion.

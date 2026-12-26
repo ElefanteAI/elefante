@@ -46,6 +46,19 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Released the DSH plugin `0.2.4` with **visible, native recall receipts**.
+  After 100 independent red-team reviews (88 structured reports, 176 findings;
+  receipt visibility was the dominant highest-leverage recommendation),
+  automatic recall now emits a DSH-native `notice` context row with a
+  plain-language summary: `Recalled 3 local memories · evidence only` (or
+  singular), `Memory skipped · local daemon unavailable or slow`, or `Memory
+  skipped · workspace not registered`. The previous `form: recall` collided
+  with DSH's reserved session-reference renderer and rendered as an opaque raw
+  XML row; `notice` plus a summary is recognized by DSH's context renderer.
+  Evidence text/delimiters and timeout behavior are unchanged. Plugin tests:
+  **15/15**, now asserting the native receipt metadata for singular/plural
+  recall and both skip summaries. README adds a 30-second synthetic
+  "see it work" acceptance check and honest install/receipt guidance.
 - Updated the DSH plugin to `0.2.3`: raised the default automatic-recall
   end-to-end deadline from 1,800 ms to **4,000 ms**. After idle, a measured
   cold local recall could take about 1.4–2.34 s plus MCP handshake, so the old
