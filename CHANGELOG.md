@@ -46,6 +46,21 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Released DSH plugin `0.2.8` with a **visible no-match receipt**, stronger
+  evidence-boundary escaping, and safer approval wording. A healthy lookup with
+  nothing relevant now produces one native DSH context row with summary
+  **“No relevant local memory found · answered without memory”** and a short
+  instruction to continue normally without retrying recall; it is deduplicated
+  per agent state, resets after a supplied recall, and can be disabled with
+  `showNoMatchReceipt: false`. This closes the “silence when nothing matches”
+  visibility gap (including repeated unrelated questions) without pretending a
+  miss found evidence. Evidence sanitization now entity-escapes **any**
+  `elefante-memory*` tag pattern inside recalled content, not only the current
+  random boundary, and the approval-card question no longer interpolates the
+  raw workspace path (the fenced detail still shows the exact path). Tests
+  **21/21**, including no-match dedupe/reset/disable and a no-match receipt
+  that coexists with blocked/skip states. Semantic prompt injection, shell-level
+  write bypass, and daemon-level approval proof remain open as documented.
 - Released DSH plugin `0.2.7` with **prompt-injection defense-in-depth and a
   credential admission guard**. Automatic recall evidence now uses a fresh
   128-bit random boundary per injection (`elefante-memory-data-<32 hex>`) instead

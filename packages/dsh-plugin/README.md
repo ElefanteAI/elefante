@@ -37,6 +37,13 @@ sessions, memories, or account data.
   same row says **“Memory skipped · local daemon unavailable or slow”** or
   **“Memory skipped · workspace not registered”**. This is DSH's own
   context-injection row, not a separate panel or toast.
+- **A no-match receipt too.** When a healthy lookup finds nothing relevant,
+  DSH shows one collapsed row with **“No relevant local memory found ·
+  answered without memory”**. The model gets a short instruction to continue
+  normally and not retry recall for the same question. It appears once per
+  agent until a supplied recall (or another state) resets it, so unrelated
+  questions do not accumulate repeated rows. Set `showNoMatchReceipt: false`
+  to keep no-match silent.
 - **Question-focused lookup.** When the new text contains substantive
   interrogative sentences, only those sentences are sent to Recall, so trailing
   instructions such as “be brief” or “do not edit files” do not dilute the
@@ -96,7 +103,10 @@ sessions, memories, or account data.
   stopped, slow, blocked, or returns `no_match`, the task still proceeds
   without fabricated memory. A blocked workspace or failed lookup adds one
   `<elefante-memory-notice>` per agent until recall recovers; repeated failures
-  do not repeat the notice. `no_match` is treated as a healthy lookup.
+  do not repeat the notice. `no_match` is a healthy lookup: with the default
+  `showNoMatchReceipt: true` it adds one native no-match receipt per agent
+  state (no memory text or query is shown in its summary), and after a supplied
+  recall a later no-match can show a fresh receipt.
   The 4-second default covers a measured 2.34 s cold local recall plus MCP
   handshake on a busy CPU; the earlier 1.8 s default could time out after idle
   and show a spurious setup notice.
@@ -170,11 +180,12 @@ productivity or ROI benchmark.
 4. Look for the collapsed context row labelled **`elefante-memory`** with a
    summary like **“Recalled 1 local memory · evidence only”**. Expand it to see
    the evidence the model received. The answer should use the stored rule.
+   A lookup with no relevant saved rule instead shows **“No relevant local
+   memory found · answered without memory”** once for that agent.
 
-If no row appears, ask whether the memory lookup was skipped or found no
-match. A “workspace not registered” or “daemon unavailable or slow” summary
-tells you which prerequisite to fix; `no_match` is a healthy lookup with
-nothing to add.
+If a skip row appears, its “workspace not registered” or “daemon unavailable
+or slow” summary tells you which prerequisite to fix. `no_match` is a healthy
+lookup with nothing to add; with `showNoMatchReceipt: false` it remains silent.
 
 ## Configuration
 
@@ -190,6 +201,7 @@ config, so include every value you want to keep.
     autoRecall: true
     autoRecallTimeoutMs: 4000
     autoRecallMaxChars: 1000
+    showNoMatchReceipt: true
 ```
 
 - `autoRecall`: `true` by default; set `false` to disable automatic context.
@@ -197,6 +209,10 @@ config, so include every value you want to keep.
   the model step.
 - `autoRecallMaxChars`: integer 100–1000; default 1000. Caps the user text sent
   to Recall after question-focused selection.
+- `showNoMatchReceipt`: `true` by default; shows one native
+  “No relevant local memory found” receipt per agent state after a healthy
+  no-match lookup and short guidance not to retry recall. Set `false` to keep
+  no-match silent.
 - `daemonUrl`: streamable HTTP endpoint of the local daemon.
 - `daemonTokenFile`: optional path to the daemon's local bearer-token file.
   Defaults to `~/.elefante/daemon.token`; `ELEFANTE_DAEMON_TOKEN_FILE` changes
@@ -215,6 +231,10 @@ config, so include every value you want to keep.
   outcome and supplied count; expanding it shows model-facing evidence, not a
   user-edited memory. This package does not register the workspace, start
   Elefante, or diagnose arbitrary OS failures.
+- No-match receipts are deliberately deduplicated per agent state to keep
+  unrelated questions quiet; a second consecutive no-match produces no row.
+  Disable them with `showNoMatchReceipt: false` if the extra context message is
+  unwanted.
 - The bearer token and Host/Origin checks protect the daemon from other local
   processes and browser-originated requests that cannot read the user's token
   file; they do not protect against malware running as the same OS user, which
