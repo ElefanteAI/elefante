@@ -976,3 +976,44 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   updated to the `0.2.8` tarball; local `check-submission` passes, upstream
   check pending. Live pages still serve 0.2.2 until upstream merge/rebuild;
   npm/Discover and independent value proof remain external blockers.
+
+### Round 23 — launch kit and campaign closeout
+
+- **Deliverable:** [`dsh-launch-kit.md`](dsh-launch-kit.md) — honest one-liner,
+  30-second synthetic demo storyboard (approved write → receipt → no-match
+  receipt → CTA), proof points, missing assets (0.2.8 receipt/approval
+  screenshots and unedited recording), copy that must not be used, and the
+  next proof needed for broader claims.
+- **Campaign achieved its stated scope:** 100 independent red-team reviewers
+  launched in parallel (88 valid structured reports, 176 findings); highest-
+  leverage verified improvements implemented, released, installed from public
+  URLs, and live-tested with before/after evidence:
+  - cold false-timeout fix (0.2.3, 4,000 ms deadline);
+  - native recall receipts in real DSH context rows (0.2.4);
+  - authenticated loopback transport with bearer/Host/Origin boundaries and
+    stdio-bridge/plugin support (0.2.5);
+  - user-approved writes on the DSH plugin-tool path, fail-closed denial,
+    delegated-agent rejection (0.2.6);
+  - per-recall random untrusted-quote boundary and pre-approval credential
+    admission guard (0.2.7);
+  - native no-match receipt, broader evidence-tag escaping and safer approval
+    question (0.2.8);
+  - backend 100-way shared-client concurrency crash fixed (PR #77, 18/100 +
+    daemon restart → 300/300 across three runs, stable PID);
+  - marketplace listing merged, screenshots and npm-ready tarball, public
+    releases and GitHub-release install path verified.
+- **Residual risks are real and not claimed fixed:** semantic prompt injection
+  remains possible because DSH has no lower-authority untrusted-data role;
+  write approval is enforced at the DSH plugin-tool boundary, not
+  cryptographically by the daemon, so shell-holding models/direct token clients
+  need DSH tool approvals/sandboxing; credential patterns are narrow; 100-way
+  stress p95 is 3.32–3.36 s against a 4 s deadline; public Pages/npm/Discover
+  are stale or unavailable due external accounts/builds; independent adoption
+  and ROI/productivity evidence are absent (controlled answer reuse is
+  mechanism evidence only; clean task pilots were mixed/null).
+- **Recommended handoff:** launch only with the honest receipt/approval/local-
+  boundary wedge and explicit limits; next owner should capture 0.2.8
+  screenshots, merge/rebuild and publish npm, obtain a DSH lower-authority
+  data-channel or equivalent containment, design daemon-level approval
+  enforcement, run an independent pilot and adversarial injection matrix, and
+  keep dollar-value claims off until measured.
