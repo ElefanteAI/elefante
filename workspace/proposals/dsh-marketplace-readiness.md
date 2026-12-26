@@ -1,12 +1,18 @@
 ---
-status: RESEARCH — MARKETPLACE READINESS PROPOSAL; NOT IMPLEMENTED
+status: HISTORICAL WORKING JOURNAL — not current status; see workspace/understanding/
 document_owner: Elefante founder and product owner
 target: Next Elefante release and DSH marketplace listing
 question: What does it take for Elefante's DSH memory plugin to be listed and competitive?
-audit_cutoff: 2026-12-25 16:35 EST
+audit_cutoff: 2026-12-25 16:35 EST (later rounds appended; see banner)
 ---
 
 # DSH marketplace readiness: Elefante memory plugin
+
+> **Historical working journal, not a status page.** The front matter above is
+> from the first audit; later rounds were appended through 0.2.13. Current
+> evidence and decisions are in
+> [`workspace/understanding/PROJECT-KNOWLEDGE-MODEL.md`](../understanding/PROJECT-KNOWLEDGE-MODEL.md)
+> and its evidence register. Use this file only as an audit trail.
 
 > **Bottom line.** Listing is a tractable packaging-and-truth exercise, not a popularity contest: the registry has no star or download floor. Competition is harder. The top of the 722-plugin memory category is dominated by automatic recall and local-first storage, not by graph canvases or governance adjectives. Elefante's defensible wedge is **verified local project memory that shows its evidence, writes only on request, and can be corrected/rolled back** — but today that is a backend capability behind a two-tool adapter, not yet a proven marketplace product. The immediate work is P0: publish the unreleased backend fixes, ship and list the package, prove auto-recall end to end, remove two README overclaims, and make first-run activation visible.
 
@@ -1288,3 +1294,22 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   retention, independent task value against AGENTS.md+session search, trust
   closure (Home read auth, daemon approval/shell containment, real-DSH guard
   test), willingness-to-pay. Zero paid marketing; no ROI claim.
+
+### Round 31 — icon correction, over-correction, and independent review (0.2.12–0.2.13)
+
+- **Report:** plugin used a generic blue hexagon instead of the logo shown on
+  GitHub/README. `0.2.12` replaced it with the teal installer elephant, but
+  wrongly claimed that was the GitHub avatar and added an overfit SVG title/
+  description plus verbose notes. The GitHub avatar/root README logo is the
+  **black elephant + molecule + ELEFANTE** mark.
+- **Correction (`0.2.13`):** use that repository/GitHub logo on a light rounded
+  tile for `icon.svg` and `assets/icon-256.png`; SVG title/aria-label simply
+  “Elefante”, no description/internal note. Packaging test decodes the embedded
+  PNG and compares it byte-for-byte with `icon-256.png`; README note reduced to
+  one sentence. Old 0.2.2 screenshots remain stale and need recapture.
+- **Independent review:** seven independent read-only agents and a root audit
+  found broader documentation/evidence slop: stale version strings, broken
+  `releases/latest`, unreleased-daemon dependencies, internal logs presented as
+  status, retracted/stale proof references. The corrected model is in
+  `workspace/understanding/`; do not treat earlier rounds above as current
+  claims.

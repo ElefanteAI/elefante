@@ -1,4 +1,7 @@
-# Elefante memory for DSH — honest launch kit
+# Elefante memory for DSH — historical launch-kit draft
+
+> **Superseded draft for 0.2.8.** Do not cite its proof or metrics as current;
+> see [`workspace/understanding/PROJECT-KNOWLEDGE-MODEL.md`](../understanding/PROJECT-KNOWLEDGE-MODEL.md).
 
 Status: internal launch plan for **0.2.8**. Nothing here is approved external
 copy; no “best ever,” productivity, ROI, or injection-proof claim belongs in a

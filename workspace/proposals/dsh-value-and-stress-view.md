@@ -1,5 +1,8 @@
 # Elefante DSH memory — stress, red-team, and high-value view
 
+> **Superseded historical memo (0.2.11).** Current evidence and decisions:
+> [`workspace/understanding/PROJECT-KNOWLEDGE-MODEL.md`](../understanding/PROJECT-KNOWLEDGE-MODEL.md).
+
 Date: 2026-12-26. Scope: plugin **0.2.11** released (PR #84, merge `c3be0ba`)
 and installed from the public tarball; daemon/Home hardening live on PID
 15213. This is a decision memo, not marketing copy.
