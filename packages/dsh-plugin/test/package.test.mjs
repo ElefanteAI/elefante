@@ -48,17 +48,18 @@ test('declared marketplace screenshots exist and are packed for npm', () => {
   }
 })
 
-test('plugin icon is the little-elephant brand mark, not the legacy hexagon', () => {
+test('plugin icon is self-contained and embeds the shipped Elefante logo PNG', () => {
   const iconPng = readFileSync(join(root, 'assets/icon-256.png'))
   const iconSvg = readFileSync(join(root, 'icon.svg'), 'utf8')
   assert.equal(iconPng.subarray(1, 4).toString('ascii'), 'PNG')
   assert.equal(iconPng.readUInt32BE(16), 256)
   assert.equal(iconPng.readUInt32BE(20), 256)
-  assert.ok(iconPng.length > 20_000, 'icon-256 still looks like the compact legacy hexagon')
-  assert.match(iconSvg, /<title>Elefante little elephant<\/title>/)
-  assert.match(iconSvg, /aria-label="Elefante little elephant"/)
-  assert.match(iconSvg, /data:image\/png;base64,/)
-  assert.equal(iconSvg.includes('Layered memory'), false)
+  assert.match(iconSvg, /aria-label="Elefante"/)
+  assert.match(iconSvg, /<title>Elefante<\/title>/)
+  assert.equal(/<desc|little[- ]elephant|Layered memory/i.test(iconSvg), false)
+  const embedded = iconSvg.match(/href="data:image\/png;base64,([^"]+)"/)
+  assert.ok(embedded, 'icon.svg must embed its PNG')
+  assert.deepEqual(Buffer.from(embedded[1], 'base64'), iconPng)
   assert.equal(includedByPackageFiles('icon.svg'), true)
   assert.equal(includedByPackageFiles('assets/icon-256.png'), true)
 })

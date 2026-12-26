@@ -6,6 +6,10 @@ runtime: DSH 0.3.0-rc.4 desktop; elefante-dsh-memory 0.2.2; 20 live memories
 
 # Natural-paraphrase recall benchmark
 
+> **Historical pass.** The headline below is the pre-Round-9 result (22/27);
+> the later deployed rerun reached 24/27 (later rounds in this file). Do not cite
+> 22/27 as current. This benchmark is answer selection, not task-outcome proof.
+
 ## What was measured
 
 Twenty-seven read-only natural questions were written from nine stored Elefante

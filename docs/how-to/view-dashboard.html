@@ -613,10 +613,7 @@ projection data.</p>
 does not expose Recall's vector, concept, co-activation, authority, or temporal
 signal breakdown.</p>
 <h3 id="2-the-local-management-session"><a class="heading-anchor" href="#2-the-local-management-session">2. The local management session</a></h3>
-<p>A direct local visit can request a short-lived, origin-bound capability from the
-loopback daemon. The raw capability stays in browser memory. A legacy
-capability-bearing URL fragment, when supplied by an agent, is removed from
-browser history before the page renders.</p>
+<p>A direct local visit is read-only for controls. Live controls require a short-lived, origin-bound capability supplied in the URL fragment by an authenticated launch such as <code>elefante-DashboardOpen</code>. The raw capability stays in browser memory and the fragment is removed before the page renders.</p>
 <p>The capability permits only named Project, Remember, Recall-test, Correct,
 Resolve, and Recover routes. It is not a generic store, file, shell, MCP, or
 query proxy. Mutations retain their preview, explicit confirmation, one-use
@@ -1220,7 +1217,7 @@ replaying any operation. Inactive or missing-folder registrations cannot be sele
 </tr>
 <tr>
 <td>Management enabled</td>
-<td>The short-lived local session can call named project controls</td>
+<td>An authenticated fragment-granted session can call named project controls; direct visits stay read-only</td>
 </tr>
 <tr>
 <td>Read-only</td>
@@ -1515,7 +1512,7 @@ without a separately authenticated operator boundary.</p>
 <li><code>/api/control-config</code>, which exposes only the configured loopback daemon port</li>
 </ul>
 <p>Named management requests go to the daemon's separate local control service and
-require its short-lived origin-bound capability. Home cannot regenerate the
+require its short-lived origin-bound capability, delivered by authenticated launch (or minted with the daemon bearer on <code>/control/session</code>). A direct visit receives none. Home cannot regenerate the
 snapshot, open the stores, run arbitrary tools, or select arbitrary backup or
 support-report destinations.</p>
 <h2 id="troubleshooting"><a class="heading-anchor" href="#troubleshooting">Troubleshooting</a></h2>

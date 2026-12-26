@@ -18,8 +18,9 @@ Published v2.18.1: 18 tools · 2 prompts · Python 3.11–3.13 · MCP 1.30.0
 ## Install
 
 1. Download the matching installer ZIP from the
-   [latest release](https://github.com/ElefanteAI/elefante/releases/latest),
-   verify its SHA-256, and extract it.
+   [v2.18.1 release](https://github.com/ElefanteAI/elefante/releases/tag/v2.18.1),
+   verify its SHA-256, and extract it. (The DSH plugin is released separately;
+   `releases/latest` currently resolves to the newest plugin tag.)
 2. Open `Install Elefante.command` on macOS. If macOS asks, Control-click it,
    choose **Open**, then **Open** again. Administrator access and Terminal
    commands are not required. On Windows, open `Install Elefante.bat`; on Linux,
@@ -116,7 +117,7 @@ published product contract.
 
 ## Published boundary
 
-The v2.15.2 customer profile exposes 18 MCP tools and 2 prompts. The local
+The v2.18.1 customer profile exposes 18 MCP tools and 2 prompts. The local
 daemon owns embedded SQLite vectors and Kuzu relationships; connected hosts use
 local HTTP or a storage-free stdio bridge. Memory, graph, media, dashboard, and
 consented Session Intelligence data stay local by default. Elefante has no

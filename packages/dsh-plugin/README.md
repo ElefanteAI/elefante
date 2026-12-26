@@ -13,11 +13,8 @@ provenance and conflict warnings instead of injecting a raw history dump.
 
 ![Elefante memory installed and enabled in DSH Plugins](assets/screenshots/installed-enabled.png)
 
-Screenshots were captured on DSH `0.3.0-rc.4` from an isolated local web
-profile with the public `0.2.2` tarball installed. They contain no user
-sessions, memories, or account data. Those `0.2.2` captures show the legacy
-hexagon icon; the current `0.2.12` package uses the official little-elephant
-brand mark shown on the GitHub organization and installer icon.
+Screenshots were captured on DSH `0.3.0-rc.4` with the `0.2.2` tarball; they
+show the earlier hexagon icon and contain no user data.
 
 ## What it does
 
@@ -188,7 +185,7 @@ a packed `.tgz` or its public URL. To install the official release directly:
 
 ```sh
 dsh plugin --profile desktop add \
-  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.12/elefante-dsh-memory-0.2.12.tgz
+  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.13/elefante-dsh-memory-0.2.13.tgz
 ```
 
 Then open **Plugins → Installed plugins** near the bottom of the page; the
