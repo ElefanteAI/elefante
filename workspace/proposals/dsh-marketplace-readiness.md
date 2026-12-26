@@ -1179,3 +1179,29 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   app restart); existing DSH raw-tool users should restart DSH after rerunning
   setup. Semantic injection/daemon approval/shell containment and external
   npm/Pages/independent ROI remain open.
+
+### Round 28 — installer/auth fix merged; continuation objective closeout
+
+- **Merged:** PR #83 at
+  `1e3c57fbca47deaa9bed0a6e2948a7abe0199591`; remote Python, dashboard and
+  Ubuntu/macOS/Windows builds pass; only tracked external Pillow 13.0.0 audits
+  fail (#66). Local state: public plugin **0.2.10** installed, desktop profile
+  has **zero raw MCP refs**, daemon PID **5517**, health `ok`.
+- **Registry readiness:** listing PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  now reports both `check` and `Submission gate` **SUCCESS**,
+  `mergeStateStatus: CLEAN`; it remains **OPEN** awaiting upstream merge/rebuild.
+  Public Pages still serve 0.2.2; npm/Discover not available.
+- **Continuation objective achieved:** the post-idle false timeout was diagnosed
+  and removed by warm startup and safe cold grace (0.2.9/0.2.10, live
+  3,350.6 ms → 173.5–177.7 ms first recall); onboarding/auth is coherent (stale
+  profile raw MCP removed, 401s stopped, setup installer now emits authenticated
+  stdio bridge and migrates exact legacy blocks, user-edited blocks preserved);
+  next trust invariants shipped (strict warmup fail-closed, blocked response
+  preserves cold grace); all evidence and limitations are recorded above.
+- **Residual risks unchanged and explicitly not fixed:** semantic prompt
+  injection (needs lower-authority DSH data channel), daemon-enforced approval
+  and shell containment, cold grace worst-case 8 s on a first failing call,
+  stale Pages/npm/Discover, fresh 0.2.10 screenshots/recording, independent
+  productivity/ROI evidence, and full host-lifecycle certification of the DSH
+  installer inside a fresh DSH app restart. No “best ever” claim.
