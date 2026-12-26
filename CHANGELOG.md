@@ -11,8 +11,24 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+> **Status:** Published DSH plugin releases `0.2.0`–`0.2.14` are recorded in this
+> section because they shipped without a daemon version bump (latest:
+> `dsh-plugin-v0.2.14`). Other entries here are pending daemon changes, are
+> **not** in published v2.18.1, and await a daemon release. `[Unreleased]` is
+> not a plugin version. Plugin releases are marked GitHub pre-releases so
+> `releases/latest` stays the customer installer.
+
 ### Added
 
+- DSH plugin `0.2.14` — **developer-preview truth and refreshed storefront UI,
+  no runtime behavior change.** The published customer installer remains
+  v2.18.1 and lacks the streaming-GET/compound-question Recall fixes on `main`;
+  plugin README and DSH locale now state that full 0.2.x behavior needs a
+  `main`-based daemon and that no public installer contains both fixes. Removed
+  the stale 0.2.2 hexagon screenshots and recaptured both real DSH Plugins
+  views at 0.2.14 from an isolated local web profile (new repository-logo icon,
+  developer-preview copy, no user data). Plugin releases are marked GitHub
+  pre-releases so `releases/latest` stays the customer installer.
 - An optional DeepSeek Harness plugin (`packages/dsh-plugin`,
   `elefante-dsh-memory@0.2.0`): automatic read-only recall of bounded,
   governed Elefante evidence before new user- or agent-authored input, plus

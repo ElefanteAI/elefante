@@ -7,7 +7,8 @@ This is the supported customer path.
 ## Requirements
 
 - macOS, Windows, or Linux
-- Python 3.11, 3.12, or 3.13
+- Python 3.11, 3.12, or 3.13 if already installed; when none is available,
+  setup downloads a private Python 3.12 (internet required)
 - at least 2 GB of free disk space (the install itself uses about 0.6 GB)
 - internet access while the locked runtime dependencies are installed
 
@@ -259,7 +260,8 @@ as a first response.
 
 Common blockers:
 
-- **Unsupported Python:** install Python 3.11–3.13 and rerun.
+- **Unsupported Python:** install Python 3.11–3.13 or allow setup to fetch its
+  private Python 3.12, then rerun.
 - **Host not connected:** close the host, rerun the installer, then restart the
   host.
 - **User-managed `elefante` entry:** the installer preserves it and reports a

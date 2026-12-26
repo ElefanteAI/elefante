@@ -3,6 +3,12 @@
 Local-first, governed project memory for DSH, backed by a running
 [Elefante](https://github.com/ElefanteAI/elefante) daemon.
 
+> **Developer preview — no published customer installer supports full 0.2.x
+> recall behavior yet.** The latest customer installer is v2.18.1. It lacks the
+> streaming-GET and compound-question Recall fixes now on `main`; no public
+> installer contains both. Use this plugin only with a verified `main`-based
+> daemon until the next customer release includes those fixes.
+
 Elefante separates remembering from recalling: useful memory is written only
 when the user explicitly asks, and recall returns bounded evidence with
 provenance and conflict warnings instead of injecting a raw history dump.
@@ -13,8 +19,9 @@ provenance and conflict warnings instead of injecting a raw history dump.
 
 ![Elefante memory installed and enabled in DSH Plugins](assets/screenshots/installed-enabled.png)
 
-Screenshots were captured on DSH `0.3.0-rc.4` with the `0.2.2` tarball; they
-show the earlier hexagon icon and contain no user data.
+Screenshots were captured on DSH `0.3.0-rc.4` with an isolated local web profile
+running `elefante-dsh-memory` `0.2.14`. They show the repository-logo icon and
+developer-preview requirements, and contain no user data.
 
 ## What it does
 
@@ -145,9 +152,11 @@ only the two tools.
 
 ## Requirements
 
-- A running local Elefante daemon, v2.18.1 or later, at the configured URL.
-  Use a build that includes the streaming-GET and compound-question Recall
-  fixes now on `main`; the published v2.18.1 runtime predates both.
+- A running local Elefante daemon at the configured URL. **Published customer
+  installer v2.18.1 is not sufficient for full 0.2.x behavior:** it lacks the
+  streaming-GET and compound-question Recall fixes now on `main`, and no public
+  installer contains both. Until a customer release includes them, this plugin's
+  full behavior is developer-only, tested against a daemon built from `main`.
 - Current daemon `main` creates and reads the local MCP token automatically.
   If the plugin runs under a different `HOME` than the daemon, point
   `daemonTokenFile` or `ELEFANTE_DAEMON_TOKEN_FILE` at the same file. For an
@@ -174,6 +183,10 @@ The bundle has no install dependencies, native modules, or build step.
 
 ## Install
 
+GitHub-only developer preview. Do not present a `main` checkout as a customer
+installation. Plugin releases are marked GitHub pre-releases so the repository's
+`releases/latest` continues to point to the customer installer.
+
 From a local checkout of this package:
 
 ```sh
@@ -185,7 +198,7 @@ a packed `.tgz` or its public URL. To install the official release directly:
 
 ```sh
 dsh plugin --profile desktop add \
-  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.13/elefante-dsh-memory-0.2.13.tgz
+  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.14/elefante-dsh-memory-0.2.14.tgz
 ```
 
 Then open **Plugins → Installed plugins** near the bottom of the page; the
@@ -238,10 +251,10 @@ config, so include every value you want to keep.
 
 - `autoRecall`: `true` by default; set `false` to disable automatic context.
 - `autoRecallTimeoutMs`: integer 250–10000; default 6000. Failure never blocks
-  the model step. The default was raised from 4000 after live stress showed
-  33/100 identical and 26/80 varied concurrent recalls missing the 4 s deadline
-  on a loaded machine, while all completed within 6 s (p95 5,007 ms and
-  4,204 ms respectively).
+  the model step. The default was raised from 4000 after concurrent-recall
+  stress missed the shorter deadline; deadline-survival is not by itself an
+  adoption, task-outcome, or ROI result. Measurements are recorded in the core
+  changelog.
 - `autoRecallColdTimeoutMs`: integer 250–10000; default 8000 when
   `autoRecallTimeoutMs` is not explicitly configured; an explicit
   `autoRecallTimeoutMs` alone preserves that strict budget. After five quiet
