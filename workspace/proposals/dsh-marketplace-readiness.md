@@ -1112,3 +1112,38 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   no-match delayed beyond warm deadline; plugin tests **24/24**.
 - **Docs:** README/architecture explain fail-closed startup warmup and the
   blocked-response cold-grace rule; `CHANGELOG` records both.
+
+### Round 26 — 0.2.10 released/installed; strict warmup live; installer gap found
+
+- **Released/installed:** PR #82 merged at
+  `713e9bc96d77fd72dbbfa9401c51ad7bfe42f4e7`; release `dsh-plugin-v0.2.10`
+  SHA-256
+  `22d44512b7d99e9812856d6ed4b45dff1e2fc6c7709b5fcde5affadb41fb1dc5`
+  (925 KB, 12 files); public URL installed, version `0.2.10`. Remote Python,
+  dashboard, and Ubuntu/macOS/Windows builds pass; only tracked external
+  Pillow 13.0.0 audits fail (#66, including clean macOS candidate audit); the
+  two release-publish jobs skip as expected on PRs. Backend baseline remains
+  92 passed / 7 known failures.
+- **Live daemon:** deployed strict-fail-closed `daemon.py` byte-match, PID
+  **5517**, health `ok`; startup warmup logged project-scoped in **1,278.7 ms**;
+  first authenticated Recall **177.7 ms**, next **117.4 ms** (cold baseline
+  3,350.6 ms). Historical 401 count remained 15 — no new auth errors.
+- **Public 0.2.10 live:** new agent triggered discarded prewarm + actual recall
+  (both completed by ~15:50:55); native supplied receipt `Recalled 3 local
+  memories · evidence only`, 1,908 chars, 3 evidence entries, random boundary,
+  one closing tag, untrusted preamble, **0 tools**; no new 401s.
+- **Registry:** PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  updated via GitHub API commit
+  `2ef9da2a758f101420236ecde8359b00ecbe7bb4` to 0.2.10; YAML validates
+  (`url,name,category,description,icon,tarball`), tarball HEAD 200, content
+  length 947,188. Upstream check status queued/unknown; Pages still 0.2.2.
+- **Next onboarding/auth gap found:** `scripts/setup/configure_deepseek_harness.py`
+  (and `agents/manifests/ide-integration.yaml`) still generate the legacy raw
+  Streamable-HTTP `mcp-server-elefante` block with only
+  `X-Elefante-Client-Tool` and no `Authorization`, so a fresh installer run
+  would reintroduce the 401-loop we just removed manually. Existing owned
+  blocks are preserved rather than migrated. Next round should switch the DSH
+  raw-MCP installer to the authenticated `src.mcp.stdio_bridge` transport (or
+  remove automatic raw registration in favor of the focused plugin), document
+  the upgrade, and add tests/migration for legacy owned blocks.
