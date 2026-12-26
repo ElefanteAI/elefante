@@ -38,6 +38,17 @@ external audit; their claims were cross-checked against root probes and source.
 - Root README/GitHub visual comparison; full holdout row at `PLANNING.md:810`; stale control text in `view-dashboard.html`; stale readiness front matter/launch kit/benchmark headline.
 - Cross-checked the 4s/6s stress JSON and harness against daemon logs; accepted quality caveats.
 - After the review corrections, 0.2.13 was published/installed (`5195887…`/`ce2fcd66…`), installed/source icon hashes match, and the Python link test caught missing evidence-target commits before passing on `8d15e74`.
+- Post-audit completion (2026-12-26): core PR #87 merged (`68880ac…`) and
+  plugin `0.2.14` released/installed (`2d249eb9…`) as a prerelease with truthful
+  developer-preview requirements and refreshed real-DSH screenshots; all 15
+  plugin releases are prereleases with `latest=false`, restoring
+  `/releases/latest` → v2.18.1 installers. ElefanteUI PR #31 (`4070dad7…`)
+  promoted the site/guide to v2.18.1; exact production verification passed at
+  `4070dad7…` and docs record `1af921a…`, Production Smoke and Website CI
+  passed, and website dependency audits were remediated. Open gaps remain:
+  Pillow CVE #66, no published daemon with main-only plugin fixes,
+  unauthenticated Home reads, unproven real-DSH approval/raw-guard E2E, and
+  unproven external adoption/outcome lift.
 
 ## Limitations of this review
 

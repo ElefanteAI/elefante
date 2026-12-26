@@ -6,6 +6,20 @@ agent record is [`independent-agent-review.md`](independent-agent-review.md).
 Claim labels are `[E## · type · confidence]`; “tested” means a test/probe ran,
 not that an independent party verified it.
 
+> **Post-audit remediation (same day, 2026-12-26):** The factual snapshot below
+> is what the review found before remediation. Release-feed and documentation
+> contradictions were then fixed: all DSH plugin releases are GitHub
+> pre-releases (`latest=false`) so `/releases/latest` resolves to **v2.18.1**
+> installer assets; core docs/plugin **0.2.14** (developer preview, truthful
+> requirements, refreshed DSH screenshots) merged in PR #87 (`68880ac…`);
+> `elefante.ai` and `/docs` moved from v2.15.2 to **v2.18.1** in PR #31
+> (`4070dad…`, live verification recorded at `1af921a…`); stale screenshots,
+> version/requirement claims and website dependency audit blockers were fixed.
+> Remaining gaps in §8–§10 still apply, notably no published daemon includes
+> the plugin's main-only recall fixes, Pillow audit #66, unauthenticated Home
+> reads, unproven real-DSH approval/raw-guard E2E, and unproven external
+> adoption/outcome lift.
+
 ## 1. Decision Surface
 
 | # | Decision | Recommended direction | Supporting evidence | Confidence | Strongest falsifiable reversal condition |
