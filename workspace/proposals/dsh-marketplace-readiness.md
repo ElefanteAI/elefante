@@ -1205,3 +1205,86 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   stale Pages/npm/Discover, fresh 0.2.10 screenshots/recording, independent
   productivity/ROI evidence, and full host-lifecycle certification of the DSH
   installer inside a fresh DSH app restart. No “best ever” claim.
+
+### Round 29 — stress test exposes 4 s deadline tail; red-team finds write-grant bypass
+
+- **Staged live read-only stress (harness + raw JSON in this directory):**
+  at shipped 4,000 ms warm budget, **100 identical concurrent recalls: 67/100**
+  (33 client aborts at ~4.02 s; p50 3,729 ms); 40 varied 40/40; **80 varied
+  54/80**; 20 valid + 50 invalid auth 20/20 vs 50/50 rejected (30×401, 20×403).
+  Daemon PID 5517 unchanged, health ok, **241 starts/241 completions**, no
+  retrieval errors; RSS ~0.55–0.69 GB. At **6,000 ms**: 100/100 identical
+  (p50 3,323, p95 5,007, max 5,058 ms), 80/80 varied (p95 4,204 ms), 40/40,
+  mixed 20/20 + 50/50. Caveats: one loaded Mac, not 100 users; 6 s run followed
+  4 s run, so warm caches/JIT may contribute. **Fix:** default warm deadline
+  4,000→**6,000 ms** (cold grace stays 8,000; explicit config strict); new
+  4.3 s-tail regression test. Non-blocking stress → memory footprint.
+- **Independent reliability review found deeper issues**, all addressed or
+  dispositioned: handshake/init/stale-404 retries ignored outer deadline;
+  warm state survived daemon restarts; startup warmup sat outside the graph
+  close fence; warmup called `ensure_system_baseline()` and could write specs;
+  agent-created warmups stampeded; blocked policy responses were mislabelled
+  “workspace not registered”; install URL pinned0.2.4.
+- **Independent red-team review found a CRITICAL write-grant bypass:**
+  `/control/session` on port 8765 minted a 900 s Home control grant from a
+  forged allowed `Origin` alone, with no bearer; `/control` was outside
+  `DaemonAuthMiddleware`. Reproduced live: Origin-only POST returned 200 and a
+  grant. **Fixed:** when auth is enabled `/control/session` now requires the
+  daemon bearer (401 `CONTROL_AUTH_REQUIRED` otherwise); Origin+valid bearer
+  still returns 200 (live verified); `/api/control-config` returns
+  `available:false`, `mode:'snapshot_only'`,
+  `reason_code:'CONTROL_CAPABILITY_REQUIRED'`. Supported Home control uses the
+  short-lived fragment grant from authenticated `elefante-DashboardOpen`;
+  direct Home views no longer mint sessions.
+- **Still open HIGH from red-team:** Home `/api/graph` (live 200, 109,445 bytes)
+  and `/api/search` on loopback:8000 are unauthenticated; another local
+  process/OS user can read private snapshot data. Docs corrected to state
+  single-user isolation requirement; this remains a real boundary failure for
+  shared hosts and any “private” claim.
+- **Other red-team findings:** raw write-tool bypass via DSH on-demand loader /
+  future tools fixed in plugin code with global `ctx.tools.guard` (fake-DSH
+  test; real-DSH on-demand E2E not yet); blocked-receipt classification fixed;
+  install URL0.2.11 + version test; warmup single-flight/stale reset fixed;
+  compatibility-mode workspace scope, `keep_both` overlap detail, daemon-level
+  approval/shell containment, semantic injection remain documented open.
+
+### Round 30 — 0.2.11 released/installed; high-level value decision recorded
+
+- **Code/release:** fixes merged via PR #84 at
+  `c3be0ba200d2145c2f955428d89e2980dac48b9e`; release `dsh-plugin-v0.2.11`
+  SHA-256
+  `01362780a5e9eb4aa4f67dd77d22429df0fedc2ea0113d776d272e8016d16689`
+  (927 KB, 12 files), installed from public URL, version `0.2.11`.
+  CI Python, dashboard, Ubuntu/macOS/Windows pass; only tracked external
+  Pillow 13.0.0 audits fail (#66). First CI rerun caught a compatibility
+  regression: our `_recall_answer_context` passed `ensure_baseline` to
+  zero-arg monkeypatched test doubles; fixed to preserve zero-arg call for
+  normal recalls (`8adcf3b`). Local MCP daemon/project-scoping suites remain
+  7 known baseline failures; plugin **29/29**, warmup **6/6**, auth **7/7**,
+  concurrency **4/4**, DSH adapter **24/24**, targeted Home/dashboard suites
+  pass.
+- **Live backend:** deployed byte-match, restarted **PID 15213**, health `ok`;
+  warmup **752.9 ms** project-scoped. Live control probes after restart:
+  Origin-only **401 `CONTROL_AUTH_REQUIRED`**, valid bearer **200**,
+  control-config `available:false`, `CONTROL_CAPABILITY_REQUIRED`. Public
+  0.2.11 new-agent check: prewarm + actual recall, native receipt **2 local
+  memories · evidence only** (1,927 chars, fresh random boundary, one closing
+  tag, untrusted preamble, 0 tools); no actual error-level daemon events after
+  mark. Historical 401/403 counters rose only from explicit negative
+  probes/tests.
+- **Distribution:** prior listing PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  **MERGED** at `2697e6a6dc4af62dc35a892ea45f5fae6c81ca16` for 0.2.10. New
+  PR [#26941](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26941)
+  updates to 0.2.11 (fork branch `update-elefante-memory-0.2.11`, commit
+  `6a95ba630e6d74da7798106ec4438201735d89f8`, YAML valid, tarball HTTP 200
+  948,986 bytes); check queued. Live page still served 0.2.2/0.2.4 at check
+  time; npm 404; **0 stars/forks, 68 release downloads across 12 releases**.
+- **High-level value view:** added
+  [`dsh-value-and-stress-view.md`](dsh-value-and-stress-view.md). Verdict:
+  high-value for a narrow governance-heavy local power user / feature wedge
+  for Home; not proven venture-scale. Cap next tranche at few engineer-weeks +
+  5–10 design partners; gates: rebuilt npm listing/≥10 external installs,
+  retention, independent task value against AGENTS.md+session search, trust
+  closure (Home read auth, daemon approval/shell containment, real-DSH guard
+  test), willingness-to-pay. Zero paid marketing; no ROI claim.

@@ -1,7 +1,8 @@
 # Elefante DSH memory — stress, red-team, and high-value view
 
-Date: 2026-12-26. Scope: plugin **0.2.11** staged on PR #84; daemon/Home
-hardening live on PID 13951. This is a decision memo, not marketing copy.
+Date: 2026-12-26. Scope: plugin **0.2.11** released (PR #84, merge `c3be0ba`)
+and installed from the public tarball; daemon/Home hardening live on PID
+15213. This is a decision memo, not marketing copy.
 
 ## 1. High-level view
 
@@ -22,7 +23,7 @@ is narrower than “AI that never forgets.”
 tranche at a few engineer-weeks plus 5–10 design partners; no paid marketing.
 Pursue only if distribution and external retention clear the gates below;
 otherwise fold it into Elefante Home as a free connector. Evidence supports
-mechanism, not demand: **0 stars, 0 forks, 67 downloads across 11 releases,
+mechanism, not demand: **0 stars, 0 forks, 68 downloads across 12 releases,
 npm 404, no independent users or revenue, and null/mixed clean task pilots**.
 
 ## 2. Stress test: what broke and what changed
@@ -108,9 +109,12 @@ remains; approval proof and independent value remain open.
 
 - **Distribution:** listing PR
   [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
-  **merged** at `2697e6a` (0.2.10), but the live page still shows 0.2.2/0.2.4
-  assets, npm is 404, no Discover presence. 0 stars/forks, 67 release downloads
-  across 11 releases, no independent user retention or willingness-to-pay.
+  **merged** at `2697e6a` (0.2.10); a follow-up
+  [#26941](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26941)
+  points the entry at 0.2.11. The live page was still serving older
+  0.2.2/0.2.4 assets at check time, npm is 404, no Discover presence.
+  0 stars/forks, 68 release downloads across 12 releases (mostly self/test
+  installs), no independent user retention or willingness-to-pay.
 - **Substitutes:** DSH session logs, `AGENTS.md`/`CLAUDE.md`, session
   references/search, and 700+ memory plugins. Approval/receipts are a feature
   lead, not a moat; DSH could absorb them or add a lower-authority data channel.
@@ -149,5 +153,9 @@ remains; approval proof and independent value remain open.
   rebuilding; capture 0.2.11 screenshots/recording.
 - Publish only the honest wedge: visible recall/no-match receipts, approval
   before DSH-tool writes, authenticated local daemon, documented limits.
-- The 0.2.11 release is staged in PR #84; final publish/install/listing update
-  follows its CI and verification.
+- 0.2.11 is released (`dsh-plugin-v0.2.11`, SHA-256 `01362780…`) and installed;
+  the 0.2.11 listing update PR #26941 awaits upstream merge/rebuild. PR #26690
+  (0.2.10) merged, confirming the listing path works; the live page build still
+  lags. Live 0.2.11 public install: PID 15213, warmup 752.9 ms, native receipt
+  2 memories / 1,927 chars, fresh random boundary, preamble present, 0 tools;
+  Origin-only control probe →401, valid bearer →200.
