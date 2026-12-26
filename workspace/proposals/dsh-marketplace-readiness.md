@@ -876,3 +876,22 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   use DSH tool approvals/sandboxing. User-role prompt injection remains a
   separate open critical finding. No “best ever,” ROI, or injection-proof
   claim is supported.
+- **Released and installed publicly:** PR #78 merged at
+  `6d9b214f7ea9839db021247b08f37c1851bd2a00`; release `dsh-plugin-v0.2.6`
+  asset SHA-256
+  `3f8a0bb9a96a270bf0131697e24cb340908bfed9c23e57652d16dc7a55beceb7`
+  (921 KB, 12 files) was published and installed from its public URL;
+  installed version/dependency are `0.2.6`. Remote Python + dashboard pass;
+  only tracked external Pillow 13.0.0 audit fails (#66).
+- **Public-tarball live checks:** fresh delegated recall produced the native
+  receipt `Recalled 2 local memories · evidence only` (1,500 chars, 2 evidence
+  entries, 0 tools); a separate delegated agent called
+  `elefante_memory_remember` once and got “Delegated agents cannot approve
+  Elefante memory writes. Nothing was saved.”; authenticated Recall for that
+  second canary returned `no_match`, `supplied_count: 0`, not in context.
+  Daemon PID 8566 unchanged, health `ok`, token `0600`.
+- **Registry update:** PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  updated to the `0.2.6` tarball; local `check-submission` passes. Live site
+  still serves 0.2.2 until upstream merges/rebuilds; npm/Discover and
+  independent value proof remain external blockers.
