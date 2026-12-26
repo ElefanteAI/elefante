@@ -229,6 +229,16 @@ See [`token-intelligence.md`](token-intelligence.md) and
   call. Stress evidence: 100 concurrent shared-client recalls failed 82/100
   and restarted the daemon before the fix; three after-fix runs were 100/100
   each with a stable daemon PID.
+- **Cold-start warmup:** on launch the daemon runs one discarded, read-only,
+  project-scoped Recall after the MCP manager starts, loading the embedding
+  model, vector collection, Kuzu store, and orchestrator before the user's
+  first prompt (`ELEFANTE_DAEMON_WARMUP=0` disables it for tests). Measured
+  after cold start: first authenticated Recall fell from **3,350.6 ms** to
+  **173.5 ms** (warmup itself **605.4 ms**, next recall **126.1 ms**). The DSH
+  plugin also sends one discarded local warmup query on `agent/created`,
+  remembers a five-minute warm window, and grants a larger first-call cold
+  budget after five quiet minutes while keeping the normal 4,000 ms deadline
+  for warm calls.
 - **Session Intelligence:** a separate consent-gated SQLite ledger accepts
   typed provider-actual or estimated usage metadata through its CLI or
   `/events/usage`. It supports dated rate cards, outcome records, Signal Cards,

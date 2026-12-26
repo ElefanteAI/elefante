@@ -940,3 +940,123 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
   updated to the `0.2.7` tarball; local `check-submission` passes, upstream
   check pending. Live pages still serve 0.2.2 until merge/rebuild.
+
+### Round 22 — visible no-match receipt and tighter escaping (0.2.8)
+
+- **Closed the “silence on no match” visibility gap.** A healthy lookup that
+  finds nothing relevant now produces one native DSH row: **“No relevant local
+  memory found · answered without memory”**, with a 220-char model-facing note
+  to continue normally without retrying recall for the same question. It is
+  deduplicated per agent state, resets after a supplied recall (or another
+  state), and can be disabled with `showNoMatchReceipt: false`. Unrelated
+  questions no longer leave the user unable to tell whether memory ran.
+- **Tighter structural escaping:** evidence now entity-escapes **any**
+  `elefante-memory*` tag pattern inside recalled content, not only the live
+  random boundary; the approval question also stops interpolating the raw
+  workspace path (the fenced detail still shows the exact target path).
+- **Live verification (source-linked and public tarball):** 0.2.8 no-match
+  prompts produced native receipt source `{kind:'elefante-memory',
+  form:'notice', summary:'No relevant local memory found · answered without
+  memory'}`, 220 chars, 0 tool calls; the model answered normally without
+  retrying recall. Supplied recall still produces the 0.2.4 receipt and its
+  random boundary.
+- **Tests:** plugin **21/21** (no-match dedupe/reset/disable; coexistence with
+  blocked/skip; all prior approval, credential, bearer, boundary and receipt
+  tests).
+- **Released and installed:** PR #80 merged at
+  `9afea1b39e42991565ec53afd55a226fa5b598d4`; release `dsh-plugin-v0.2.8`
+  SHA-256
+  `e7dfc0ac1f275cc3f39d81605b93cfacd5e09a952e15b3ae56fc475c44e199dd`
+  (924 KB, 12 files) was published and installed from its public URL;
+  installed version/dependency are `0.2.8`. Remote Python + dashboard pass;
+  only tracked external Pillow 13.0.0 audit fails (#66). Daemon PID 8566,
+  health `ok`.
+- **Registry:** PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  updated to the `0.2.8` tarball; local `check-submission` passes, upstream
+  check pending. Live pages still serve 0.2.2 until upstream merge/rebuild;
+  npm/Discover and independent value proof remain external blockers.
+
+### Round 23 — launch kit and campaign closeout
+
+- **Deliverable:** [`dsh-launch-kit.md`](dsh-launch-kit.md) — honest one-liner,
+  30-second synthetic demo storyboard (approved write → receipt → no-match
+  receipt → CTA), proof points, missing assets (0.2.8 receipt/approval
+  screenshots and unedited recording), copy that must not be used, and the
+  next proof needed for broader claims.
+- **Campaign achieved its stated scope:** 100 independent red-team reviewers
+  launched in parallel (88 valid structured reports, 176 findings); highest-
+  leverage verified improvements implemented, released, installed from public
+  URLs, and live-tested with before/after evidence:
+  - cold false-timeout fix (0.2.3, 4,000 ms deadline);
+  - native recall receipts in real DSH context rows (0.2.4);
+  - authenticated loopback transport with bearer/Host/Origin boundaries and
+    stdio-bridge/plugin support (0.2.5);
+  - user-approved writes on the DSH plugin-tool path, fail-closed denial,
+    delegated-agent rejection (0.2.6);
+  - per-recall random untrusted-quote boundary and pre-approval credential
+    admission guard (0.2.7);
+  - native no-match receipt, broader evidence-tag escaping and safer approval
+    question (0.2.8);
+  - backend 100-way shared-client concurrency crash fixed (PR #77, 18/100 +
+    daemon restart → 300/300 across three runs, stable PID);
+  - marketplace listing merged, screenshots and npm-ready tarball, public
+    releases and GitHub-release install path verified.
+- **Residual risks are real and not claimed fixed:** semantic prompt injection
+  remains possible because DSH has no lower-authority untrusted-data role;
+  write approval is enforced at the DSH plugin-tool boundary, not
+  cryptographically by the daemon, so shell-holding models/direct token clients
+  need DSH tool approvals/sandboxing; credential patterns are narrow; 100-way
+  stress p95 is 3.32–3.36 s against a 4 s deadline; public Pages/npm/Discover
+  are stale or unavailable due external accounts/builds; independent adoption
+  and ROI/productivity evidence are absent (controlled answer reuse is
+  mechanism evidence only; clean task pilots were mixed/null).
+- **Recommended handoff:** launch only with the honest receipt/approval/local-
+  boundary wedge and explicit limits; next owner should capture 0.2.8
+  screenshots, merge/rebuild and publish npm, obtain a DSH lower-authority
+  data-channel or equivalent containment, design daemon-level approval
+  enforcement, run an independent pilot and adversarial injection matrix, and
+  keep dollar-value claims off until measured.
+
+### Continued loop — post-idle cold-recall false timeout (0.2.9 + daemon warmup)
+
+- **Recurrence observed:** after 10 hours idle the user received
+  “Elefante daemon timed out after 4000 ms” while `/health` was `ok` and the
+  token was `0600`. The resumed session had a fresh daemon (PID 872, started
+  10:18) with only a stale 401-logging raw MCP entry remaining.
+- **Measured root cause:** first authenticated Recall after cold start took
+  **3,350.6 ms**; next Recall took **134 ms**. Daemon logs showed the cold
+  work explicitly: orchestrator/graph initialization plus local FastEmbed
+  `thenlper/gte-base` model load (~2.3 s). The 4,000 ms budget plus MCP session
+  setup was too tight for that first call.
+- **Daemon fix:** `create_app(warmup=True)` runs
+  `warm_retrieval_stack()` as a background lifespan task: one discarded,
+  read-only startup Recall scoped to the first active registered project (or
+  unscoped compatibility path). A failed warmup logs a warning and never stops
+  the daemon. `ELEFANTE_DAEMON_WARMUP=0` opts out for tests.
+  New tests `tests/test_daemon_warmup.py` **4/4**; auth **7/7**.
+- **Live deploy/result:** updated daemon deployed byte-match and restarted
+  (PID 3964). Startup warmup completed in **605.4 ms**; first authenticated
+  Recall after restart took **173.5 ms** and the following **126.1 ms**
+  (~19× faster first call than the measured 3,350.6 ms cold baseline).
+- **Plugin fix (0.2.9):** prewarms once on `agent/created` with a discarded
+  `local memory retrieval warmup` query; records a five-minute warm window;
+  the first recall after five quiet minutes gets an **8,000 ms cold budget**
+  (`autoRecallColdTimeoutMs`; explicit `autoRecallTimeoutMs` alone preserves a
+  strict budget); after warm or a failed attempt, the normal 4,000 ms deadline
+  applies (failed cold attempt then keeps normal deadline for 60 s). No warmup
+  output enters context, memory, or notices. `cordis.patch.yml` now lists the
+  defaults explicitly. Plugin tests **23/23** including cold grace→warm
+  deadline transition and agent-created warmup.
+- **Onboarding/auth coherence:** removed the stale raw
+  `mcp-server-elefante` MCP manager block from the desktop `cordis.patch.yml`
+  (backed up at `/tmp/elefante-desktop-cordis.patch.before-mcp-removal.yml`)
+  because it had no Authorization header and generated repeated `401`s after
+  the 0.2.5 auth boundary. README now documents removing or authenticating any
+  legacy raw MCP entry; the focused plugin tools work independently.
+- **Residual:** the 8 s cold grace only covers the first call after quiet
+  time; a first call that fails gives notice after at most 8 s. Warmup adds one
+  local read-only query per daemon start/new agent (never when `warmupOnStart`
+  or `ELEFANTE_DAEMON_WARMUP` is false). The previous critical findings
+  (semantic injection, daemon-level approval proof, external npm/Discover,
+  independent ROI) remain open.

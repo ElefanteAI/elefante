@@ -6,7 +6,11 @@ export const inject = ['tools', 'agents', 'workingDirectory']
 
 const DEFAULT_DAEMON_URL = 'http://127.0.0.1:8765/mcp/'
 const DEFAULT_AUTO_RECALL_TIMEOUT_MS = 4_000
+const DEFAULT_AUTO_RECALL_COLD_TIMEOUT_MS = 8_000
 const DEFAULT_AUTO_RECALL_MAX_CHARS = 1_000
+const RECALL_WARM_WINDOW_MS = 5 * 60 * 1000
+const RECALL_COOLDOWN_AFTER_FAILURE_MS = 60 * 1000
+const WARMUP_QUESTION = 'local memory retrieval warmup'
 const AUTO_RECALL_SOURCE_KINDS = new Set(['user', 'agent-message', 'team-message'])
 const RELAY_PREFIX = /^(?:Agent \S+ sent a message:|Team message\b.*\bfrom .+:)\s*$/
 const RESULT_DELIVERY_GUIDANCE =
@@ -380,9 +384,17 @@ export function apply(ctx, config = {}) {
   })
   const autoRecall = config.autoRecall !== false
   const showNoMatchReceipt = config.showNoMatchReceipt !== false
+  const warmupOnStart = config.warmupOnStart !== false
   const autoRecallTimeoutMs = positiveNumber(
     config.autoRecallTimeoutMs,
     DEFAULT_AUTO_RECALL_TIMEOUT_MS,
+    { min: 250, max: 10_000 },
+  )
+  const autoRecallColdTimeoutMs = positiveNumber(
+    config.autoRecallColdTimeoutMs,
+    config.autoRecallTimeoutMs !== undefined
+      ? autoRecallTimeoutMs
+      : DEFAULT_AUTO_RECALL_COLD_TIMEOUT_MS,
     { min: 250, max: 10_000 },
   )
   const autoRecallMaxChars = positiveNumber(
@@ -392,13 +404,40 @@ export function apply(ctx, config = {}) {
   )
   const autoClient = new ElefanteMcpClient({
     url: daemonUrl,
-    timeoutMs: autoRecallTimeoutMs,
+    // The request-scoped deadline inside pre-step decides warm versus cold
+    // budget; the shared client must allow the larger cold window itself.
+    timeoutMs: Math.max(autoRecallTimeoutMs, autoRecallColdTimeoutMs),
     tokenFile: daemonTokenFile,
   })
   const hideRawTools = config.hideRawTools !== false
   const restrictedAgents = new Map()
   const autoRecallNotices = new Map()
   let lastAutoRecallWarning = ''
+  let autoRecallWarmUntil = 0
+
+  const warmRetrieval = async (agent) => {
+    if (!autoRecall || !warmupOnStart || Date.now() < autoRecallWarmUntil) return
+    let workspace
+    try {
+      workspace = ctx.workingDirectory.get(agent.session)
+    } catch {
+      return
+    }
+    if (typeof workspace !== 'string' || !workspace.trim()) return
+    try {
+      const result = await autoClient.callTool(
+        'elefante-Recall',
+        { question: WARMUP_QUESTION, workspace },
+        { signal: AbortSignal.timeout(30_000) },
+      )
+      if (result?.success === true) {
+        autoRecallWarmUntil = Date.now() + RECALL_WARM_WINDOW_MS
+      }
+    } catch {
+      // Warmup is an optimization only. It never adds a notice or blocks a
+      // user step; the normal fail-open recall path owns user-facing errors.
+    }
+  }
 
   const restrictAgent = (agent) => {
     if (restrictedAgents.has(agent)) return
@@ -429,12 +468,14 @@ export function apply(ctx, config = {}) {
       }
     }
     const offCreated = ctx.on('agent/created', ({ agent }) => {
-      if (!hideRawTools) return
-      try {
-        restrictAgent(agent)
-      } catch (error) {
-        ctx.logger?.warn?.(`Elefante could not hide raw MCP tools for a new agent: ${error?.message ?? error}`)
+      if (hideRawTools) {
+        try {
+          restrictAgent(agent)
+        } catch (error) {
+          ctx.logger?.warn?.(`Elefante could not hide raw MCP tools for a new agent: ${error?.message ?? error}`)
+        }
       }
+      if (autoRecall && warmupOnStart) void warmRetrieval(agent)
       return undefined
     })
     const offDisposed = ctx.on('agent/disposed', ({ agent }) => {
@@ -460,7 +501,15 @@ export function apply(ctx, config = {}) {
       }
       if (typeof workspace !== 'string' || !workspace.trim()) return decision
       try {
-        const deadline = AbortSignal.timeout(autoRecallTimeoutMs)
+        // A daemon or laptop that just woke may need to reload its local
+        // embedding model and Kuzu state. The first recall after five quiet
+        // minutes gets a bounded cold budget so that cold work does not emit a
+        // false timeout notice. Warm recalls keep the ordinary deadline.
+        const coldWindowMs = Math.max(autoRecallTimeoutMs, autoRecallColdTimeoutMs)
+        const effectiveTimeoutMs = Date.now() < autoRecallWarmUntil
+          ? autoRecallTimeoutMs
+          : coldWindowMs
+        const deadline = AbortSignal.timeout(effectiveTimeoutMs)
         const autoSignal = payload.signal
           ? AbortSignal.any([payload.signal, deadline])
           : deadline
@@ -469,6 +518,7 @@ export function apply(ctx, config = {}) {
           { question: question.slice(0, autoRecallMaxChars), workspace },
           { signal: autoSignal },
         )
+        if (result) autoRecallWarmUntil = Date.now() + RECALL_WARM_WINDOW_MS
         if (result?.success === true && result.status === 'no_match') {
           lastAutoRecallWarning = ''
           if (!showNoMatchReceipt || autoRecallNotices.get(payload.agent) === 'no_match') {
@@ -505,6 +555,9 @@ export function apply(ctx, config = {}) {
         autoRecallNotices.delete(payload.agent)
         return { ...decision, messages: [...decision.messages, message] }
       } catch (error) {
+        if (Date.now() >= autoRecallWarmUntil) {
+          autoRecallWarmUntil = Date.now() + RECALL_COOLDOWN_AFTER_FAILURE_MS
+        }
         if (!payload.signal?.aborted) {
           const warning = String(error?.message ?? error)
           if (warning !== lastAutoRecallWarning) {

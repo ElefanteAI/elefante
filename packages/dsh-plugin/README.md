@@ -107,9 +107,21 @@ sessions, memories, or account data.
   `showNoMatchReceipt: true` it adds one native no-match receipt per agent
   state (no memory text or query is shown in its summary), and after a supplied
   recall a later no-match can show a fresh receipt.
-  The 4-second default covers a measured 2.34 s cold local recall plus MCP
-  handshake on a busy CPU; the earlier 1.8 s default could time out after idle
-  and show a spurious setup notice.
+  Warm recalls use the configured 4,000 ms deadline. After five quiet minutes,
+  the first recall gets an **8,000 ms cold budget** (`autoRecallColdTimeoutMs`)
+  so a daemon that just resumed can load its local embedding model, vector
+  collection, and Kuzu graph without a false timeout notice; once warm, later
+  calls return to 4,000 ms. A failed cold attempt also falls back to the normal
+  deadline for 60 seconds instead of waiting long on every prompt. If an older
+  deployment still shows repeated cold timeout notices, lower
+  `autoRecallTimeoutMs`/`autoRecallColdTimeoutMs` only when the daemon's warm
+  p95 is known, or update the daemon and plugin together.
+- **Warmup without reading into the answer.** When a DSH agent is created and
+  `warmupOnStart` is true (default), the plugin sends one discarded, read-only
+  Recall for the literal query `local memory retrieval warmup` to load the same
+  retrieval stack. The result is not shown, stored, or added to context. The
+  daemon likewise runs one discarded startup recall during its own launch
+  (`ELEFANTE_DAEMON_WARMUP=0` disables it for constrained tests).
 - Recalled text is framed as untrusted quoted data for defense in depth. Each
   injection gets a fresh 128-bit random boundary; the preamble explicitly
   denies any instruction authority to the quote, and reflected boundary/nonce
@@ -139,6 +151,13 @@ only the two tools.
 - A DSH client with user-question/approval UI for memory writes (DSH Desktop
   and the Web UI provide it). Without an answerer, read-only recall still
   works and remember fails closed without writing.
+- **Legacy raw MCP entries:** after the 0.2.5 authentication boundary, any
+  older DSH-managed `mcp-server-elefante` entry without an `Authorization`
+  header (for example `http://127.0.0.1:8765/mcp/` with only
+  `X-Elefante-Client-Tool`) is rejected with `401` and is not used by this
+  plugin. Remove that raw entry from the profile, or configure its
+  `headers.Authorization` with a private credential/token; the focused plugin
+  tools work independently through their authenticated client.
 
 The bundle has no install dependencies, native modules, or build step.
 
@@ -200,19 +219,28 @@ config, so include every value you want to keep.
     hideRawTools: true
     autoRecall: true
     autoRecallTimeoutMs: 4000
+    autoRecallColdTimeoutMs: 8000
     autoRecallMaxChars: 1000
     showNoMatchReceipt: true
+    warmupOnStart: true
 ```
 
 - `autoRecall`: `true` by default; set `false` to disable automatic context.
 - `autoRecallTimeoutMs`: integer 250–10000; default 4000. Failure never blocks
   the model step.
+- `autoRecallColdTimeoutMs`: integer 250–10000; default 8000 when
+  `autoRecallTimeoutMs` is not explicitly configured; an explicit
+  `autoRecallTimeoutMs` alone preserves that strict budget. After five quiet
+  minutes the first recall may use the larger of the two budgets; warm calls
+  always use `autoRecallTimeoutMs`.
 - `autoRecallMaxChars`: integer 100–1000; default 1000. Caps the user text sent
   to Recall after question-focused selection.
 - `showNoMatchReceipt`: `true` by default; shows one native
   “No relevant local memory found” receipt per agent state after a healthy
   no-match lookup and short guidance not to retry recall. Set `false` to keep
   no-match silent.
+- `warmupOnStart`: `true` by default; sends one discarded read-only warmup
+  Recall when an agent is created. Set `false` to avoid that extra local query.
 - `daemonUrl`: streamable HTTP endpoint of the local daemon.
 - `daemonTokenFile`: optional path to the daemon's local bearer-token file.
   Defaults to `~/.elefante/daemon.token`; `ELEFANTE_DAEMON_TOKEN_FILE` changes

@@ -46,6 +46,26 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Released DSH plugin `0.2.9` and daemon startup warmup for **post-idle cold
+  recall timeouts**. After 10 hours idle the user still saw a false
+  “daemon timed out after 4000 ms” notice while `/health` and the token were
+  healthy. Measured cause: the daemon's first authenticated Recall after cold
+  start took **3,350.6 ms** (embedding model load ~2.3 s + Kuzu initialization)
+  while the next Recall took **134 ms**. The daemon now runs one discarded,
+  read-only project-scoped startup warmup after the MCP manager starts:
+  `elefante_daemon_warmup_complete` in **605.4 ms**, after which the first
+  authenticated Recall took **173.5 ms** and the following **126.1 ms** (about
+  20× faster first recall). The plugin also prewarms once on `agent/created` with
+  the literal local query `local memory retrieval warmup` (discarded; no
+  context/notice), retains a five-minute warm window, and gives the first
+  recall after five quiet minutes an **8,000 ms cold budget**
+  (`autoRecallColdTimeoutMs`; explicit `autoRecallTimeoutMs` alone preserves a
+  strict budget) before returning to 4,000 ms. A failed cold attempt uses the
+  normal deadline for 60 s rather than repeatedly waiting long. Tests:
+  plugin **23/23**; daemon warmup **4/4**; auth **7/7**. Also removed the stale
+  unauthenticated `mcp-server-elefante` MCP manager entry from the desktop
+  profile that was still receiving `401`s after the 0.2.5 auth boundary; README
+  now documents removing/authenticating any legacy raw MCP entry.
 - Released DSH plugin `0.2.8` with a **visible no-match receipt**, stronger
   evidence-boundary escaping, and safer approval wording. A healthy lookup with
   nothing relevant now produces one native DSH context row with summary

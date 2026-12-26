@@ -44,6 +44,7 @@ DEFAULT_DAEMON_PORT = 8765
 MAX_DAEMON_REQUEST_BYTES = 1_048_576
 MAX_USAGE_EVENT_BYTES = 65_536
 MAX_HOME_CONTROL_BYTES = 16_384
+WARMUP_QUESTION = "local memory retrieval warmup"
 
 
 def _strict_json_object(body: bytes) -> dict[str, object]:
@@ -277,6 +278,7 @@ def create_app(
     *,
     elefante: ElefanteMCPServer | None = None,
     auth_token: str | None = None,
+    warmup: bool = False,
 ) -> Starlette:
     """Create one HTTP application backed by one Elefante MCP server instance."""
     elefante = elefante or ElefanteMCPServer()
@@ -293,11 +295,23 @@ def create_app(
         dashboard_app.state.session_intelligence_capture_status = (
             elefante._session_intelligence_capture.status
         )
+        warmup_task = None
         try:
             async with sessions.run():
                 logger.info("elefante_daemon_started", transport="streamable-http")
+                warmup_task = (
+                    asyncio.create_task(warm_retrieval_stack(elefante))
+                    if warmup
+                    else None
+                )
                 yield
         finally:
+            if warmup_task is not None and not warmup_task.done():
+                warmup_task.cancel()
+                try:
+                    await warmup_task
+                except asyncio.CancelledError:
+                    pass
             await elefante.close()
             dashboard_app.state.session_intelligence_capture_status = previous_capture_status
             logger.info("elefante_daemon_stopped")
@@ -1500,6 +1514,58 @@ def create_app(
     return app
 
 
+async def warm_retrieval_stack(elefante: ElefanteMCPServer) -> None:
+    """Load Kuzu and local embedding state before the first user recall.
+
+    After a daemon/OS cold start, the first read-only recall can take roughly
+    three seconds while the embedding model, vector collection, graph store,
+    and orchestrator are initialized. Doing one discarded, read-only retrieval
+    during startup keeps that work off the user's first prompt deadline.
+    No tool response is delivered and no memory is written or reinforced.
+    """
+    started = asyncio.get_running_loop().time()
+    try:
+        project_id = None
+        workspace = None
+        try:
+            registry = elefante._get_project_registry()
+            active = [
+                project
+                for project in registry.list_projects(include_inactive=False)
+                if project.active
+            ]
+            if active:
+                project_id = active[0].project_id
+                workspace = active[0].root
+        except Exception:
+            # Compatibility mode or a missing/invalid registry can still warm
+            # the shared retrieval stack through the unscoped path.
+            project_id = None
+            workspace = None
+        if project_id is not None and workspace is not None:
+            await elefante._recall_answer_context(
+                WARMUP_QUESTION,
+                project=project_id,
+                workspace=workspace,
+            )
+        else:
+            await elefante._recall_answer_context(WARMUP_QUESTION)
+        logger.info(
+            "elefante_daemon_warmup_complete",
+            elapsed_ms=round((asyncio.get_running_loop().time() - started) * 1000, 1),
+            project_scoped=project_id is not None,
+        )
+    except asyncio.CancelledError:
+        raise
+    except Exception as error:
+        # Warmup is an optimization. A failed warmup must never stop the
+        # daemon; the normal fail-open recall deadline still applies.
+        logger.warning(
+            "elefante_daemon_warmup_failed",
+            error_type=type(error).__name__,
+        )
+
+
 def daemon_port() -> int:
     """Read an explicit, valid local TCP port from the environment."""
     raw_port = os.environ.get("ELEFANTE_DAEMON_PORT", str(DEFAULT_DAEMON_PORT)).strip()
@@ -1535,7 +1601,18 @@ def main() -> None:
             "elefante_daemon_mcp_auth_disabled",
             token_file=str(daemon_token_path()),
         )
-    uvicorn.run(create_app(auth_token=auth_token), host=host, port=port, log_level="info")
+    warmup = os.environ.get("ELEFANTE_DAEMON_WARMUP", "1").strip().casefold() not in {
+        "0",
+        "false",
+        "off",
+        "no",
+    }
+    uvicorn.run(
+        create_app(auth_token=auth_token, warmup=warmup),
+        host=host,
+        port=port,
+        log_level="info",
+    )
 
 
 if __name__ == "__main__":
