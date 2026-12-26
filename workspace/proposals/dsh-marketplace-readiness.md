@@ -716,12 +716,19 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   Evidence text, tags, deadline, fail-open behavior and deduplication are
   unchanged. Tests **15/15**. README adds a 30-second synthetic acceptance
   check and accurate install/receipt wording.
+- **Released and installed:** PR #75 merged at `2c1b52b79c20b751eec8b95297df8c964ea6e201`;
+  release `dsh-plugin-v0.2.4` asset SHA-256
+  `ae27b2d849ce299e176b97b34bcfeaa5e522f47bdd3619ba1491f0d1fdd87bbd`
+  (918 KB, 12 files) was downloaded, hashed, and installed in the desktop
+  profile from its public URL; installed version is `0.2.4`.
 - **Live 0.2.4 verification:** a fresh delegated prompt (no tools) received a
   context message with source `{kind:'elefante-memory', form:'notice',
   summary:'Recalled 3 local memories · evidence only'}`, 1,318 chars, 3
   evidence entries; the answer used the recalled storage-boundary/applicability
-  policy. Native row rendering was verified from the DSH client code, not a
-  screenshot.
+  policy. After installing the public 0.2.4 tarball, a second prompt received
+  the same native notice summary with 1,499 chars / 3 evidence entries and 0
+  tool calls. Native row rendering was verified from the DSH client code, not
+  a screenshot.
 - **Critical findings remain open, not papered over:** loopback daemon lacks
   caller authentication/origin checks; memory remains a user-role
   prompt-injection channel; `remember` has policy-level but not daemon-enforced
@@ -729,3 +736,8 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   “best-ever,” ROI, dollar-value, injection-proof or full-audit claim is
   supported. Next loop should prioritize daemon auth/origin enforcement,
   write-approval enforcement, and adversarial tests before growth promotion.
+- **Registry update:** open PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  now points the entry at the `0.2.4` tarball; local `check-submission` passes.
+  Upstream CI check was still running at handoff; live site still serves 0.2.2
+  until merged/rebuilt.
