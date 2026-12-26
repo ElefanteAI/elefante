@@ -663,3 +663,30 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
      productivity value; our clean synthetic task trials did not show reliable
      outcome lift (applicability 2/2 vs 1/2, metric and safe-save both 2/2 vs
      2/2), while controlled answer-reuse evidence remains.
+
+### User-driven fix: installed 0.2.3 and removed false timeout notices
+
+- **User report:** “IN[S]TALL IT I DONT SEE IT!” plus repeated
+  `<elefante-memory-notice>` timeout notices while the daemon was healthy.
+- **Installed first:** removed the local link and installed the official
+  `dsh-plugin-v0.2.2` release URL through `plugin_manager`; profile became
+  applied/enabled. Then diagnosed the notices: direct Recall measured
+  **1,402 ms** when warm-to-cold; previous measurements reached **2.34 s**;
+  with MCP handshake, the old **1,800 ms** end-to-end default repeatedly
+  exceeded its deadline after idle and failed open with a setup notice.
+- **Fix released as 0.2.3:** default `autoRecallTimeoutMs` raised from 1,800
+  to **4,000 ms**; added a 1,900 ms slow-cold-recall regression. Plugin tests
+  **15/15** pass. PR #74 merged to public `main` at
+  `0cc6825f2f38b217dc8632ef76e284a71ebd6590`; release
+  `dsh-plugin-v0.2.3` asset SHA-256
+  `057ac3f9df5522e00f697d732511b1e3d6829928c3881670d010f201e6ed29e6`
+  (917 KB, includes screenshots).
+- **Live verification:** live profile now installs the official `0.2.3`
+  release URL, `application: applied`, enabled. A fresh delegated prompt
+  received exactly one `<elefante-memory>` context of **1,503 chars with 3
+  evidence entries, no timeout notice, 0 tool calls**, and its answer used the
+  recalled boundary/applicability policy. Daemon `/health` was `ok`.
+- **Listing update:** new upstream PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  pins the registry entry to `0.2.3`; local `check-submission` passes.
+  Existing catalog entry remains valid on `0.2.2` until merged.
