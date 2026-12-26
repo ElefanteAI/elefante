@@ -839,3 +839,8 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   failed** with all 7 matching the pre-change baseline. No plugin version bump
   is needed; the fix is deployed in the live daemon and repository.
 - **Artifact:** `workspace/proposals/dsh-concurrency-100-burst.json`.
+- **Merged:** PR #77 merged at
+  `bc1b0e0ae7e842b504c623ff625e224802658bf4`; the public `main` now contains
+  the concurrency fix. Remote Python, dashboard, and Ubuntu/macOS/Windows
+  builds pass; only the known external Pillow 13.0.0 audit family fails
+  (#66). Live daemon and `main` `src/mcp/server.py` match the fix.
