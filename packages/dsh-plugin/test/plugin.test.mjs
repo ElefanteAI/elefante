@@ -762,6 +762,69 @@ test('auto-recall grants one explicit cold budget, then uses the warm deadline',
   })
 })
 
+test('default warm deadline covers a 4.3-second concurrency tail', async () => {
+  const agent = fakeAgent('auto-default-warm-6s')
+  const harness = fakeContext([agent])
+  let calls = 0
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-default-warm-6s' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    calls += 1
+    if (calls === 2) await new Promise((resolve) => setTimeout(resolve, 4300))
+    if (response.destroyed || response.writableEnded) return
+    sendJson(response, {
+      jsonrpc: '2.0',
+      id: message.id,
+      result: {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            success: true,
+            status: 'supplied',
+            context: `Warm deadline response ${calls}.`,
+            supplied_count: 1,
+          }),
+        }],
+      },
+    })
+  }, async (url) => {
+    // No autoRecallTimeoutMs: exercise the shipped default warm deadline.
+    apply(harness.ctx, { daemonUrl: url, autoRecallColdTimeoutMs: 500 })
+    const preStep = harness.handlers.get('agent/pre-step')
+    const decision = {
+      kind: 'enter',
+      messages: [{
+        id: 'user-default-warm-6s',
+        role: 'user',
+        content: [{ type: 'text', text: 'Which rule applies under concurrency?' }],
+        source: { kind: 'user' },
+      }],
+    }
+    const first = await preStep({ agent, signal: AbortSignal.timeout(7000) }, async () => decision)
+    assert.equal(first.messages[1].source.summary, 'Recalled 1 local memory · evidence only')
+
+    const started = Date.now()
+    const second = await preStep({ agent, signal: AbortSignal.timeout(7000) }, async () => decision)
+    const elapsed = Date.now() - started
+    assert.ok(elapsed >= 4200, `test did not exercise the tail: ${elapsed}ms`)
+    assert.ok(elapsed < 6000, `default warm deadline did not cover the tail: ${elapsed}ms`)
+    assert.equal(second.messages.length, 2)
+    assert.equal(second.messages[1].source.summary, 'Recalled 1 local memory · evidence only')
+    assert.match(second.messages[1].content[0].text, /Warm deadline response 2/)
+    harness.cleanup()
+  })
+})
+
 test('agent creation prewarms local retrieval without adding a context notice', async () => {
   const agent = fakeAgent('auto-prewarm')
   const harness = fakeContext([agent])

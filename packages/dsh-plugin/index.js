@@ -5,7 +5,11 @@ export const name = 'elefante-dsh-memory'
 export const inject = ['tools', 'agents', 'workingDirectory']
 
 const DEFAULT_DAEMON_URL = 'http://127.0.0.1:8765/mcp/'
-const DEFAULT_AUTO_RECALL_TIMEOUT_MS = 4_000
+// Live 100-way and 80-way varied recall stress on a loaded Mac showed the
+// previous 4,000 ms warm deadline timing out 33/100 and 26/80 calls. All
+// completed successfully within 6,000 ms (p95 5,007 ms / 4,204 ms), so the
+// warm deadline now leaves headroom while retaining a bounded fail-open wait.
+const DEFAULT_AUTO_RECALL_TIMEOUT_MS = 6_000
 const DEFAULT_AUTO_RECALL_COLD_TIMEOUT_MS = 8_000
 const DEFAULT_AUTO_RECALL_MAX_CHARS = 1_000
 const RECALL_WARM_WINDOW_MS = 5 * 60 * 1000

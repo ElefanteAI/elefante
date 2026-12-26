@@ -99,7 +99,7 @@ sessions, memories, or account data.
   tool after a user asks to remember something, and through a visible DSH
   approval card showing the exact content and workspace before any daemon
   search or write. Denial, cancellation, or no approval UI fails closed.
-- Auto-recall has a 4,000 ms end-to-end deadline and fails open: if Elefante is
+- Auto-recall has a 6,000 ms end-to-end warm deadline and fails open: if Elefante is
   stopped, slow, blocked, or returns `no_match`, the task still proceeds
   without fabricated memory. A blocked workspace or failed lookup adds one
   `<elefante-memory-notice>` per agent until recall recovers; repeated failures
@@ -107,11 +107,11 @@ sessions, memories, or account data.
   `showNoMatchReceipt: true` it adds one native no-match receipt per agent
   state (no memory text or query is shown in its summary), and after a supplied
   recall a later no-match can show a fresh receipt.
-  Warm recalls use the configured 4,000 ms deadline. After five quiet minutes,
+  Warm recalls use the configured 6,000 ms deadline. After five quiet minutes,
   the first recall gets an **8,000 ms cold budget** (`autoRecallColdTimeoutMs`)
   so a daemon that just resumed can load its local embedding model, vector
   collection, and Kuzu graph without a false timeout notice; once warm, later
-  calls return to 4,000 ms. A failed cold attempt also falls back to the normal
+  calls return to 6,000 ms. A failed cold attempt also falls back to the normal
   deadline for 60 seconds instead of waiting long on every prompt. If an older
   deployment still shows repeated cold timeout notices, lower
   `autoRecallTimeoutMs`/`autoRecallColdTimeoutMs` only when the daemon's warm
@@ -226,7 +226,7 @@ config, so include every value you want to keep.
     daemonUrl: http://127.0.0.1:8765/mcp/
     hideRawTools: true
     autoRecall: true
-    autoRecallTimeoutMs: 4000
+    autoRecallTimeoutMs: 6000
     autoRecallColdTimeoutMs: 8000
     autoRecallMaxChars: 1000
     showNoMatchReceipt: true
@@ -234,8 +234,11 @@ config, so include every value you want to keep.
 ```
 
 - `autoRecall`: `true` by default; set `false` to disable automatic context.
-- `autoRecallTimeoutMs`: integer 250–10000; default 4000. Failure never blocks
-  the model step.
+- `autoRecallTimeoutMs`: integer 250–10000; default 6000. Failure never blocks
+  the model step. The default was raised from 4000 after live stress showed
+  33/100 identical and 26/80 varied concurrent recalls missing the 4 s deadline
+  on a loaded machine, while all completed within 6 s (p95 5,007 ms and
+  4,204 ms respectively).
 - `autoRecallColdTimeoutMs`: integer 250–10000; default 8000 when
   `autoRecallTimeoutMs` is not explicitly configured; an explicit
   `autoRecallTimeoutMs` alone preserves that strict budget. After five quiet

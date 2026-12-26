@@ -46,6 +46,28 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Released DSH plugin `0.2.11`: raised the default warm auto-recall deadline
+  from **4,000 ms to 6,000 ms** after a staged live stress test found the 4 s
+  tail was too tight on a loaded machine. With the shipped 4 s budget,
+  **100 identical concurrent recalls: only 67 succeeded (33 aborted at
+  ~4.02 s; p50 3,729 ms)**; varied 40: 40/40 (p95 2,256 ms); varied 80:
+  **54/80 (26 aborted; p50 3,193 ms)**; mixed 20 valid + 50 invalid auth: all
+  20 valid succeeded (p95 1,041 ms) and all 50 invalid were rejected (30×401,
+  20×403, no unexpected status). Re-run at **6,000 ms**: 100/100 identical
+  (p50 3,323 ms, p95 5,007 ms, max 5,058 ms), 40/40 varied (p95 2,000 ms),
+  80/80 varied (p50 3,117 ms, p95 4,204 ms), 20/20 mixed valid (p95 1,045 ms),
+  50/50 invalid rejected. In both runs daemon PID 5517 stayed unchanged,
+  `/health` remained `ok`, server logs showed no retrieval errors, and the
+  first 4 s run logged **241 query starts and 241 completions** — the 33
+  client aborts were deadline misses rather than a daemon crash or dropped
+  work. Memory footprint is material: daemon RSS rose from
+  ~0.55–0.58 GB after warm to **~0.65–0.69 GB** under the burst, then stayed
+  near 0.66–0.69 GB (not a proven leak; baseline page reclaim varied).
+  Regression test `default warm deadline covers a 4.3-second concurrency tail`
+  added; plugin tests **25/25**. Cold budget remains 8,000 ms; explicit
+  `autoRecallTimeoutMs` configs keep their chosen strict deadline. This stress
+  test targeted 100 simultaneous MCP calls, not 100 independent users; the
+  investment view is in `workspace/proposals/dsh-value-and-stress-view.md`.
 - Fixed the DSH raw-MCP setup path to match the 0.2.5 authentication boundary.
   `scripts/setup/configure_deepseek_harness.py` previously wrote an
   unauthenticated Streamable-HTTP `mcp-server-elefante` block, which would

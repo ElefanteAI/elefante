@@ -237,7 +237,7 @@ See [`token-intelligence.md`](token-intelligence.md) and
   **173.5 ms** (warmup itself **605.4 ms**, next recall **126.1 ms**). The DSH
   plugin also sends one discarded local warmup query on `agent/created`,
   remembers a five-minute warm window, and grants a larger first-call cold
-  budget after five quiet minutes while keeping the normal 4,000 ms deadline
+  budget after five quiet minutes while keeping the normal 6,000 ms deadline
   for warm calls. Startup warmup fails closed when the project registry is
   unavailable/invalid or strict isolation has no active project: it never
   falls back to an unscoped search. A blocked lookup does not mark the stack
