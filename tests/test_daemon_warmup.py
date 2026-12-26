@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -24,6 +25,7 @@ class _Elefante:
         self.registry = _Registry(projects, mode)
         self.fail = fail
         self.calls = []
+        self.active_guards = 0
 
     def _get_project_registry(self):
         return self.registry
@@ -32,6 +34,14 @@ class _Elefante:
         self.calls.append((question, kwargs))
         if self.fail:
             raise RuntimeError("warmup retrieval failed")
+
+    @asynccontextmanager
+    async def active_work_guard(self):
+        self.active_guards += 1
+        try:
+            yield
+        finally:
+            self.active_guards -= 1
 
 
 @pytest.mark.asyncio
@@ -48,16 +58,24 @@ async def test_warmup_runs_one_discarded_read_only_recall_in_first_active_projec
     assert server.calls == [
         (
             "local memory retrieval warmup",
-            {"project": "active-a", "workspace": "/tmp/active-a"},
+            {
+                "project": "active-a",
+                "workspace": "/tmp/active-a",
+                "ensure_baseline": False,
+            },
         )
     ]
+    assert server.active_guards == 0
 
 
 @pytest.mark.asyncio
 async def test_warmup_uses_unscoped_path_only_when_no_projects_registered():
     no_projects = _Elefante([])
     await daemon.warm_retrieval_stack(no_projects)
-    assert no_projects.calls == [("local memory retrieval warmup", {})]
+    assert no_projects.calls == [
+        ("local memory retrieval warmup", {"ensure_baseline": False})
+    ]
+    assert no_projects.active_guards == 0
 
 
 @pytest.mark.asyncio

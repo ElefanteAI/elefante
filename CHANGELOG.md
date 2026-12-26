@@ -46,6 +46,54 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Red-team and stress hardening for `0.2.11`** (same staged release):
+  - **Write-grant authentication closed:** `/control/session` on port 8765 now
+    requires the daemon bearer when auth is enabled. Origin alone is no longer
+    authentication; a live forged-Origin probe that returned a 900 s grant now
+    returns `401 CONTROL_AUTH_REQUIRED`, a wrong bearer returns 401, and only a
+    valid bearer plus allowed Origin returns a grant (live verified, token not
+    printed). `/api/control-config` now advertises read-only
+    `CONTROL_CAPABILITY_REQUIRED`; direct Home views cannot mint control
+    sessions. Supported live controls still receive a short-lived fragment
+    grant from authenticated `elefante-DashboardOpen`. Tests in
+    `tests/test_home_control.py` and `tests/test_dashboard_serializer.py`.
+  - **Home read exposure corrected in docs, not solved:** `/api/graph`,
+    `/api/search` and other Home snapshot APIs on loopback port 8000 remain
+    unauthenticated; another local process/OS user who can reach loopback may
+    read the redacted-but-private snapshot. README/install/dashboard docs now
+    state this and require a single-user account/network isolation; it remains
+    a documented high-severity limitation, not a fixed boundary.
+  - **Handshake deadlines enforced:** `ElefanteMcpClient.callTool()` previously
+    awaited initialize/stale-404 reconnect without passing the caller's
+    AbortSignal, so a stalled handshake could block beyond the prompt deadline.
+    The shared connecting promise is now awaited through an abortable race;
+    caller deadlines bound initialize, notifications, retries and tool calls,
+    while a background handshake remains usable by the next prompt. Tests:
+    outer deadline bounds stalled initialize (<700 ms with a 1,200 ms client);
+    warm auto-recall deadline covers a stalled 404 reconnect handshake.
+  - **Warmup single-flight + stale warm state:** concurrent `agent/created`
+    warmups share one in-flight Recall instead of stampeding; a failed warm
+    call clears stale warm state so the next attempt gets the cold budget.
+  - **Warmup graph-store fence + read-only baseline:** startup warmup now runs
+    inside `active_work_guard()` through the same invocation counter as tool
+    calls, so an overlapping short tool cannot close Kuzu mid-warmup. Warmup
+    calls `_get_orchestrator(ensure_baseline=False)` and no longer materializes
+    built-in specification memories; the first normal recall still ensures the
+    baseline. New concurrency/baseline tests in `tests/test_mcp_concurrency.py`;
+    warmup tests updated for the guard and flag.
+  - **Raw-tool execution guard:** `hideRawTools` now registers
+    `ctx.tools.guard()` denying the entire `mcp__elefante__*` namespace
+    (unknown/future tools, TaskIntelligence, and on-demand `load_tools`) and
+    adds the loader name to the per-agent deny mask. Raw write tools therefore
+    cannot bypass the approval card by on-demand loading. Verified with a fake
+    DSH tools service; not yet a fresh real-DSH on-demand load test.
+  - **Blocked receipts classified:** only genuine workspace/project blocks show
+    “workspace not registered” or append registration advice. Budget-policy
+    blocks now show “Memory skipped · lookup blocked by local memory policy”
+    and preserve the daemon's actual blocked context. New plugin test.
+  - **Stale install URL fixed:** README’s official install command now pins
+    `dsh-plugin-v0.2.11` instead of the pre-auth/pre-approval 0.2.4 tarball;
+    a test checks the README URL against `package.json` version.
 - Released DSH plugin `0.2.11`: raised the default warm auto-recall deadline
   from **4,000 ms to 6,000 ms** after a staged live stress test found the 4 s
   tail was too tight on a loaded machine. With the shipped 4 s budget,

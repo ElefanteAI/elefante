@@ -74,8 +74,12 @@ sessions, memories, or account data.
   subagents, and this plugin returns a clear “nothing was saved” result so the
   parent can ask the user in the main session.
 - **A smaller model surface.** While enabled, it hides Elefante's 18 generic
-  `mcp__elefante__*` tools from DSH agents. The existing MCP connection can stay
-  installed for other clients or when this bundle is disabled.
+  `mcp__elefante__*` tools from DSH agents and installs a global tool guard that
+  denies the whole raw namespace (including future tools and DSH's on-demand
+  `mcp__elefante__load_tools` loader) before execution. The existing MCP
+  connection can stay installed for other clients or when this bundle is
+  disabled; the updated setup installer connects it through the authenticated
+  stdio bridge.
 
 ## Privacy and safety
 
@@ -182,7 +186,7 @@ a packed `.tgz` or its public URL. To install the official release directly:
 
 ```sh
 dsh plugin --profile desktop add \
-  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.4/elefante-dsh-memory-0.2.4.tgz
+  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.11/elefante-dsh-memory-0.2.11.tgz
 ```
 
 Then open **Plugins → Installed plugins** near the bottom of the page; the
@@ -257,7 +261,11 @@ config, so include every value you want to keep.
   Defaults to `~/.elefante/daemon.token`; `ELEFANTE_DAEMON_TOKEN_FILE` changes
   the default, and `ELEFANTE_DAEMON_TOKEN` overrides it with an explicit token.
   Set `null` only when the daemon runs with `ELEFANTE_DAEMON_AUTH=off`.
-- `hideRawTools`: `true` by default; hides raw Elefante MCP tools while active.
+- `hideRawTools`: `true` by default; hides raw Elefante MCP tools while active
+  and registers a DSH guard denying the raw `mcp__elefante__*` namespace at
+  execution (including on-demand loader/future tools). Guard behavior is
+  verified against a fake DSH tools service in unit tests, not yet in a fresh
+  real-DSH on-demand load test.
 
 ## Limits
 
@@ -274,10 +282,17 @@ config, so include every value you want to keep.
   unrelated questions quiet; a second consecutive no-match produces no row.
   Disable them with `showNoMatchReceipt: false` if the extra context message is
   unwanted.
-- The bearer token and Host/Origin checks protect the daemon from other local
-  processes and browser-originated requests that cannot read the user's token
-  file; they do not protect against malware running as the same OS user, which
-  can read the file. Recalled memory is still delivered as user-role evidence;
+- The bearer token and Host/Origin checks protect `/mcp` and `/events/*`, and
+  `/control/session` requires the bearer when auth is enabled, so a forged
+  browser Origin alone cannot mint a write grant. Home's supported
+  live-control path receives a short-lived grant in the URL fragment from an
+  authenticated `elefante-DashboardOpen`; direct Home views are read-only for
+  controls. They do **not** protect against malware running as the same OS
+  user, which can read the token file. **Home's read-only snapshot APIs on
+  port 8000 are not user-authenticated:** another local process or OS user on
+  the same host who can reach loopback may read the generated graph/search
+  snapshot. Run on a single-user machine or isolate the account/network; never
+  expose either loopback port. Recalled memory is still delivered as user-role evidence;
   the random boundary and quoted-data preamble are defense in depth, not proof
   of prompt-injection immunity. Write approval is enforced by the DSH plugin
   tool, not cryptographically by the daemon.

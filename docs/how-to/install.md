@@ -91,12 +91,15 @@ Rerunning the same installer repairs the runtime and preserves the durable data
 root. A host is connected only when you select it, and rerunning the installer
 is how you add another one later.
 
-After installation, open Elefante Home directly at
-`http://localhost:8000`. The local daemon owns this loopback-only page and
-connects it to a short-lived in-memory control session. No Chrome extension,
-browser connector, IDE command, or special bookmarked URL is required. With one
-active project, Home selects it automatically; with several, Home asks which
-project to use before project-scoped actions.
+After installation, open Elefante Home at `http://localhost:8000` for read-only
+inspection. Live controls require a short-lived grant delivered by an
+authenticated launch (for example `elefante-DashboardOpen` from an agent that
+exposes it); a direct bare visit is intentionally read-only because a forged
+Origin is not authentication. With one active project, an authenticated Home
+session selects it automatically; with several, Home asks which project to use
+before project-scoped actions. Home's snapshot APIs are loopback-only and not
+user-authenticated, so use it on a single-user host and never expose either
+local port.
 
 ### First-run choices: folders, memories, and privacy
 

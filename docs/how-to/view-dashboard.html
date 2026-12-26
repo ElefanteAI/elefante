@@ -552,12 +552,8 @@
 <p>For an installed customer runtime, open this address in any local browser:</p>
 <p><a href="http://localhost:8000">http://localhost:8000</a></p>
 <p>This is an entry address, not a product mode. A development or packaged build may use a different loopback address; the purpose, workspaces, evidence contract, and user workflow must remain identical.</p>
-<p>The installed Elefante daemon owns the loopback-only page. A bare visit requests
-its own short-lived local management session. If exactly one active project is
-available, Home binds it automatically. If several are active, Home asks which
-one should own this session's managed actions.</p>
-<p><code>elefante-DashboardOpen</code> remains an optional agent convenience; it is not the
-customer entry requirement. Its <code>refresh=true</code> option regenerates the dashboard
+<p>The installed Elefante daemon owns the loopback-only page. A bare visit is read-only for controls: a forged browser Origin is not authentication. Live controls require a short-lived grant delivered in the URL fragment by an authenticated launch such as <code>elefante-DashboardOpen</code>. If exactly one active project is available, that authenticated session binds it automatically; if several are active, Home asks which one should own its managed actions.</p>
+<p>Home's snapshot APIs remain loopback-only and are not user-authenticated: another local process or OS user on the same host may read them. Use a single-user account; never expose either local port. <code>elefante-DashboardOpen</code> is the authenticated live-control path. Its <code>refresh=true</code> option regenerates the dashboard
 snapshot before opening Home. The header's <strong>Reload snapshot</strong> button and a normal browser
 reload only reread the snapshot that already exists.</p>
 <h2 id="choose-the-journey-that-matches-your-goal"><a class="heading-anchor" href="#choose-the-journey-that-matches-your-goal">Choose the journey that matches your goal</a></h2>

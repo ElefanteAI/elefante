@@ -29,7 +29,11 @@ MCP-capable host
   override; the token is never logged). `/mcp` and `/events/*` require
   `Authorization: Bearer <token>`, reject any browser `Origin` header and
   non-loopback `Host` names. `/health` stays open for liveness probes;
-  `/control` keeps its own short-lived Home grants. Remote binding is rejected
+  `/control/session` also requires that bearer when auth is enabled, because
+  Origin alone is forgeable by any local process. Home's supported live-control
+  path receives one short-lived grant in the URL fragment from an authenticated
+  `elefante-DashboardOpen`; direct Home views cannot mint control sessions.
+  Other `/control/*` routes require the resulting short-lived grant. Remote binding is rejected
   by default; `ELEFANTE_DAEMON_AUTH=off` is only an explicit local-development
   opt-out.
 - The stdio bridge forwards MCP JSON-RPC and does not open databases.
@@ -187,7 +191,10 @@ See [`token-intelligence.md`](token-intelligence.md) and
 ## Trust and recovery boundaries
 
 - Dashboard inspection APIs read a redacted snapshot rather than opening live
-  stores, and browser Reload cannot regenerate it.
+  stores, and browser Reload cannot regenerate it. **They are loopback-only
+  but not user-authenticated:** another local process or OS user who can reach
+  port 8000 may read the snapshot. Use a single-user account/network and never
+  expose the port; this is a documented boundary, not a multi-user guarantee.
 - Local Home controls expose only named Verified Correct, Verified
   Resolve, and Project Registry operations through a short-lived origin-bound
   capability. Correction plan tickets contain only target/action/hashes and are
@@ -241,7 +248,12 @@ See [`token-intelligence.md`](token-intelligence.md) and
   for warm calls. Startup warmup fails closed when the project registry is
   unavailable/invalid or strict isolation has no active project: it never
   falls back to an unscoped search. A blocked lookup does not mark the stack
-  warm or consume cold grace.
+  warm or consume cold grace. Warmup runs inside the same active-work graph
+  fence as tool calls, so an overlapping short tool cannot close Kuzu under
+  it, and it skips baseline specification writes; the first normal recall
+  ensures that baseline. The plugin bounds initialize/stale-session reconnect
+  handshakes with the same caller deadline and single-flights concurrent
+  agent-created warmups.
 - **Session Intelligence:** a separate consent-gated SQLite ledger accepts
   typed provider-actual or estimated usage metadata through its CLI or
   `/events/usage`. It supports dated rate cards, outcome records, Signal Cards,

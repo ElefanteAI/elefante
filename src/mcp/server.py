@@ -843,6 +843,7 @@ class ElefanteMCPServer:
         # the daemon down. Increment/decrement on the serving event loop and
         # close only on the last active invocation.
         self._active_tool_invocations = 0
+        self._system_baseline_ensured = False
         # Direct stdio transports do not provide an MCP session identifier. Give
         # each server process a stable, explicit origin for its lifetime.
         self._stdio_instance_id = self._provenance_value(
@@ -1273,9 +1274,10 @@ class ElefanteMCPServer:
         *,
         project: str | None = None,
         workspace: str | None = None,
+        ensure_baseline: bool = True,
     ) -> AnswerContext:
         """Retrieve and compile one question through the shared answer boundary."""
-        orchestrator = await self._get_orchestrator()
+        orchestrator = await self._get_orchestrator(ensure_baseline=ensure_baseline)
         filters = (
             SearchFilters(
                 project=project,
@@ -1623,13 +1625,21 @@ class ElefanteMCPServer:
         self._compliance_receipts.clear()
         self.logger.info("Compliance Gate receipts reset")
 
-    async def _get_orchestrator(self):
-        """Lazy load the orchestrator"""
+    async def _get_orchestrator(self, *, ensure_baseline: bool = True):
+        """Lazy load the orchestrator.
+
+        ``ensure_baseline=False`` lets the startup warmup load retrieval
+        without materializing the built-in system specifications. The first
+        normal retrieval still ensures that baseline; warmup itself stays
+        read-only.
+        """
         if self.orchestrator is None:
             self.logger.info("Initializing Orchestrator (First Run)...")
             self.orchestrator = get_orchestrator()
-            await self.orchestrator.ensure_system_baseline()
             self.logger.info("Orchestrator initialized")
+        if ensure_baseline and not self._system_baseline_ensured:
+            await self.orchestrator.ensure_system_baseline()
+            self._system_baseline_ensured = True
         return self.orchestrator
 
     def _get_task_intelligence_ledger(self) -> TaskIntelligenceLedger:
@@ -2783,13 +2793,26 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                 # Wait until the last concurrent invocation: closing a shared
                 # GraphStore while a peer is querying it races Kuzu's native
                 # connection/database close and can crash the daemon.
-                self._active_tool_invocations = max(0, self._active_tool_invocations - 1)
-                if self._active_tool_invocations == 0:
-                    try:
-                        from src.core.graph_store import close_graph_store
-                        close_graph_store()
-                    except Exception:
-                        pass
+                self._finish_active_tool_work()
+
+    def _finish_active_tool_work(self) -> None:
+        """Release one active graph user and close only after the last one."""
+        self._active_tool_invocations = max(0, self._active_tool_invocations - 1)
+        if self._active_tool_invocations == 0:
+            try:
+                from src.core.graph_store import close_graph_store
+                close_graph_store()
+            except Exception:
+                pass
+
+    @asynccontextmanager
+    async def active_work_guard(self):
+        """Fence background work (startup warmup) with tool graph-store closes."""
+        self._active_tool_invocations += 1
+        try:
+            yield
+        finally:
+            self._finish_active_tool_work()
     
     async def _handle_enable_elefante(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """Handle elefante-System tool call (action=enable) - Activate Elefante Mode"""

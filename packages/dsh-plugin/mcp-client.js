@@ -169,14 +169,45 @@ export class ElefanteMcpClient {
     return sessionId
   }
 
-  async _ensureSession() {
+  async _ensureSession(signal) {
     if (this.sessionId) return this.sessionId
+    if (signal?.aborted) throw abortReason(signal)
     if (!this.connecting) {
-      this.connecting = this._initialize().finally(() => {
-        this.connecting = null
+      const pending = this._initialize()
+      const connecting = pending.finally(() => {
+        if (this.connecting === connecting) this.connecting = null
       })
+      // A caller deadline may abandon the shared handshake while another
+      // request (or the next prompt) can still use it. Mark the stored promise
+      // handled so an abandoned connection failure does not surface as an
+      // unhandled rejection; waiters still receive the real rejection.
+      connecting.catch(() => {})
+      this.connecting = connecting
     }
-    return this.connecting
+    const connecting = this.connecting
+    if (!signal) return connecting
+    return await new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(abortReason(signal))
+        return
+      }
+      const onAbort = () => {
+        cleanup()
+        reject(abortReason(signal))
+      }
+      const cleanup = () => signal.removeEventListener('abort', onAbort)
+      signal.addEventListener('abort', onAbort, { once: true })
+      connecting.then(
+        (value) => {
+          cleanup()
+          resolve(value)
+        },
+        (error) => {
+          cleanup()
+          reject(error)
+        },
+      )
+    })
   }
 
   _invalidate(sessionId) {
@@ -190,7 +221,7 @@ export class ElefanteMcpClient {
 
   async callTool(name, args = {}, { signal } = {}) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const sessionId = await this._ensureSession()
+      const sessionId = await this._ensureSession(signal)
       if (signal?.aborted) throw abortReason(signal)
       const id = this.nextId++
       try {

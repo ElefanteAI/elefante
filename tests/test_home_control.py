@@ -739,6 +739,58 @@ async def test_direct_home_session_requires_project_choice_when_scope_is_ambiguo
 
 
 @pytest.mark.asyncio
+async def test_direct_home_session_cannot_mint_a_grant_with_only_a_forged_origin(monkeypatch):
+    from src.mcp import daemon
+    from src.mcp.server import ElefanteMCPServer
+
+    token = "A" * 43
+    server = ElefanteMCPServer()
+    server.home_control = HomeControlRegistry(
+        token_factory=lambda: "bearer-minted-home-capability",
+        session_ttl_seconds=60,
+    )
+    monkeypatch.setattr(
+        server,
+        "_project_registry_snapshot",
+        lambda: {"status": "ready", "mode": "compatibility", "projects": []},
+    )
+    app = daemon.create_app(elefante=server, auth_token=token)
+    transport = httpx.ASGITransport(app=app)
+
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://127.0.0.1:8765",
+    ) as client:
+        for headers in (
+            {"Origin": "http://localhost:8000"},
+            {"Origin": "http://localhost:8000", "Authorization": "Bearer wrong-token"},
+            {"Origin": "https://evil.example", "Authorization": f"Bearer {token}"},
+        ):
+            denied = await client.post("/control/session", headers=headers, json={})
+            assert denied.status_code in {401, 403}
+            if denied.status_code == 401:
+                assert denied.json()["error_code"] == "CONTROL_AUTH_REQUIRED"
+                assert denied.headers["cache-control"] == "no-store"
+
+        issued = await client.post(
+            "/control/session",
+            headers={
+                "Origin": "http://localhost:8000",
+                "Authorization": f"Bearer {token}",
+            },
+            json={},
+        )
+        assert issued.status_code == 200
+        assert issued.json()["token"] == "bearer-minted-home-capability"
+
+    session = server.home_control.authorize(
+        "bearer-minted-home-capability",
+        "http://localhost:8000",
+    )
+    assert session.project_id is None
+
+
+@pytest.mark.asyncio
 async def test_daemon_remember_control_binds_overlap_choice_and_verifies_once(
     monkeypatch,
 ):

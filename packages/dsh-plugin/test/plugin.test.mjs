@@ -1,11 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { apply, autoRecallMessage, RAW_ELEFANTE_TOOL_NAMES } from '../index.js'
+import {
+  apply,
+  autoRecallMessage,
+  RAW_ELEFANTE_LOADER_NAMES,
+  RAW_ELEFANTE_TOOL_NAMES,
+} from '../index.js'
 import { ElefanteMcpClient } from '../mcp-client.js'
 
 async function withMockElefante(handler, run) {
@@ -65,6 +70,7 @@ function fakeContext(agents = []) {
   const handlers = new Map()
   const cleanups = []
   const asks = []
+  const guards = []
   const ctx = {
     logger: { warn() {} },
     agents: { list: () => agents },
@@ -84,6 +90,10 @@ function fakeContext(agents = []) {
       register(definition) {
         definitions.set(definition.name, definition)
       },
+      guard(guard) {
+        guards.push(guard)
+        return () => guards.splice(guards.indexOf(guard), 1)
+      },
     },
     effect(callback) {
       const cleanup = callback()
@@ -94,7 +104,7 @@ function fakeContext(agents = []) {
       return () => handlers.delete(event)
     },
   }
-  return { ctx, definitions, handlers, asks, cleanup: () => cleanups.forEach((fn) => fn()) }
+  return { ctx, definitions, handlers, asks, guards, cleanup: () => cleanups.forEach((fn) => fn()) }
 }
 
 test('registers two focused tools and hides the raw MCP surface per agent', () => {
@@ -106,13 +116,30 @@ test('registers two focused tools and hides the raw MCP surface per agent', () =
     'elefante_memory_recall',
     'elefante_memory_remember',
   ])
-  assert.deepEqual(existing.restrictions[0].filter, { deny: RAW_ELEFANTE_TOOL_NAMES })
+  assert.deepEqual(existing.restrictions[0].filter, {
+    deny: [...RAW_ELEFANTE_TOOL_NAMES, ...RAW_ELEFANTE_LOADER_NAMES],
+  })
   assert.equal(RAW_ELEFANTE_TOOL_NAMES.length, 18)
   assert.ok(RAW_ELEFANTE_TOOL_NAMES.every((name) => name.startsWith('mcp__elefante__')))
+  assert.equal(harness.guards.length, 1)
+  for (const name of [
+    RAW_ELEFANTE_TOOL_NAMES.find((entry) => entry.endsWith('Memory')),
+    'mcp__elefante__load_tools',
+    'mcp__elefante__elefante-TaskIntelligence',
+    'mcp__elefante__future_tool',
+  ]) {
+    const denial = harness.guards[0]({ name })
+    assert.match(denial.reason, /Raw Elefante MCP tools are hidden/)
+    assert.match(denial.reason, /approval card/)
+  }
+  assert.equal(harness.guards[0]({ name: 'elefante_memory_recall' }), undefined)
 
   const created = fakeAgent('created')
   harness.handlers.get('agent/created')({ agent: created })
-  assert.deepEqual(created.restrictions[0].filter.deny, RAW_ELEFANTE_TOOL_NAMES)
+  assert.deepEqual(
+    created.restrictions[0].filter.deny,
+    [...RAW_ELEFANTE_TOOL_NAMES, ...RAW_ELEFANTE_LOADER_NAMES],
+  )
   harness.handlers.get('agent/disposed')({ agent: created })
   assert.equal(created.restrictions[0].isDisposed(), true)
 
@@ -827,7 +854,8 @@ test('default warm deadline covers a 4.3-second concurrency tail', async () => {
 
 test('agent creation prewarms local retrieval without adding a context notice', async () => {
   const agent = fakeAgent('auto-prewarm')
-  const harness = fakeContext([agent])
+  const second = fakeAgent('auto-prewarm-second')
+  const harness = fakeContext([agent, second])
   await withMockElefante(async (_request, response, message) => {
     if (message.method === 'initialize') {
       sendJson(
@@ -859,10 +887,12 @@ test('agent creation prewarms local retrieval without adding a context notice', 
   }, async (url, requests) => {
     apply(harness.ctx, { daemonUrl: url })
     harness.handlers.get('agent/created')({ agent })
+    harness.handlers.get('agent/created')({ agent: second })
     for (let attempt = 0; attempt < 100; attempt += 1) {
       if (requests.filter((entry) => entry.message?.method === 'tools/call').length > 0) break
       await new Promise((resolve) => setTimeout(resolve, 10))
     }
+    await new Promise((resolve) => setTimeout(resolve, 50))
     const calls = requests.filter((entry) => entry.message?.method === 'tools/call')
     assert.equal(calls.length, 1)
     assert.equal(calls[0].message.params.arguments.question, 'local memory retrieval warmup')
@@ -1244,7 +1274,7 @@ test('auto-recall enforces one end-to-end deadline across initialization and rec
     assert.equal(output.messages[0], decision.messages[0])
     assert.equal(output.messages[1].source.form, 'notice')
     assert.equal(output.messages[1].source.summary, 'Memory skipped · local daemon unavailable or slow')
-    assert.match(output.messages[1].content[0].text, /timed out after 250 ms/)
+    assert.match(output.messages[1].content[0].text, /timed out after 250 ms|aborted due to timeout/i)
     assert.ok(elapsed >= 200, `deadline returned too early: ${elapsed}ms`)
     assert.ok(elapsed < 1200, `whole lookup exceeded deadline window: ${elapsed}ms`)
     assert.equal(warnings.length, 1)
@@ -1329,4 +1359,162 @@ test('client sends the shared local bearer token and rereads it after rotation',
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
+})
+
+test('client outer deadline bounds a stalled initialize handshake', async () => {
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') return
+    response.writeHead(500).end()
+  }, async (url) => {
+    const client = new ElefanteMcpClient({ url, timeoutMs: 1200 })
+    const started = Date.now()
+    let caught
+    await assert.rejects(
+      client.callTool('demo', {}, { signal: AbortSignal.timeout(180) }),
+      (error) => {
+        caught = error
+        return true
+      },
+    )
+    const elapsed = Date.now() - started
+    assert.ok(elapsed >= 130, `returned before the outer deadline: ${elapsed}ms`)
+    assert.ok(elapsed < 700, `stalled handshake ignored the outer deadline: ${elapsed}ms`)
+    assert.match(String(caught?.message ?? caught), /abort|timeout/i)
+  })
+})
+
+test('auto-recall deadline covers a stalled reconnect handshake after a stale session', async () => {
+  const agent = fakeAgent('auto-reconnect-stall')
+  const harness = fakeContext([agent])
+  let initializes = 0
+  let toolCalls = 0
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      initializes += 1
+      if (initializes === 1) {
+        sendJson(
+          response,
+          { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+          { 'mcp-session-id': 'session-reconnect-stall' },
+        )
+      }
+      // The reconnect initialize intentionally never responds.
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    toolCalls += 1
+    if (toolCalls === 1) {
+      sendJson(response, {
+        jsonrpc: '2.0',
+        id: message.id,
+        result: {
+          content: [{
+            type: 'text',
+            text: JSON.stringify({ success: true, status: 'supplied', context: 'Warm recall.', supplied_count: 1 }),
+          }],
+        },
+      })
+      return
+    }
+    // A stale session triggers the client's one reconnect attempt.
+    response.writeHead(404).end()
+  }, async (url) => {
+    apply(harness.ctx, {
+      daemonUrl: url,
+      autoRecallTimeoutMs: 200,
+      autoRecallColdTimeoutMs: 1200,
+    })
+    const preStep = harness.handlers.get('agent/pre-step')
+    const decision = {
+      kind: 'enter',
+      messages: [{
+        id: 'user-reconnect-stall',
+        role: 'user',
+        content: [{ type: 'text', text: 'What rule survives a reconnect?' }],
+        source: { kind: 'user' },
+      }],
+    }
+    const first = await preStep({ agent, signal: AbortSignal.timeout(5000) }, async () => decision)
+    assert.equal(first.messages[1].source.summary, 'Recalled 1 local memory · evidence only')
+
+    const started = Date.now()
+    const second = await preStep({ agent, signal: AbortSignal.timeout(5000) }, async () => decision)
+    const elapsed = Date.now() - started
+    assert.equal(second.messages.length, 2)
+    assert.equal(second.messages[1].source.summary, 'Memory skipped · local daemon unavailable or slow')
+    assert.ok(elapsed >= 150, `returned before the warm deadline: ${elapsed}ms`)
+    assert.ok(elapsed < 800, `reconnect handshake ignored the warm deadline: ${elapsed}ms`)
+    assert.equal(initializes, 2)
+    harness.cleanup()
+  })
+})
+
+test('a budget-blocked recall is not misreported as workspace registration', async () => {
+  const agent = fakeAgent('budget-blocked')
+  const harness = fakeContext([agent])
+  const blocked = {
+    success: false,
+    status: 'blocked',
+    context: '# Elefante answer context\n\nBLOCKED: Required user-locked context could not fit the hard token budget. No memory was injected.',
+    supplied_count: 0,
+    abstained: true,
+    delivery_blocked: true,
+    read_only: true,
+  }
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-budget-blocked' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    toolReply(response, blocked)
+  }, async (url) => {
+    apply(harness.ctx, { daemonUrl: url })
+    const recall = harness.definitions.get('elefante_memory_recall')
+    const output = JSON.parse(await recall.execute(
+      { question: 'Which locked rule applies?' },
+      { agent, signal: AbortSignal.timeout(5000) },
+    ))
+    assert.equal(output.status, 'blocked')
+    assert.match(output.context, /Required user-locked context/)
+    assert.doesNotMatch(output.context, /Register that folder|not registered/i)
+
+    const preStep = harness.handlers.get('agent/pre-step')
+    const decision = {
+      kind: 'enter',
+      messages: [{
+        id: 'user-budget-blocked',
+        role: 'user',
+        content: [{ type: 'text', text: 'Which locked rule applies?' }],
+        source: { kind: 'user' },
+      }],
+    }
+    const auto = await preStep({ agent, signal: AbortSignal.timeout(5000) }, async () => decision)
+    assert.equal(auto.messages.length, 2)
+    assert.equal(auto.messages[1].source.summary, 'Memory skipped · lookup blocked by local memory policy')
+    assert.match(auto.messages[1].content[0].text, /blocked by Elefante policy/)
+    assert.doesNotMatch(auto.messages[1].content[0].text, /not registered|Register this folder/i)
+    harness.cleanup()
+  })
+})
+
+test('README install URL pins the package version', () => {
+  const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  const version = String(packageJson.version).replaceAll('.', '\\.')
+  assert.match(
+    readme,
+    new RegExp(`dsh-plugin-v${version}/elefante-dsh-memory-${version}\\.tgz`),
+  )
+  assert.equal(readme.includes('dsh-plugin-v0.2.4'), false)
 })
