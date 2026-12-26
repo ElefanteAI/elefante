@@ -46,6 +46,21 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Released DSH plugin `0.2.6` with **user-approved memory writes**. Every
+  `elefante_memory_remember` call now opens a DSH user-question approval card
+  before any daemon search or write, showing the exact content, kind, target
+  workspace, verification question, and overlap choice when present. Only a
+  single **Approve and save** answer proceeds; Deny, cancelled/closed, missing
+  user-question UI, or any other answer fails closed and writes nothing.
+  Delegated agents are explicitly rejected by DSH’s user-question service and
+  receive “Delegated agents cannot approve Elefante memory writes. Nothing was
+  saved.” The card uses DSH’s `approval` intent with localized labels; content
+  is fenced with a computed-Markdown-safe delimiter. Plugin tests **18/18**,
+  including proof that denial, delegated callers, and missing UI make **zero**
+  daemon requests. This gates the plugin-tool write path for normal DSH use; it
+  is not a daemon-level cryptographic approval proof for arbitrary direct MCP
+  clients or a model with shell/filesystem access to the same-user token, and
+  user-role prompt injection remains open.
 - Fixed a **daemon crash under concurrent automatic recalls**. The MCP
   server released its transaction-scoped Kuzu graph lock (`close_graph_store()`)
   in every tool call’s `finally` block, so a finishing recall could close the

@@ -64,10 +64,22 @@ function fakeContext(agents = []) {
   const definitions = new Map()
   const handlers = new Map()
   const cleanups = []
+  const asks = []
   const ctx = {
     logger: { warn() {} },
     agents: { list: () => agents },
     workingDirectory: { get: (session) => session.cwd },
+    userQuestions: {
+      async ask(request) {
+        asks.push(request)
+        return {
+          answers: [{
+            id: request.questions[0].id,
+            selected: ['Approve and save'],
+          }],
+        }
+      },
+    },
     tools: {
       register(definition) {
         definitions.set(definition.name, definition)
@@ -82,7 +94,7 @@ function fakeContext(agents = []) {
       return () => handlers.delete(event)
     },
   }
-  return { ctx, definitions, handlers, cleanup: () => cleanups.forEach((fn) => fn()) }
+  return { ctx, definitions, handlers, asks, cleanup: () => cleanups.forEach((fn) => fn()) }
 }
 
 test('registers two focused tools and hides the raw MCP surface per agent', () => {
@@ -222,6 +234,18 @@ test('remember searches first in one MCP session, then sends a verified user-dir
       },
       { agent, signal: AbortSignal.timeout(5000) },
     )
+    assert.equal(harness.asks.length, 1)
+    const question = harness.asks[0].questions[0]
+    assert.equal(harness.asks[0].agent, agent)
+    assert.equal(question.id, 'elefante-memory-write-approval')
+    assert.equal(question.intent.kind, 'approval')
+    assert.equal(question.intent.approve, 'Approve and save')
+    assert.equal(question.intent.reject, 'Deny')
+    assert.ok(question.options.some((option) => option.label === 'Approve and save'))
+    assert.ok(question.options.some((option) => option.label === 'Deny'))
+    assert.match(question.detail, /Use pnpm for dependency installation/)
+    assert.match(question.detail, /\/tmp\/remember-test/)
+    assert.match(question.detail, /Which package manager should I use to install dependencies\?/)
     assert.deepEqual(JSON.parse(output), {
       success: true,
       status: 'VERIFIED_COMPLETE',
@@ -235,6 +259,67 @@ test('remember searches first in one MCP session, then sends a verified user-dir
     assert.deepEqual(calls.map((entry) => entry.message.params.arguments.action), ['search', 'add'])
     assert.equal(requests.filter((entry) => entry.message?.method === 'initialize').length, 1)
     harness.cleanup()
+  })
+})
+
+test('remember fails closed without writing when the user denies or cannot be asked', async () => {
+  const args = {
+    content: 'Use pnpm for dependency installation',
+    knowledge_kind: 'preference',
+    verification_question: 'Which package manager should I use to install dependencies?',
+  }
+  const deniedAgent = fakeAgent('remember-denied')
+  const deniedHarness = fakeContext([deniedAgent])
+  deniedHarness.ctx.userQuestions.ask = async (request) => ({
+    answers: [{ id: request.questions[0].id, selected: ['Deny'] }],
+  })
+  await withMockElefante(async () => {
+    assert.fail('a denied write must not contact the daemon')
+  }, async (url, requests) => {
+    apply(deniedHarness.ctx, { daemonUrl: url })
+    const remember = deniedHarness.definitions.get('elefante_memory_remember')
+    await assert.rejects(
+      remember.execute(args, { agent: deniedAgent, signal: AbortSignal.timeout(5000) }),
+      /was denied\. Nothing was saved/,
+    )
+    assert.equal(requests.length, 0)
+    deniedHarness.cleanup()
+  })
+
+  const delegatedAgent = fakeAgent('remember-delegated')
+  const delegatedHarness = fakeContext([delegatedAgent])
+  delegatedHarness.ctx.userQuestions.ask = async () => {
+    const error = new Error('delegated caller cannot ask the user')
+    error.code = 'DELEGATED_CALLER'
+    throw error
+  }
+  await withMockElefante(async () => {
+    assert.fail('a delegated write must not contact the daemon')
+  }, async (url, requests) => {
+    apply(delegatedHarness.ctx, { daemonUrl: url })
+    const remember = delegatedHarness.definitions.get('elefante_memory_remember')
+    await assert.rejects(
+      remember.execute(args, { agent: delegatedAgent, signal: AbortSignal.timeout(5000) }),
+      /Delegated agents cannot approve Elefante memory writes\. Nothing was saved/,
+    )
+    assert.equal(requests.length, 0)
+    delegatedHarness.cleanup()
+  })
+
+  const noUiAgent = fakeAgent('remember-no-ui')
+  const noUiHarness = fakeContext([noUiAgent])
+  noUiHarness.ctx.userQuestions = undefined
+  await withMockElefante(async () => {
+    assert.fail('a write without an approval UI must not contact the daemon')
+  }, async (url, requests) => {
+    apply(noUiHarness.ctx, { daemonUrl: url })
+    const remember = noUiHarness.definitions.get('elefante_memory_remember')
+    await assert.rejects(
+      remember.execute(args, { agent: noUiAgent, signal: AbortSignal.timeout(5000) }),
+      /require explicit user approval.*Nothing was saved/,
+    )
+    assert.equal(requests.length, 0)
+    noUiHarness.cleanup()
   })
 })
 

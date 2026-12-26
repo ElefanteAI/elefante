@@ -1,6 +1,6 @@
 {
   "name": "elefante-dsh-memory",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Automatic read-only recall plus explicit, verified memory writes from a local Elefante daemon for DeepSeek Harness.",
   "license": "SEE LICENSE IN LICENSE",
   "author": "ElefanteAI",
