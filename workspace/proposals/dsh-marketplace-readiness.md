@@ -459,10 +459,144 @@ tool descriptions and scoring was not independent. Details:
   57 skipped, 2 deselected**. Real-embedding cold precision tests remain
   skipped locally and must pass in CI.
 - **Runtime:** candidate selector deployed to the live daemon for benchmark
-  measurement (`da518655…`); prior installed selector backed up at
-  `/tmp/elefante-task-intelligence-pre-r9-installed.bak`. Publication pending
-  PR merge/CI.
+  measurement; prior installed selector backed up at
+  `/tmp/elefante-task-intelligence-pre-r9-installed.bak`. PR #72 merged to
+  public `main` at `0e5db5eaac7a78a1ee403ddd14ffc919913856a0`; final source
+  deployed and public/deployed SHA-256 both
+  `114797bbfe930aa6f51a0e7225a3effbe660db35b951957cd0fb19846b30341c`.
+  CI rerun passed python (including real-embedding cold-domain precision),
+  dashboard and Ubuntu/macOS/Windows builds; only tracked external Pillow
+  13.0.0 audits fail (#66).
 - **Distribution:** listing PR is merged, but catalog site workflow has still
   not completed (in progress since 22:53 UTC; live `/p/...` 404 at last check).
   npm still has no auth (`ENEEDAUTH`) and the discovery index still omits the
   GitHub-only plugin.
+
+### Round 10: task-level memory A/B produced a null result
+
+**Retracted as controlled evidence:** hidden checks were readable by agents;
+see Round 12 correction below. Treat this as an exploratory pilot only.
+
+- Tried to move from answer-reuse evidence to task-outcome evidence with two
+  matched pairs of fresh coding agents fixing project/privacy gating in tiny
+  isolated memory-gateway copies. Memory-on got the boundary-enforcement
+  lesson automatically on both runs; memory-off got only setup notices.
+- **Both arms passed everything:** 5/5 visible handler tests and 4/4 hidden
+  direct-store bypass tests in both memory-on runs and both memory-off runs.
+  Tool calls were 9/13 vs 14/12; all four edited `src/store.py` with shared
+  fail-closed gating. No task-quality lift was measured.
+- **Why:** the micro-task was too discoverable (README policy said boundaries
+  must hold for every query path; prompt named `GraphQuery`/`ContextGet`; model
+  priors favor defense in depth). This is a null result, not evidence memory
+  helps coding tasks, though it confirms memory injection was harmless and
+  fail-open notices worked. Recorded in
+  [dsh-memory-value-evaluation.md](dsh-memory-value-evaluation.md).
+- **State:** public selector restored/deployed at SHA-256 `114797bb…`; daemon
+  restored after the off arm (health `ok`, PID 61077, 20 memories intact).
+  Catalog site build remains in progress since 22:53 UTC, so the live detail
+  page is still 404; npm remains unauthenticated.
+
+### Round 11/12: applicability task initially positive, retracted; clean replication mixed
+
+- **A more discriminating coding micro-task:** implement `select_applicable`
+  under the natural question “How should this service decide whether a stored
+  memory applies to a new task?” Visible tests covered same-workspace relevance
+  and empty/unrelated inputs; hidden tests checked that a relevant memory from
+  another repository is not hard-filtered.
+- **Initial result retracted:** memory-on agents passed 4/4 hidden in both
+  runs and memory-off 1/4 in both, but hidden checks existed on disk during
+  those runs and a memory-on agent explicitly ran them. That 2/2 vs 0/2
+  comparison is contaminated and not cited as evidence.
+- **Clean replication (Round 12):** fresh copies contained no evaluator checks
+  while agents ran; the four hidden checks were recreated only after all four
+  finished. Result: memory-on **4/4 hidden in both runs** (2/2 complete);
+  memory-off **1/4 in one run and 4/4 in the other** (1/2 complete); all visible
+  tests passed. Tool calls were 20/24 memory-on versus 19/33 memory-off. One
+  offline agent independently chose meaning-based relevance and passed every
+  hidden check, showing baseline priors can solve this task and behavior is
+  stochastic.
+- **Injection evidence:** on 2/2 runs the applicability decision was recalled
+  automatically (1,352 chars, Evidence 1); off 0/2 recalls with 474-char setup
+  notices. All arms finished without blocking.
+- **Meaning:** clean task-level result is **2/2 memory-on vs 1/2 memory-off**
+  complete hidden passes — consistent with policy steering memory-on agents
+  but too small/mixed to claim task-quality lift. A planned metrics task was
+  abandoned and its data discarded because its hidden checks had been exposed.
+  Answer-reuse evidence remains; productivity/value claims remain unproven.
+  Details/session ids in [dsh-memory-value-evaluation.md](dsh-memory-value-evaluation.md).
+- **State:** daemon restored (`ok`, PID 67611, 20 memories intact); selector
+  remains public/deployed `114797bb…`.
+- **Listing visibility confirmed:** upstream generated `README.md` and
+  `README.zh.md` on `main` now contain the Elefante entry at line 7932 with the
+  0.2.2 tarball and setup-notice description. The site-build workflow is still
+  stuck in progress since 22:53 UTC (live `/p/...` 404), and the npm catalog
+  package remains the earlier `2026.1225.40680` build (07:22 UTC), so index
+  discovery is still absent. npm auth remains `ENEEDAUTH`.
+
+### Round 13: clean metric-preference task was a null result
+
+- **Clean design:** fresh isolated copies with no evaluator/hidden-test files on
+  disk during any run; the four hidden metric checks were authored after all
+  four agents finished. Prompt: “How should this service measure whether its
+  memory is intelligent?” Visible starter tests checked only report shape.
+- **All four agents passed every check.** Memory-on got the metric lesson
+  automatically on 2/2 runs (970 chars, Evidence 1); memory-off got only setup
+  notices on 2/2 runs. Both arms independently chose
+  `1000 × (accepted_tasks + mistakes_prevented + repeated_explanations_prevented)
+  / total_tokens`, excluded memory/retrieval/context activity, and passed
+  **4/4 hidden tests each** plus all visible and self-added tests. Tool calls:
+  16/11 memory-on, 14/37 memory-off.
+- **Meaning:** clean null result for task-quality lift on a saved metric
+  preference; model priors were already aligned. Combined with the clean
+  applicability replication (2/2 vs 1/2), task-level evidence is mixed/absent.
+  Only controlled answer-reuse evidence remains; do not claim productivity or
+  general task-value improvement.
+- **State:** daemon restored after off arm (`ok`, PID 68796, 20 memories
+  intact); temporary task fixtures and evaluator removed. Selector remains
+  public/deployed `114797bb…`.
+- **External blockers unchanged:** catalog site workflow has been stuck
+  “in progress” since 22:53 UTC (now >1 hour) with live detail page 404; npm
+  catalog package remains stale at `2026.1225.40680`, and npm auth is absent.
+
+### Round 14: clean safe-save task also null; task-level value remains unproven
+
+- **Clean third coding task:** implement safe save/correction over an in-memory
+  backend (search before duplicate, verify recall, rollback on failure). No
+  evaluator file existed during runs; four hidden checks were authored after
+  all four agents finished.
+- **Result:** memory-on got the safe-save lesson automatically on 2/2 runs
+  (1,306 chars, Evidence 1); memory-off got setup notices on 2/2. All four
+  agents implemented deduplication, verification and rollback and passed
+  **4/4 hidden checks each** (all visible and self-added tests passed too).
+  Tool calls: 23/39 memory-on vs 9/16 memory-off; memory-on did not save effort.
+- **Conclusion:** clean null result. Across three clean task sets (six runs per
+  arm total), memory-on consistently received the saved policy but only the
+  applicability task showed any difference (2/2 vs 1/2 complete hidden
+  passes); metrics and safe-save were 2/2 vs 2/2. No reliable task-outcome or
+  efficiency lift is demonstrated. Defensible value claim remains controlled
+  answer reuse, not productivity. Details in
+  [dsh-memory-value-evaluation.md](dsh-memory-value-evaluation.md).
+- **State:** daemon restored (`ok`, PID 70570, 20 memories intact); temporary
+  fixtures/evaluator removed. Selector remains public/deployed `114797bb…`.
+- **Distribution blockers still external:** catalog site workflow still stuck
+  since 22:53 UTC (live detail page 404); npm catalog package stale at
+  `2026.1225.40680`; npm auth absent (`ENEEDAUTH`).
+
+### Round 15: fixed npm packaging of README screenshots
+
+- **Found packaging defect while preparing npm distribution:** README now
+  embeds two screenshots under `assets/screenshots/`, but `package.json.files`
+  included only `assets/*.png`; `npm pack --dry-run` omitted both images, so any
+  future npm package/README would show broken relative images.
+- **Fixed:** added `assets/screenshots/*.png` and `screenshots.json` to
+  `files`; added `test/package.test.mjs` so README image references and declared
+  marketplace screenshots must exist and be included by the packed manifest.
+  Plugin tests now **14/14** pass.
+- **Verified packed artifact:** `npm pack --dry-run` now includes both
+  screenshots and `screenshots.json` (939,184 B packed / 989,018 B unpacked).
+  A real packed tarball (SHA-256 `6d847fbf2c53cfbf106a70ffb8361bc96dcd68ba38beeeb63a9d1d1f2c514514`)
+  installed into a clean isolated DSH profile: version `0.2.2`, bundle
+  selected, screenshot asset present; removal left no package.
+- **Immutable release unchanged:** public `dsh-plugin-v0.2.2` tarball remains
+  the 19 KB artifact already pinned by the merged listing; no version bump or
+  listing change needed. npm is still unpublished because auth is absent.
