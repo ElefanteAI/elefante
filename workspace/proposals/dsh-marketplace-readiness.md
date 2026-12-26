@@ -940,3 +940,39 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
   updated to the `0.2.7` tarball; local `check-submission` passes, upstream
   check pending. Live pages still serve 0.2.2 until merge/rebuild.
+
+### Round 22 — visible no-match receipt and tighter escaping (0.2.8)
+
+- **Closed the “silence on no match” visibility gap.** A healthy lookup that
+  finds nothing relevant now produces one native DSH row: **“No relevant local
+  memory found · answered without memory”**, with a 220-char model-facing note
+  to continue normally without retrying recall for the same question. It is
+  deduplicated per agent state, resets after a supplied recall (or another
+  state), and can be disabled with `showNoMatchReceipt: false`. Unrelated
+  questions no longer leave the user unable to tell whether memory ran.
+- **Tighter structural escaping:** evidence now entity-escapes **any**
+  `elefante-memory*` tag pattern inside recalled content, not only the live
+  random boundary; the approval question also stops interpolating the raw
+  workspace path (the fenced detail still shows the exact target path).
+- **Live verification (source-linked and public tarball):** 0.2.8 no-match
+  prompts produced native receipt source `{kind:'elefante-memory',
+  form:'notice', summary:'No relevant local memory found · answered without
+  memory'}`, 220 chars, 0 tool calls; the model answered normally without
+  retrying recall. Supplied recall still produces the 0.2.4 receipt and its
+  random boundary.
+- **Tests:** plugin **21/21** (no-match dedupe/reset/disable; coexistence with
+  blocked/skip; all prior approval, credential, bearer, boundary and receipt
+  tests).
+- **Released and installed:** PR #80 merged at
+  `9afea1b39e42991565ec53afd55a226fa5b598d4`; release `dsh-plugin-v0.2.8`
+  SHA-256
+  `e7dfc0ac1f275cc3f39d81605b93cfacd5e09a952e15b3ae56fc475c44e199dd`
+  (924 KB, 12 files) was published and installed from its public URL;
+  installed version/dependency are `0.2.8`. Remote Python + dashboard pass;
+  only tracked external Pillow 13.0.0 audit fails (#66). Daemon PID 8566,
+  health `ok`.
+- **Registry:** PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  updated to the `0.2.8` tarball; local `check-submission` passes, upstream
+  check pending. Live pages still serve 0.2.2 until upstream merge/rebuild;
+  npm/Discover and independent value proof remain external blockers.
