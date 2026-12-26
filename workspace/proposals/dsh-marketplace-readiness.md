@@ -630,3 +630,36 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
 - **npm auth remains absent locally (`ENEEDAUTH`).** Publishing the package or
   triggering the catalog npm publish needs credentials/maintainer-side release
   action outside this environment.
+
+### Round 16: publication handoff and concrete external blocker
+
+- **Staged an npm-ready artifact** at
+  `/Users/m4pro/Documents/deepseek-harness/default-workspace/artifacts/elefante-dsh-memory-0.2.2.tgz`
+  (917 KB, 12 files, SHA-256
+  `6d847fbf2c53cfbf106a70ffb8361bc96dcd68ba38beeeb63a9d1d1f2c514514`),
+  including both screenshots, `screenshots.json`, README, manifest and code.
+  `npm publish --dry-run` succeeds and lists all 12 entries.
+- **Why it is not published:** `npm whoami` returns `ENEEDAUTH`; neither
+  `NPM_TOKEN` nor `NODE_AUTH_TOKEN` is present. Creating an npm account,
+  credential, or token is a user action; no package owner/trusted-publisher
+  configuration exists for this repository in the current environment.
+- **Upstream publication mechanics inspected (read-only):**
+  `.github/workflows/build-site.yml` gates both `publish the catalog to npm`
+  and `publish the update notes to npm` on `schedule` or `workflow_dispatch`
+  only (not push). Next scheduled run is `23 2 * * *` (02:23 UTC, ~2 h after
+  this check). Even after that catalog refresh, the Discover/index feed is
+  documented to include npm-published plugins with a known version; Elefante
+  is GitHub-release-only, so it remains a command-install entry until
+  `elefante-dsh-memory` is published to npm.
+- **Storefront:** website detail pages remain HTTP 200. The just-completed
+  Pages build predates the screenshot merge; a subsequent push/scheduled build
+  is required to render the two declared images. No listing change is needed.
+- **Concrete blocker:** further marketplace distribution and independent-user
+  value validation require actions unavailable here:
+  1. npm authentication/publication of the staged `0.2.2` tarball (or a new
+     `0.2.3`), followed by catalog npm publication/index refresh.
+  2. A fresh upstream Pages build so the declared screenshots render.
+  3. Independent external users/adoption to establish task-level or
+     productivity value; our clean synthetic task trials did not show reliable
+     outcome lift (applicability 2/2 vs 1/2, metric and safe-save both 2/2 vs
+     2/2), while controlled answer-reuse evidence remains.
