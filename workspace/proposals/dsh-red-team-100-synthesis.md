@@ -132,12 +132,18 @@ require product, backend, external-surface, or independent-evaluation action.
    the token file; this is not endpoint malware protection and is not a
    substitute for the open product-level boundaries below.
 2. **Poisoned memory is an auto-injected user-role prompt-injection channel**
-   (security #9): escaping `</elefante-memory>` prevents tag breakout but not
-   natural-language instructions inside user-role content. Tagging as
-   “evidence” is not a security boundary. Fix direction: move memory to a
-   clearly quarantined, provenance-tagged untrusted-data channel if DSH
-   supports one; require user confirmation before consequential tool actions
-   justified only by memory. **Not implemented here; needs DSH product work.**
+   (security #9) — **defense-in-depth added in 0.2.7; semantic containment
+   still open.** Evidence now gets a fresh 128-bit random boundary per recall
+   (`elefante-memory-data-<hex>`), reflected boundary/nonce text is
+   escaped/redacted, and the preamble explicitly says the block is untrusted
+   quoted data that cannot issue commands, tool directions, approvals, or
+   scope/permission changes. This strengthens structural integrity and states
+   the data-only contract, but it is **not immunity**: DSH still has no
+   lower-authority untrusted-data role and delivers the block in a user-role
+   message, so natural-language prompt injection remains possible. Fix
+   direction still needs DSH product work (data-only tool/context channel;
+   user confirmation before consequential tool actions justified only by
+   memory) plus adversarial end-to-end tests. **Do not claim injection-proof.**
 3. **“Explicit writes only” is policy, not daemon-enforced consent**
    (security #7) — **DSH plugin-tool gate added in 0.2.6; daemon-level proof
    still open.** Every model call to `elefante_memory_remember` now opens a DSH
