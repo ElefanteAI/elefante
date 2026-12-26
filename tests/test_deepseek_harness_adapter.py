@@ -6,6 +6,7 @@ Every test runs in a temp home. The real ~/.dsh is never read or written.
 import sys
 
 import pytest
+import yaml
 
 from scripts.setup import configure_deepseek_harness as module
 from scripts.setup.install_manifest import configured_surfaces, remove_unchanged_files
@@ -251,3 +252,81 @@ def test_the_home_is_dsh_home_when_set_and_otherwise_dot_dsh(tmp_path):
     assert module.is_configured({}) is False
     assert module.is_configured({"desktop": "configured", "web": "refused"}) is False
 
+
+def test_install_writes_authenticated_stdio_bridge_without_embedded_token(tmp_path):
+    home = tmp_path / "home"
+    path = _patch(home, text=REAL_SHAPED)
+
+    assert _run(home) == {"desktop": "configured"}
+    text = path.read_text(encoding="utf-8")
+    assert "transport: stdio" in text
+    assert "transport: streamable-http" not in text
+    assert "src.mcp.stdio_bridge" in text
+    assert "Authorization" not in text and "Bearer " not in text
+    assert "X-Elefante-Client-Tool" not in text
+    assert "ELEFANTE_CLIENT_TOOL: deepseek-harness" in text
+
+    class Loader(yaml.SafeLoader):
+        pass
+
+    Loader.add_constructor(None, lambda loader, node: None)
+    document = yaml.load(text, Loader=Loader)
+    row = document[-1]["insert"][0]
+    config = row["config"]
+    repo_root = module._REPO_ROOT.resolve()
+    assert row["id"] == "mcp-server-elefante"
+    assert config == {
+        "serverName": "elefante",
+        "transport": "stdio",
+        "command": sys.executable,
+        "args": ["-m", "src.mcp.stdio_bridge"],
+        "cwd": str(repo_root),
+        "env": {
+            "PYTHONPATH": str(repo_root),
+            "ELEFANTE_CONFIG_PATH": str(repo_root / "config.yaml"),
+            "ELEFANTE_DAEMON_URL": "http://127.0.0.1:8765/mcp/",
+            "ELEFANTE_CLIENT_TOOL": "deepseek-harness",
+        },
+    }
+    assert "token" not in str(config).casefold()
+
+
+def test_unchanged_legacy_http_block_migrates_to_bridge_and_uninstalls_exactly(tmp_path):
+    home = tmp_path / "home"
+    legacy = REAL_SHAPED + module.LEGACY_ROW + "\n"
+    path = _patch(home, text=legacy)
+
+    assert _run(home) == {"desktop": "migrated"}
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith(REAL_SHAPED)
+    assert module.LEGACY_ROW not in text
+    assert "src.mcp.stdio_bridge" in text and "transport: stdio" in text
+    assert module.item_count(sys.executable, path) == 4
+
+    assert _run(home) == {"desktop": "already-present"}
+    removed, preserved = remove_unchanged_files(home, apply=True)
+    assert removed == [path] and preserved == []
+    assert path.read_text(encoding="utf-8") == REAL_SHAPED
+
+
+def test_legacy_migration_from_empty_template_restores_placeholder(tmp_path):
+    home = tmp_path / "home"
+    legacy = TEMPLATE.replace("[]\n", module.LEGACY_ROW + "\n")
+    path = _patch(home, text=legacy)
+
+    assert _run(home) == {"desktop": "migrated"}
+    assert "src.mcp.stdio_bridge" in path.read_text(encoding="utf-8")
+    removed, _ = remove_unchanged_files(home, apply=True)
+    assert removed == [path]
+    assert path.read_text(encoding="utf-8") == TEMPLATE
+
+
+def test_user_edited_legacy_http_block_is_preserved_not_migrated(tmp_path):
+    home = tmp_path / "home"
+    edited = module.LEGACY_ROW.replace("127.0.0.1:8765", "127.0.0.1:9999")
+    legacy = REAL_SHAPED + edited + "\n"
+    path = _patch(home, text=legacy)
+    before = path.read_bytes()
+
+    assert _run(home) == {"desktop": "preserved"}
+    assert path.read_bytes() == before
