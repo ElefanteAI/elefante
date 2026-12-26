@@ -55,7 +55,7 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   read-only project-scoped startup warmup after the MCP manager starts:
   `elefante_daemon_warmup_complete` in **605.4 ms**, after which the first
   authenticated Recall took **173.5 ms** and the following **126.1 ms** (about
-  20× faster first recall). The plugin also prewarms once on `agent/created` with
+  19× faster first recall). The plugin also prewarms once on `agent/created` with
   the literal local query `local memory retrieval warmup` (discarded; no
   context/notice), retains a five-minute warm window, and gives the first
   recall after five quiet minutes an **8,000 ms cold budget**
