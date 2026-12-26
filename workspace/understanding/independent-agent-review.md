@@ -37,6 +37,7 @@ external audit; their claims were cross-checked against root probes and source.
 - Deployed daemon hash equals HEAD and differs v2.18.1; repo `.venv` lacks fastembed/onnxruntime.
 - Root README/GitHub visual comparison; full holdout row at `PLANNING.md:810`; stale control text in `view-dashboard.html`; stale readiness front matter/launch kit/benchmark headline.
 - Cross-checked the 4s/6s stress JSON and harness against daemon logs; accepted quality caveats.
+- After the review corrections, 0.2.13 was published/installed (`5195887…`/`ce2fcd66…`), installed/source icon hashes match, and the Python link test caught missing evidence-target commits before passing on `8d15e74`.
 
 ## Limitations of this review
 

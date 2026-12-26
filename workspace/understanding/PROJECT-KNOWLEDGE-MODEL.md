@@ -35,14 +35,14 @@ not that an independent party verified it.
 
 ## 4. Verified Current State
 
-- **Live:** plugin release `0.2.13` (GitHub logo icon correction) staged on PR #86 at access time; `0.2.12` installed earlier and being replaced. Daemon live PID15213, health `ok`, MCP/control auth live-verified; Home reads unauthenticated [E02–E03, E14, E21].
+- **Live:** plugin release `0.2.13` (GitHub/README logo correction) merged in PR #86 (`5195887…`), published (`ce2fcd66…`) and installed from the public tarball at access time; installed/source icon hashes match (`icon-256` `47f4d0f5…`, `icon.svg` `3ba13a43…`). Daemon live PID15213, health `ok`, MCP/control auth live-verified; Home reads unauthenticated [E02–E03, E14, E21, E32].
 - **Installed runtime does not match its manifest:** `elefante-build.json` claims v2.18.1/source 3f05223; deployed `daemon.py` hash equals HEAD and differs v2.18.1; key files hot-applied; bundled installer is pre-stdio old copy [E14, E33 · observed · High].
 - **Tests and CI:** CI Python 1,351 passed/14 skipped and dashboard pass; Production Dependency Audit red on Pillow13.0.0 (#66); local backend known baseline failures remain; plugin **30/30** local, 27 behavioral+3 packaging, all mock/fake-DSH, absent from CI; repo `.venv` lacks fastembed/onnxruntime and skips3 parity tests [E11–E13 · tested/observed · High].
 - **Security:** control-session forged-Origin bypass fixed (401 Origin-only, 200 bearer+Origin); raw guard, approval-card/verified-Remember E2E, rendered receipts, daemon-level approval, Home read auth, semantic injection remain unproven/open [E06, E18–E21 · observed/implemented · High].
 - **Reliability:** warm recall ~120–200ms after warmup; cold first recall baseline 3.35s fixed by warmup; 4s budget lost 33/100 identical/26/80 varied under burst; 6s covered both in one sequential run; daemon stable, 241/241 completions [E22–E23 · observed/tested · High with caveats].
 - **Value:** answer reuse 6/6 vs0/6 earlier control; paraphrase24/27 tuned on same set; clean pilots applicability2/2 vs1/2, other tasks null; historical Task Intelligence holdout 1/12 vs1/12 lift0.0 (input−16.3%); no independent outcome/retention/ROI [E24–E25 · tested/documented · High].
-- **Distribution:** 0 stars/forks/watchers; 74 plugin downloads across13 plugin releases in ~19h; npm404; Discover absent; listing #26690 merged for0.2.10, #26941 open; live page/website stale; `/releases/latest` redirects to plugin tag [E16–E17, E27–E28, E30 · observed · High].
-- **Docs/icon:** 0.2.13 corrects icon to actual GitHub/README black logo with simple `<title>Elefante</title>` and byte-comparison test; old screenshots remain stale. Root README version/link, stale Home-control text, readiness/launch/value/benchmark warnings were corrected in the same PR; broader doc debt remains [E31–E32 · observed · High].
+- **Distribution:** 0 stars/forks/watchers; 80 plugin downloads across14 plugin releases in ~19h; npm404; Discover absent; listing #26690 merged for0.2.10, #26941 open for0.2.13; live page/website stale; `/releases/latest` redirects to plugin tag [E16–E17, E27–E28, E30 · observed · High].
+- **Docs/icon:** 0.2.13 uses the actual GitHub/README black logo with simple `<title>Elefante</title>` and a decoded byte-comparison test; old screenshots remain stale. Root README version/link, stale Home-control text, readiness/launch/value/benchmark warnings were corrected in the same PR; CI Python/dashboard/platform builds pass, only Pillow audit red [E12, E31–E32 · observed · High].
 
 ## 5. Critical Decisions (already made)
 
