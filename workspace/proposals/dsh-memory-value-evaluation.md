@@ -289,3 +289,40 @@ value and productivity claims remain unproven. Session ids: memory-on
 `085f4a50-a9ea-40e9-97ee-1d89a17fc109`,
 `14c2d340-d5d4-419a-a284-35b672608390`. Daemon restored afterward: `ok`,
 PID 68796, 20 memories intact; temporary fixtures and evaluator removed.
+
+## Round 14 clean safe-save task — null result (all four arms passed)
+
+A third clean task tested the stored safe-write protocol: *search related
+knowledge first, update/link instead of duplicating, verify a write or
+correction with a fresh-scope recall check, and keep a safe rollback path.*
+Agents received “How should this service safely save or correct a memory?”
+and implemented `save_memory(backend, content, record_id=None)` over an
+in-memory backend exposing search/insert/update/verify/rollback. No evaluator
+file existed while agents ran; four hidden checks were created after all four
+finished.
+
+| Arm | Runs | First-step auto-recall | Tool calls | Visible + self-added tests | Hidden safe-write checks |
+|---|---:|---|---:|---:|---:|
+| Memory-on (daemon running) | 2 | 2/2 `<elefante-memory>` (1,306 chars; safe-save lesson Evidence 1) | 23, 39 | 12/12, 14/14 | 4/4, 4/4 |
+| Memory-off (daemon stopped) | 2 | 0/2 recalls; 2/2 474-char setup notices | 9, 16 | 2/2, 2/2 | 4/4, 4/4 |
+
+All four agents independently snapshotted state, deduplicated exact content,
+used `verify_recall`, rolled back failed new writes and corrections, and
+returned `None` when verification failed. The memory-on agents took more tool
+calls (23/39 vs 9/16), including reading recalled guidance and writing broader
+self-tests; no efficiency gain was observed. The task's backend API and README
+made the verification/rollback protocol discoverable without memory, and model
+priors already favor safe writes.
+
+**Final clean task-level picture:** applicability 2/2 vs 1/2 complete hidden
+passes; metric preference 2/2 vs 2/2; safe save 2/2 vs 2/2 (two clean runs per
+arm each). Automatic recall consistently delivered the saved policy on 6/6
+memory-on task runs and never blocked the six memory-off runs, but **no
+reliable task-outcome or efficiency lift was demonstrated** on these synthetic
+tasks. The answer-reuse evidence remains the defensible value claim; broader
+task value is unproven. Session ids: memory-on
+`76876ad5-4061-463e-bf0f-2bf91ba93cdf`,
+`cc77abd4-2264-402a-8cf9-895c786a66e3`; memory-off
+`ecadf491-f917-4693-bbbe-f9de3aff9645`,
+`3b0d9d35-6284-4633-8e7d-c47abbf621e8`. Daemon restored afterward: `ok`,
+PID 70570, 20 memories intact; fixtures/evaluator removed.

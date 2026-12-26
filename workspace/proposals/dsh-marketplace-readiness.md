@@ -557,3 +557,27 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
 - **External blockers unchanged:** catalog site workflow has been stuck
   “in progress” since 22:53 UTC (now >1 hour) with live detail page 404; npm
   catalog package remains stale at `2026.1225.40680`, and npm auth is absent.
+
+### Round 14: clean safe-save task also null; task-level value remains unproven
+
+- **Clean third coding task:** implement safe save/correction over an in-memory
+  backend (search before duplicate, verify recall, rollback on failure). No
+  evaluator file existed during runs; four hidden checks were authored after
+  all four agents finished.
+- **Result:** memory-on got the safe-save lesson automatically on 2/2 runs
+  (1,306 chars, Evidence 1); memory-off got setup notices on 2/2. All four
+  agents implemented deduplication, verification and rollback and passed
+  **4/4 hidden checks each** (all visible and self-added tests passed too).
+  Tool calls: 23/39 memory-on vs 9/16 memory-off; memory-on did not save effort.
+- **Conclusion:** clean null result. Across three clean task sets (six runs per
+  arm total), memory-on consistently received the saved policy but only the
+  applicability task showed any difference (2/2 vs 1/2 complete hidden
+  passes); metrics and safe-save were 2/2 vs 2/2. No reliable task-outcome or
+  efficiency lift is demonstrated. Defensible value claim remains controlled
+  answer reuse, not productivity. Details in
+  [dsh-memory-value-evaluation.md](dsh-memory-value-evaluation.md).
+- **State:** daemon restored (`ok`, PID 70570, 20 memories intact); temporary
+  fixtures/evaluator removed. Selector remains public/deployed `114797bb…`.
+- **Distribution blockers still external:** catalog site workflow still stuck
+  since 22:53 UTC (live detail page 404); npm catalog package stale at
+  `2026.1225.40680`; npm auth absent (`ENEEDAUTH`).
