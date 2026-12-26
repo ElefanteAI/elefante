@@ -600,3 +600,33 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
 - **Immutable release unchanged:** public `dsh-plugin-v0.2.2` tarball remains
   the 19 KB artifact already pinned by the merged listing; no version bump or
   listing change needed. npm is still unpublished because auth is absent.
+- **Listing packaging fix merged:** PR #73 merged at
+  `1ef55b7ccd311a08f11f43ac5248a0cfdc423469`; public `main` manifest now lists
+  `assets/screenshots/*.png` and `screenshots.json` in `files`. CI Python and
+  dashboard passed; only tracked external Pillow audit fails (#66).
+
+### Round 15 live storefront verification
+
+- **Catalog site finally deployed.** The stalled build completed successfully
+  at `2026-12-26T00:07:01Z`. Both live detail pages now return HTTP 200:
+  - `https://awesome-dsh-plugin.com/p/ElefanteAI/elefante--packages-dsh-plugin/`
+    — 28,726 bytes, title “ElefanteAI/elefante#dsh-plugin — dsh plugin · Memory”.
+  - `https://dshmarket.com/p/ElefanteAI/elefante--packages-dsh-plugin/` — 200.
+  Both show the merged `0.2.2` tarball URL and updated description; the tarball
+  and declaration are publicly reachable.
+- **Screenshots not on that deployed page yet.** That build checked out upstream
+  `6d28dac5` at 22:53 UTC, before Elefante's screenshot commit reached `main`.
+  The build log reports 4,219 entries declaring their own screenshots, but this
+  entry was not among them at that snapshot. `data/screenshots-declared.json`
+  is build-generated/cached, not committed upstream. A subsequent site rebuild
+  is needed to pick up `screenshots.json`; no further registry PR is required.
+- **npm catalog still stale; Discover still omits Elefante.** The successful
+  workflow **skipped** both `publish the catalog to npm` and
+  `publish the update notes to npm` steps. `dsh-plugin-catalog` remains
+  `2026.1225.40680` (modified 07:22 UTC), and the jsDelivr `index.json`
+  (9,140 entries) still has zero Elefante matches. Therefore one-click
+  Discover/dsh-market index installation is **not yet available**, even though
+  the website detail pages and upstream READMEs now list the plugin.
+- **npm auth remains absent locally (`ENEEDAUTH`).** Publishing the package or
+  triggering the catalog npm publish needs credentials/maintainer-side release
+  action outside this environment.
