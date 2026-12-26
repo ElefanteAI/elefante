@@ -775,6 +775,17 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
     `{kind:'elefante-memory', form:'notice', summary:'Recalled 2 local
     memories · evidence only'}`, 1,478 chars / 2 evidence entries; no auth
     notice; answer used recalled workspace-scope and conflict policy.
+- **Released and installed publicly:** PR #76 merged at
+  `319be77d8da7b535a11f4bdf41854fb2e3c360fc`; release `dsh-plugin-v0.2.5`
+  asset SHA-256
+  `6c0276d34802960e330cc95e089c92f9b2eefcdf3a98a2051057ddeb5381d49f`
+  (919 KB, 12 files) was published and installed in the desktop profile from
+  that public URL; installed version and dependency are `0.2.5`. Remote
+  Python, dashboard, Ubuntu/macOS/Windows builds pass; only tracked external
+  Pillow 13.0.0 audits fail (#66). After switching to the public tarball, a
+  fresh no-tool prompt received the native receipt
+  `Recalled 2 local memories · evidence only` (1,500 chars, 2 evidence entries)
+  with the authenticated daemon still healthy.
 - **Tests:** new `tests/test_daemon_auth.py` **7/7** (token create/permissions/
   symlink/rotation, bearer/Host/Origin policy, health/control exemptions,
   bridge header, daemon main auth + explicit opt-out). DSH plugin **17/17**
@@ -792,3 +803,8 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   against other local processes and browser-origin requests that cannot read
   the user-owned token; it does not protect against malware running as the same
   OS user who can read the token file. No “best ever” or ROI claim is supported.
+- **Registry update:** open PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  now points at the `0.2.5` tarball; local `check-submission` passes. The
+  live site still serves 0.2.2 until upstream merges/rebuilds; npm publication
+  and independent value proof remain external blockers.
