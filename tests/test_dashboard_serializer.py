@@ -786,7 +786,7 @@ def test_dashboard_allows_only_explicit_origin_configuration(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_dashboard_advertises_control_only_from_the_trusted_home_origin(
+async def test_dashboard_requires_capability_for_control_not_origin_alone(
     monkeypatch,
 ):
     from src.dashboard import server
@@ -801,13 +801,16 @@ async def test_dashboard_advertises_control_only_from_the_trusted_home_origin(
         url=SimpleNamespace(scheme="http", hostname="127.0.0.1", port=8001),
     )
 
-    assert await server.get_control_config(trusted_request) == {
-        "available": True,
-        "mode": "live_control",
-        "daemon_host": "127.0.0.1",
-        "daemon_port": 9876,
-        "session_path": "/control/session",
+    expected_unavailable = {
+        "available": False,
+        "mode": "snapshot_only",
+        "reason_code": "CONTROL_CAPABILITY_REQUIRED",
+        "reason": (
+            "Direct Home views are read-only. Open Home through an authenticated "
+            "Elefante tool to receive a short-lived control grant."
+        ),
     }
+    assert await server.get_control_config(trusted_request) == expected_unavailable
     assert await server.get_control_config(preview_request) == {
         "available": False,
         "mode": "snapshot_only",

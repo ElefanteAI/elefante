@@ -5,7 +5,11 @@ export const name = 'elefante-dsh-memory'
 export const inject = ['tools', 'agents', 'workingDirectory']
 
 const DEFAULT_DAEMON_URL = 'http://127.0.0.1:8765/mcp/'
-const DEFAULT_AUTO_RECALL_TIMEOUT_MS = 4_000
+// Live 100-way and 80-way varied recall stress on a loaded Mac showed the
+// previous 4,000 ms warm deadline timing out 33/100 and 26/80 calls. All
+// completed successfully within 6,000 ms (p95 5,007 ms / 4,204 ms), so the
+// warm deadline now leaves headroom while retaining a bounded fail-open wait.
+const DEFAULT_AUTO_RECALL_TIMEOUT_MS = 6_000
 const DEFAULT_AUTO_RECALL_COLD_TIMEOUT_MS = 8_000
 const DEFAULT_AUTO_RECALL_MAX_CHARS = 1_000
 const RECALL_WARM_WINDOW_MS = 5 * 60 * 1000
@@ -53,6 +57,14 @@ export const RAW_ELEFANTE_TOOL_NAMES = Object.freeze([
   'mcp__elefante__elefante-TaskGraph',
   'mcp__elefante__elefante-TaskUpdate',
 ])
+// DSH's on-demand MCP loader exposes tools inside the caller's own scope,
+// which agent-scoped deny masks do not filter. Guard the whole namespace and
+// hide the loader too so raw writes cannot bypass the approval card.
+export const RAW_ELEFANTE_LOADER_NAMES = Object.freeze(['mcp__elefante__load_tools'])
+const HIDDEN_RAW_ELEFANTE_NAMES = Object.freeze([
+  ...RAW_ELEFANTE_TOOL_NAMES,
+  ...RAW_ELEFANTE_LOADER_NAMES,
+])
 
 function requireAgent(exec) {
   if (!exec.agent) throw new Error('Elefante memory tools require a calling DSH agent')
@@ -83,7 +95,13 @@ function compactRecall(result) {
   for (const field of fields) {
     if (result[field] !== undefined) compact[field] = result[field]
   }
-  if (compact.status === 'blocked' && typeof compact.context === 'string') {
+  const blockedContext = typeof compact.context === 'string' ? compact.context : ''
+  const workspaceBlocked = compact.status === 'blocked'
+    && (
+      result.failed_project_resolution === true
+      || /could not identify one active registered project|not registered|not a registered project/i.test(blockedContext)
+    )
+  if (workspaceBlocked) {
     compact.context +=
       '\n\nThis plugin supplies the DSH session workspace automatically. Register that folder in Elefante Home (http://localhost:8000), or open a DSH session in a registered project. Do not automatically retry the question.'
   }
@@ -414,35 +432,42 @@ export function apply(ctx, config = {}) {
   const autoRecallNotices = new Map()
   let lastAutoRecallWarning = ''
   let autoRecallWarmUntil = 0
+  let warmupInFlight = null
 
-  const warmRetrieval = async (agent) => {
-    if (!autoRecall || !warmupOnStart || Date.now() < autoRecallWarmUntil) return
-    let workspace
-    try {
-      workspace = ctx.workingDirectory.get(agent.session)
-    } catch {
-      return
-    }
-    if (typeof workspace !== 'string' || !workspace.trim()) return
-    try {
-      const result = await autoClient.callTool(
-        'elefante-Recall',
-        { question: WARMUP_QUESTION, workspace },
-        { signal: AbortSignal.timeout(30_000) },
-      )
-      if (result?.success === true) {
-        autoRecallWarmUntil = Date.now() + RECALL_WARM_WINDOW_MS
+  const warmRetrieval = (agent) => {
+    if (!autoRecall || !warmupOnStart || Date.now() < autoRecallWarmUntil) return Promise.resolve()
+    if (warmupInFlight) return warmupInFlight
+    warmupInFlight = (async () => {
+      let workspace
+      try {
+        workspace = ctx.workingDirectory.get(agent.session)
+      } catch {
+        return
       }
-    } catch {
-      // Warmup is an optimization only. It never adds a notice or blocks a
-      // user step; the normal fail-open recall path owns user-facing errors.
-    }
+      if (typeof workspace !== 'string' || !workspace.trim()) return
+      try {
+        const result = await autoClient.callTool(
+          'elefante-Recall',
+          { question: WARMUP_QUESTION, workspace },
+          { signal: AbortSignal.timeout(30_000) },
+        )
+        if (result?.success === true) {
+          autoRecallWarmUntil = Date.now() + RECALL_WARM_WINDOW_MS
+        }
+      } catch {
+        // Warmup is an optimization only. It never adds a notice or blocks a
+        // user step; the normal fail-open recall path owns user-facing errors.
+      }
+    })().finally(() => {
+      warmupInFlight = null
+    })
+    return warmupInFlight
   }
 
   const restrictAgent = (agent) => {
     if (restrictedAgents.has(agent)) return
     if (!agent?.ctx?.tools || typeof agent.ctx.tools.restrict !== 'function') return
-    const dispose = agent.ctx.tools.restrict({ deny: RAW_ELEFANTE_TOOL_NAMES })
+    const dispose = agent.ctx.tools.restrict({ deny: HIDDEN_RAW_ELEFANTE_NAMES })
     restrictedAgents.set(agent, dispose)
   }
 
@@ -455,6 +480,39 @@ export function apply(ctx, config = {}) {
     } catch {
       // Its agent-scoped effect was already unwound.
     }
+  }
+
+  if (hideRawTools) {
+    ctx.effect(() => {
+      try {
+        const tools = ctx.get?.('tools') ?? ctx.tools
+        if (typeof tools?.guard === 'function') {
+          const disposeGuard = tools.guard((exec) => {
+            const name = typeof exec?.name === 'string' ? exec.name : ''
+            if (
+              name.startsWith('mcp__elefante__')
+              || RAW_ELEFANTE_TOOL_NAMES.includes(name)
+            ) {
+              return {
+                reason:
+                  'Raw Elefante MCP tools are hidden while the focused Elefante memory plugin is active. Use elefante_memory_recall or elefante_memory_remember; memory writes require the approval card.',
+              }
+            }
+            return undefined
+          })
+          return () => {
+            try {
+              disposeGuard?.()
+            } catch {
+              // The hosting scope may already be unwound.
+            }
+          }
+        }
+      } catch (error) {
+        ctx.logger?.warn?.(`Elefante could not install the raw MCP guard: ${error?.message ?? error}`)
+      }
+      return undefined
+    })
   }
 
   ctx.effect(() => {
@@ -544,12 +602,21 @@ export function apply(ctx, config = {}) {
         ) {
           if (result?.status === 'blocked') {
             lastAutoRecallWarning = ''
-            const notice = autoRecallNotice(
-              `This workspace is not registered in Elefante Home. Register this folder at ${ELEFANTE_HOME_URL}, or open a DSH session in a registered project.`,
-              'Memory skipped · workspace not registered',
-            )
-            if (notice && autoRecallNotices.get(payload.agent) !== 'blocked') {
-              autoRecallNotices.set(payload.agent, 'blocked')
+            const blockedText = typeof result.context === 'string' ? result.context : ''
+            const workspaceBlocked = result.failed_project_resolution === true
+              || /could not identify one active registered project|not registered|not a registered project/i.test(blockedText)
+            const noticeKey = workspaceBlocked ? 'blocked' : 'blocked-policy'
+            const notice = workspaceBlocked
+              ? autoRecallNotice(
+                  `This workspace is not registered in Elefante Home. Register this folder at ${ELEFANTE_HOME_URL}, or open a DSH session in a registered project.`,
+                  'Memory skipped · workspace not registered',
+                )
+              : autoRecallNotice(
+                  `The local memory lookup was blocked by Elefante policy: ${blockedText.slice(0, 500) || 'no reason was returned.'}`,
+                  'Memory skipped · lookup blocked by local memory policy',
+                )
+            if (notice && autoRecallNotices.get(payload.agent) !== noticeKey) {
+              autoRecallNotices.set(payload.agent, noticeKey)
               return { ...decision, messages: [...decision.messages, notice] }
             }
           } else if (result?.success === true) {
@@ -564,7 +631,12 @@ export function apply(ctx, config = {}) {
         autoRecallNotices.delete(payload.agent)
         return { ...decision, messages: [...decision.messages, message] }
       } catch (error) {
-        if (Date.now() >= autoRecallWarmUntil) {
+        if (Date.now() < autoRecallWarmUntil) {
+          // A failed warm call may mean the daemon restarted or the machine
+          // went cold. Clear stale warmth so the next attempt gets the full
+          // cold budget instead of failing on the warm deadline repeatedly.
+          autoRecallWarmUntil = 0
+        } else {
           autoRecallWarmUntil = Date.now() + RECALL_COOLDOWN_AFTER_FAILURE_MS
         }
         if (!payload.signal?.aborted) {

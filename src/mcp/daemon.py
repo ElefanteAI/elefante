@@ -364,6 +364,31 @@ def create_app(
     async def control_session(request: Request) -> JSONResponse:
         """Issue one browser-local capability without requiring an agent launch."""
         try:
+            if auth_token is not None and not bearer_matches(
+                request.headers.get("authorization", ""),
+                auth_token,
+            ):
+                # Origin is a CSRF check, not authentication: any local process
+                # can forge an allowed Origin and mint a write grant. Direct
+                # grant minting therefore requires the daemon bearer. The
+                # supported Home path receives a short-lived grant in its URL
+                # fragment from an authenticated Elefante tool instead.
+                return JSONResponse(
+                    {
+                        "success": False,
+                        "error": (
+                            "Home control sessions require the local daemon bearer. "
+                            "Open Home through an authenticated Elefante tool so it "
+                            "receives a short-lived grant."
+                        ),
+                        "error_code": "CONTROL_AUTH_REQUIRED",
+                    },
+                    status_code=401,
+                    headers={
+                        "Cache-Control": "no-store",
+                        "WWW-Authenticate": "Bearer",
+                    },
+                )
             origin = request.headers.get("origin", "")
             if origin not in DEFAULT_HOME_ORIGINS:
                 raise HomeControlError(
@@ -1567,14 +1592,21 @@ async def warm_retrieval_stack(elefante: ElefanteMCPServer) -> None:
             return
         # No projects registered yet: only the safe compatibility no-project
         # path is eligible for unscoped warmup.
-        if project_id is not None and workspace is not None:
-            await elefante._recall_answer_context(
-                WARMUP_QUESTION,
-                project=project_id,
-                workspace=workspace,
-            )
-        else:
-            await elefante._recall_answer_context(WARMUP_QUESTION)
+        # Keep warmup inside the same active-graph fence as MCP tool calls so
+        # an overlapping short tool call cannot close Kuzu underneath it.
+        async with elefante.active_work_guard():
+            if project_id is not None and workspace is not None:
+                await elefante._recall_answer_context(
+                    WARMUP_QUESTION,
+                    project=project_id,
+                    workspace=workspace,
+                    ensure_baseline=False,
+                )
+            else:
+                await elefante._recall_answer_context(
+                    WARMUP_QUESTION,
+                    ensure_baseline=False,
+                )
         logger.info(
             "elefante_daemon_warmup_complete",
             elapsed_ms=round((asyncio.get_running_loop().time() - started) * 1000, 1),

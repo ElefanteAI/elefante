@@ -373,19 +373,19 @@ async def get_control_config(request: Request):
             "reason_code": "SHOWCASE_SNAPSHOT_READ_ONLY",
             "reason": "Live controls are intentionally unavailable for example data.",
         }
-    try:
-        return {
-            "available": True,
-            "mode": "live_control",
-            "daemon_host": "127.0.0.1",
-            "daemon_port": _daemon_port(),
-            "session_path": "/control/session",
-        }
-    except RuntimeError:
-        raise HTTPException(
-            status_code=503,
-            detail="The local Elefante service configuration is invalid",
-        )
+    # Direct Home views are read-only. Any local process can forge an Origin
+    # header, so minting a control session from this page would be an
+    # unauthenticated write capability. The supported path is an authenticated
+    # Elefante tool opening Home with a short-lived grant in the URL fragment.
+    return {
+        "available": False,
+        "mode": "snapshot_only",
+        "reason_code": "CONTROL_CAPABILITY_REQUIRED",
+        "reason": (
+            "Direct Home views are read-only. Open Home through an authenticated "
+            "Elefante tool to receive a short-lived control grant."
+        ),
+    }
 
 
 @app.get("/api/stats")

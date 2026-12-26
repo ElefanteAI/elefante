@@ -74,8 +74,12 @@ sessions, memories, or account data.
   subagents, and this plugin returns a clear “nothing was saved” result so the
   parent can ask the user in the main session.
 - **A smaller model surface.** While enabled, it hides Elefante's 18 generic
-  `mcp__elefante__*` tools from DSH agents. The existing MCP connection can stay
-  installed for other clients or when this bundle is disabled.
+  `mcp__elefante__*` tools from DSH agents and installs a global tool guard that
+  denies the whole raw namespace (including future tools and DSH's on-demand
+  `mcp__elefante__load_tools` loader) before execution. The existing MCP
+  connection can stay installed for other clients or when this bundle is
+  disabled; the updated setup installer connects it through the authenticated
+  stdio bridge.
 
 ## Privacy and safety
 
@@ -99,7 +103,7 @@ sessions, memories, or account data.
   tool after a user asks to remember something, and through a visible DSH
   approval card showing the exact content and workspace before any daemon
   search or write. Denial, cancellation, or no approval UI fails closed.
-- Auto-recall has a 4,000 ms end-to-end deadline and fails open: if Elefante is
+- Auto-recall has a 6,000 ms end-to-end warm deadline and fails open: if Elefante is
   stopped, slow, blocked, or returns `no_match`, the task still proceeds
   without fabricated memory. A blocked workspace or failed lookup adds one
   `<elefante-memory-notice>` per agent until recall recovers; repeated failures
@@ -107,11 +111,11 @@ sessions, memories, or account data.
   `showNoMatchReceipt: true` it adds one native no-match receipt per agent
   state (no memory text or query is shown in its summary), and after a supplied
   recall a later no-match can show a fresh receipt.
-  Warm recalls use the configured 4,000 ms deadline. After five quiet minutes,
+  Warm recalls use the configured 6,000 ms deadline. After five quiet minutes,
   the first recall gets an **8,000 ms cold budget** (`autoRecallColdTimeoutMs`)
   so a daemon that just resumed can load its local embedding model, vector
   collection, and Kuzu graph without a false timeout notice; once warm, later
-  calls return to 4,000 ms. A failed cold attempt also falls back to the normal
+  calls return to 6,000 ms. A failed cold attempt also falls back to the normal
   deadline for 60 seconds instead of waiting long on every prompt. If an older
   deployment still shows repeated cold timeout notices, lower
   `autoRecallTimeoutMs`/`autoRecallColdTimeoutMs` only when the daemon's warm
@@ -182,7 +186,7 @@ a packed `.tgz` or its public URL. To install the official release directly:
 
 ```sh
 dsh plugin --profile desktop add \
-  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.4/elefante-dsh-memory-0.2.4.tgz
+  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.11/elefante-dsh-memory-0.2.11.tgz
 ```
 
 Then open **Plugins → Installed plugins** near the bottom of the page; the
@@ -226,7 +230,7 @@ config, so include every value you want to keep.
     daemonUrl: http://127.0.0.1:8765/mcp/
     hideRawTools: true
     autoRecall: true
-    autoRecallTimeoutMs: 4000
+    autoRecallTimeoutMs: 6000
     autoRecallColdTimeoutMs: 8000
     autoRecallMaxChars: 1000
     showNoMatchReceipt: true
@@ -234,8 +238,11 @@ config, so include every value you want to keep.
 ```
 
 - `autoRecall`: `true` by default; set `false` to disable automatic context.
-- `autoRecallTimeoutMs`: integer 250–10000; default 4000. Failure never blocks
-  the model step.
+- `autoRecallTimeoutMs`: integer 250–10000; default 6000. Failure never blocks
+  the model step. The default was raised from 4000 after live stress showed
+  33/100 identical and 26/80 varied concurrent recalls missing the 4 s deadline
+  on a loaded machine, while all completed within 6 s (p95 5,007 ms and
+  4,204 ms respectively).
 - `autoRecallColdTimeoutMs`: integer 250–10000; default 8000 when
   `autoRecallTimeoutMs` is not explicitly configured; an explicit
   `autoRecallTimeoutMs` alone preserves that strict budget. After five quiet
@@ -254,7 +261,11 @@ config, so include every value you want to keep.
   Defaults to `~/.elefante/daemon.token`; `ELEFANTE_DAEMON_TOKEN_FILE` changes
   the default, and `ELEFANTE_DAEMON_TOKEN` overrides it with an explicit token.
   Set `null` only when the daemon runs with `ELEFANTE_DAEMON_AUTH=off`.
-- `hideRawTools`: `true` by default; hides raw Elefante MCP tools while active.
+- `hideRawTools`: `true` by default; hides raw Elefante MCP tools while active
+  and registers a DSH guard denying the raw `mcp__elefante__*` namespace at
+  execution (including on-demand loader/future tools). Guard behavior is
+  verified against a fake DSH tools service in unit tests, not yet in a fresh
+  real-DSH on-demand load test.
 
 ## Limits
 
@@ -271,10 +282,17 @@ config, so include every value you want to keep.
   unrelated questions quiet; a second consecutive no-match produces no row.
   Disable them with `showNoMatchReceipt: false` if the extra context message is
   unwanted.
-- The bearer token and Host/Origin checks protect the daemon from other local
-  processes and browser-originated requests that cannot read the user's token
-  file; they do not protect against malware running as the same OS user, which
-  can read the file. Recalled memory is still delivered as user-role evidence;
+- The bearer token and Host/Origin checks protect `/mcp` and `/events/*`, and
+  `/control/session` requires the bearer when auth is enabled, so a forged
+  browser Origin alone cannot mint a write grant. Home's supported
+  live-control path receives a short-lived grant in the URL fragment from an
+  authenticated `elefante-DashboardOpen`; direct Home views are read-only for
+  controls. They do **not** protect against malware running as the same OS
+  user, which can read the token file. **Home's read-only snapshot APIs on
+  port 8000 are not user-authenticated:** another local process or OS user on
+  the same host who can reach loopback may read the generated graph/search
+  snapshot. Run on a single-user machine or isolate the account/network; never
+  expose either loopback port. Recalled memory is still delivered as user-role evidence;
   the random boundary and quoted-data preamble are defense in depth, not proof
   of prompt-injection immunity. Write approval is enforced by the DSH plugin
   tool, not cryptographically by the daemon.
