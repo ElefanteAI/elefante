@@ -46,6 +46,18 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Plugin branding corrected — released `0.2.12`:** the DSH plugin shipped a
+  generic blue “layered memory” hexagon (`icon.svg` and `assets/icon-256.png`)
+  instead of Elefante’s little-elephant brand mark shown on the GitHub
+  organization and used by the installer. Both icon assets now use the official
+  little white elephant on the teal rounded app tile (same artwork as
+  `assets/icons/Elefante-installer-icon.svg.png`, with transparent rounded
+  corners): `icon.svg` is self-contained with an embedded 256 px PNG data URI
+  (no external path), and `assets/icon-256.png` is the matching 256×256 RGBA
+  marketplace/plugin-list icon. Tests assert the little-elephant title/data URI,
+  256×256 PNG header, transparent corners-compatible PNG size, and packed
+  inclusion; the README also notes that its `0.2.2` screenshots still show the
+  legacy hexagon and need recapture.
 - **Red-team and stress hardening for `0.2.11`** (same staged release):
   - **Write-grant authentication closed:** `/control/session` on port 8765 now
     requires the daemon bearer when auth is enabled. Origin alone is no longer
