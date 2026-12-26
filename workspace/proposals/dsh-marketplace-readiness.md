@@ -1288,3 +1288,40 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   retention, independent task value against AGENTS.md+session search, trust
   closure (Home read auth, daemon approval/shell containment, real-DSH guard
   test), willingness-to-pay. Zero paid marketing; no ROI claim.
+
+### Round 31 — user-reported logo mismatch fixed (0.2.12)
+
+- **Report:** “the logo is not the one indicated in the github. litttle elephant.”
+  The installed plugin/README screenshots used a generic blue layered-memory
+  hexagon (`icon.svg` + compact `assets/icon-256.png`), not Elefante’s
+  little-elephant brand mark.
+- **Inspected canonical brand:** GitHub `ElefanteAI` avatar is the black
+  elephant+molecule+ELEFANTE logo; the repository’s official app mark is the
+  little white elephant solo artwork
+  (`docs/assets/Elefante-solo Logo 1024 white.png`) on the teal rounded tile
+  (`assets/icons/Elefante-installer-icon.svg.png`). The old plugin icon was
+  neither.
+- **Fixed:** rebuilt `packages/dsh-plugin/icon.svg` (self-contained embedded
+  256px PNG data URI, title/aria-label “Elefante little elephant”, transparent
+  rounded corners) and `assets/icon-256.png` (256×256 RGBA, 28,333 bytes) from
+  the official little-elephant app mark. Previewed legible at 48–120px on both
+  dark and light DSH-style tiles. Version **0.2.12**, README URL/screenshot
+  note updated, new packaging test guards little-elephant title/data URI/size/
+  inclusion. Plugin tests **30/30**.
+- **Released/installed:** PR #85 merged at
+  `47da8abae2e15c976104aee766f312a1ad26f805`; release `dsh-plugin-v0.2.12`
+  SHA-256
+  `d8c192396ccf87a28a55150bb5fa49a3273092308ca919f71e1ca18b8d780a92`
+  (976 KB, 12 files). Public URL installed; version `0.2.12`. Installed
+  `icon.svg` SHA-256 `55788b13…` matches source; installed/raw-main
+  `icon-256.png` SHA-256 `11c70565…` match source (raw main is the listing
+  `icon` URL). CI Python/dashboard pass; only external Pillow 13.0.0 audit
+  fails (#66).
+- **Listing:** PR #26941 branch updated to 0.2.12 (commit `4ca2476…`, title/
+  body updated for little-elephant branding); upstream check queued. Live
+  Pages still stale/build pending; npm 404.
+- **Residual:** committed README screenshots were captured under 0.2.2 and
+  still show the old hexagon; README now says so explicitly, and recapture is
+  needed. If the user still sees the old icon after install, reopen/refresh
+  DSH Plugins (or restart DSH) to drop the icon cache. No functional behavior
+  changed in 0.2.12; prior open security/reliability limits remain.
