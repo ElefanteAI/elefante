@@ -185,7 +185,10 @@ once instead of installing duplicate guidance.
    ```
 
 2. Restart the host.
-3. Confirm it lists Elefante's 18 tools and 2 prompts.
+3. Confirm it lists Elefante's 18 tools and 2 prompts. With the optional
+   [DSH focused plugin](../../packages/dsh-plugin/README.md) active, DSH instead
+   exposes `elefante_memory_recall` and `elefante_memory_remember` while the raw
+   MCP namespace is hidden.
 4. Call `elefante-System(action="status")`.
 5. Ask one real question that needs a known memory, run `elefante-Recall` once,
    and inspect the selected context or explicit abstention.

@@ -13,14 +13,14 @@ sessions one private, inspectable memory.
 
 **v2.18.1** — Current published release.
 
-Published v2.18.1: 18 tools · 2 prompts · Python 3.11–3.13 · MCP 1.30.0
+Published v2.18.1: 18 tools · 2 prompts · MCP 1.30.0 · Python 3.11–3.13 if
+present (setup otherwise fetches a private Python 3.12)
 
 ## Install
 
 1. Download the matching installer ZIP from the
    [v2.18.1 release](https://github.com/ElefanteAI/elefante/releases/tag/v2.18.1),
-   verify its SHA-256, and extract it. (The DSH plugin is released separately;
-   `releases/latest` currently resolves to the newest plugin tag.)
+   verify its SHA-256, and extract it.
 2. Open `Install Elefante.command` on macOS. If macOS asks, Control-click it,
    choose **Open**, then **Open** again. Administrator access and Terminal
    commands are not required. On Windows, open `Install Elefante.bat`; on Linux,
@@ -93,12 +93,12 @@ remains responsible for deciding what is true and what should be kept.
 
 ## DeepSeek Harness plugin
 
-The [DSH plugin package](packages/dsh-plugin/README.md) adds automatic read-only
-recall before new user- or agent-authored input, plus explicit recall and
-verified Remember tools, to DeepSeek Harness. It talks only to the local
-Elefante daemon and requires the session workspace to be registered in Elefante
-Home. Source builds on `main` include the streaming-GET and compound-question
-recall fixes; published v2.18.1 does not yet include those two fixes.
+The [DSH plugin package](packages/dsh-plugin/README.md) is a **developer
+preview** released separately from the installer. It adds automatic read-only
+recall plus explicit recall and verified Remember tools to DeepSeek Harness,
+but it needs streaming-GET and compound-question Recall fixes that are on
+`main` and not in the published v2.18.1 installer. No published daemon supports
+the plugin's full advertised behavior yet; see its requirements before install.
 
 ## Documentation map
 
