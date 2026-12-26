@@ -46,6 +46,17 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Hardened the 0.2.9 warm-start optimization and released DSH plugin
+  `0.2.10`: daemon startup warmup now fails closed for project isolation. If
+  the project registry is unavailable/invalid, strict mode has no active
+  project, or compatibility mode has only inactive projects, warmup is skipped
+  rather than issuing an unscoped Recall (which could have read across projects
+  or ignored strict-intent state). Active-project warmup remains one discarded
+  project-scoped read-only call. The plugin also no longer marks retrieval
+  warm on a `blocked` setup response, so a workspace registration immediately
+  after a blocked prompt still gets the first-recall cold grace instead of
+  the 4,000 ms warm deadline. Tests: plugin **24/24**, daemon warmup **6/6**,
+  auth **7/7**, concurrency **2/2**.
 - Released DSH plugin `0.2.9` and daemon startup warmup for **post-idle cold
   recall timeouts**. After 10 hours idle the user still saw a false
   “daemon timed out after 4000 ms” notice while `/health` and the token were
@@ -55,7 +66,7 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   read-only project-scoped startup warmup after the MCP manager starts:
   `elefante_daemon_warmup_complete` in **605.4 ms**, after which the first
   authenticated Recall took **173.5 ms** and the following **126.1 ms** (about
-  20× faster first recall). The plugin also prewarms once on `agent/created` with
+  19× faster first recall). The plugin also prewarms once on `agent/created` with
   the literal local query `local memory retrieval warmup` (discarded; no
   context/notice), retains a five-minute warm window, and gives the first
   recall after five quiet minutes an **8,000 ms cold budget**

@@ -1524,24 +1524,49 @@ async def warm_retrieval_stack(elefante: ElefanteMCPServer) -> None:
     No tool response is delivered and no memory is written or reinforced.
     """
     started = asyncio.get_running_loop().time()
+    from src.core.project_registry import ProjectRegistryMode
+
     try:
         project_id = None
         workspace = None
         try:
             registry = elefante._get_project_registry()
+            all_projects = registry.list_projects(include_inactive=True)
             active = [
                 project
-                for project in registry.list_projects(include_inactive=False)
+                for project in all_projects
                 if project.active
             ]
-            if active:
-                project_id = active[0].project_id
-                workspace = active[0].root
-        except Exception:
-            # Compatibility mode or a missing/invalid registry can still warm
-            # the shared retrieval stack through the unscoped path.
-            project_id = None
-            workspace = None
+            strict = registry.mode is ProjectRegistryMode.STRICT
+        except Exception as error:
+            # A missing/invalid registry may also carry strict-isolation
+            # intent. Never warm through the unscoped path when the registry
+            # cannot establish project scope; skip this optimization instead.
+            logger.warning(
+                "elefante_daemon_warmup_skipped",
+                reason="registry_unavailable",
+                error_type=type(error).__name__,
+            )
+            return
+        if strict and not active:
+            logger.warning(
+                "elefante_daemon_warmup_skipped",
+                reason="no_active_project",
+            )
+            return
+        if active:
+            project_id = active[0].project_id
+            workspace = active[0].root
+        elif all_projects:
+            # Compatibility mode can hold only inactive projects. Do not
+            # issue an unscoped warmup against their data.
+            logger.warning(
+                "elefante_daemon_warmup_skipped",
+                reason="no_active_project",
+            )
+            return
+        # No projects registered yet: only the safe compatibility no-project
+        # path is eligible for unscoped warmup.
         if project_id is not None and workspace is not None:
             await elefante._recall_answer_context(
                 WARMUP_QUESTION,

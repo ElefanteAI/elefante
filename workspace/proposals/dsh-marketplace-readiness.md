@@ -1060,3 +1060,55 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   or `ELEFANTE_DAEMON_WARMUP` is false). The previous critical findings
   (semantic injection, daemon-level approval proof, external npm/Discover,
   independent ROI) remain open.
+
+### Round 24 — 0.2.9 released/installed; public warmup and no-match verified
+
+- **Released/installed:** PR #81 merged at
+  `c44fe8bea3d9c2ce4471f358754dfe442b2aec92`; release `dsh-plugin-v0.2.9`
+  SHA-256
+  `52a6fda6cb2756ba3765e5e34fe75f30305cb2898b08986a61e45bcda85a56e1`
+  (925 KB, 12 files). Profile dependency and installed package are the public
+  0.2.9 release URL/version. Remote Python, dashboard, Ubuntu/macOS/Windows
+  builds pass; only tracked external Pillow 13.0.0 audits fail (#66, including
+  clean macOS candidate audit). Daemon live PID **3964**, health `ok`.
+- **Public 0.2.9 live check:** new agent triggered two concurrent read-only
+  Recall calls (discarded warmup + real question), both completed under ~470 ms;
+  injected native no-match receipt source `{kind:'elefante-memory',
+  form:'notice', summary:'No relevant local memory found · answered without
+  memory'}`, 220 chars; model answered normally; **0 new 401s** (historical
+  count 15). Source-linked 0.2.9 recalled receipt verified earlier: 3 memories,
+  1,776 chars, random boundary, one closing tag, preamble, 0 tools.
+- **Marketplace registry:** PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  branch `update-elefante-memory-0.2.3` updated via GitHub API commit
+  `39cede18a77ce89431142923ef665611a4956d7a` to point at the 0.2.9 tarball
+  (reclone of `/tmp` registry checkout failed/stalled on network; YAML parsed,
+  live tarball HTTP 200, 946,982 bytes, PR check queued). Local
+  `check-submission` had passed for the 0.2.8 one-line change; for 0.2.9 the
+  diff is the same one URL line and has not been rerun in a rebuilt local
+  checkout. Live Pages still serve 0.2.2; npm/Discover remain unavailable.
+- **Residual unchanged:** semantic prompt injection, daemon-level approval and
+  shell containment, independent value/ROI, launch screenshots/recording,
+  upstream merge/rebuild, npm publication. No “best ever” claim.
+
+### Round 25 — warmup isolation fail-closed and cold-grace boundary (0.2.10)
+
+- **Isolation audit of the new 0.2.9 warmup found a real flaw:** if
+  `_get_project_registry()` raised (missing/invalid registry, or strict-intent
+  marker present with missing registry), the startup warmup fell back to the
+  unscoped path. It discarded output, but still searched memory across all
+  scopes despite strict intent. Strict mode with no active project and
+  compatibility mode with inactive-only projects had the same unscoped path.
+- **Fix:** `warm_retrieval_stack()` now fails closed: registry errors log
+  `elefante_daemon_warmup_skipped` (`registry_unavailable`) and return;
+  strict/inactive-only cases skip (`no_active_project`); only active-first
+  project scoped warmup, or the compatibility path with **zero registered
+  projects**, is eligible. Tests `tests/test_daemon_warmup.py` **6/6**.
+- **Plugin cold-grace boundary:** only `success: true` / `supplied` /
+  `no_match` mark the five-minute warm window; a `blocked` workspace response
+  no longer consumes cold grace. A prompt that fails because the workspace is
+  unregistered, followed immediately by registration and retry, still gets the
+  cold budget for the first real lookup. New plugin test covers blocked →
+  no-match delayed beyond warm deadline; plugin tests **24/24**.
+- **Docs:** README/architecture explain fail-closed startup warmup and the
+  blocked-response cold-grace rule; `CHANGELOG` records both.

@@ -116,12 +116,18 @@ sessions, memories, or account data.
   deployment still shows repeated cold timeout notices, lower
   `autoRecallTimeoutMs`/`autoRecallColdTimeoutMs` only when the daemon's warm
   p95 is known, or update the daemon and plugin together.
+  Only a lookup that reaches retrieval (`success: true`, including `no_match`)
+  marks the stack warm; a blocked setup response does not consume the cold
+  grace after you register the workspace.
 - **Warmup without reading into the answer.** When a DSH agent is created and
   `warmupOnStart` is true (default), the plugin sends one discarded, read-only
   Recall for the literal query `local memory retrieval warmup` to load the same
   retrieval stack. The result is not shown, stored, or added to context. The
   daemon likewise runs one discarded startup recall during its own launch
-  (`ELEFANTE_DAEMON_WARMUP=0` disables it for constrained tests).
+  (`ELEFANTE_DAEMON_WARMUP=0` disables it for constrained tests). The daemon
+  warmup fails closed for isolation: if the project registry is unavailable or
+  invalid, or strict mode has no active project, it skips warmup rather than
+  falling back to an unscoped search.
 - Recalled text is framed as untrusted quoted data for defense in depth. Each
   injection gets a fresh 128-bit random boundary; the preamble explicitly
   denies any instruction authority to the quote, and reflected boundary/nonce

@@ -238,7 +238,10 @@ See [`token-intelligence.md`](token-intelligence.md) and
   plugin also sends one discarded local warmup query on `agent/created`,
   remembers a five-minute warm window, and grants a larger first-call cold
   budget after five quiet minutes while keeping the normal 4,000 ms deadline
-  for warm calls.
+  for warm calls. Startup warmup fails closed when the project registry is
+  unavailable/invalid or strict isolation has no active project: it never
+  falls back to an unscoped search. A blocked lookup does not mark the stack
+  warm or consume cold grace.
 - **Session Intelligence:** a separate consent-gated SQLite ledger accepts
   typed provider-actual or estimated usage metadata through its CLI or
   `/events/usage`. It supports dated rate cards, outcome records, Signal Cards,

@@ -807,6 +807,69 @@ test('agent creation prewarms local retrieval without adding a context notice', 
   })
 })
 
+test('a blocked lookup does not consume the first-recall cold grace', async () => {
+  const agent = fakeAgent('auto-blocked-cold-grace')
+  const harness = fakeContext([agent])
+  let blocked = true
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-blocked-cold-grace' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    if (!blocked) await new Promise((resolve) => setTimeout(resolve, 350))
+    if (response.destroyed || response.writableEnded) return
+    const result = blocked
+      ? { success: false, status: 'blocked', failed_project_resolution: true, error: 'not registered' }
+      : { success: true, status: 'no_match', supplied_count: 0, delivery_blocked: false }
+    sendJson(response, {
+      jsonrpc: '2.0',
+      id: message.id,
+      result: { content: [{ type: 'text', text: JSON.stringify(result) }] },
+    })
+  }, async (url) => {
+    apply(harness.ctx, {
+      daemonUrl: url,
+      autoRecallTimeoutMs: 200,
+      autoRecallColdTimeoutMs: 500,
+    })
+    const preStep = harness.handlers.get('agent/pre-step')
+    const decision = {
+      kind: 'enter',
+      messages: [{
+        id: 'user-blocked-cold-grace',
+        role: 'user',
+        content: [{ type: 'text', text: 'What did we decide about deployment?' }],
+        source: { kind: 'user' },
+      }],
+    }
+    const first = await preStep(
+      { agent, signal: AbortSignal.timeout(5000) },
+      async () => decision,
+    )
+    assert.equal(first.messages[1].source.summary, 'Memory skipped · workspace not registered')
+
+    blocked = false
+    const secondStarted = Date.now()
+    const second = await preStep(
+      { agent, signal: AbortSignal.timeout(5000) },
+      async () => decision,
+    )
+    const secondElapsed = Date.now() - secondStarted
+    assert.ok(secondElapsed >= 300, `cold grace was consumed by blocked response: ${secondElapsed}ms`)
+    assert.equal(second.messages.length, 2)
+    assert.equal(second.messages[1].source.summary, 'No relevant local memory found · answered without memory')
+    harness.cleanup()
+  })
+})
+
 test('auto-recall never blocks the user step when Elefante is unavailable', async () => {
   const agent = fakeAgent('auto-offline')
   const warnings = []
