@@ -10,6 +10,8 @@ from uuid import uuid4
 
 import httpx
 
+from src.mcp.daemon_auth import read_daemon_token
+
 
 DEFAULT_DAEMON_URL = "http://127.0.0.1:8765/mcp/"
 MAX_BRIDGE_MESSAGE_BYTES = 1_048_576
@@ -65,6 +67,9 @@ def request_headers(session_id: str | None = None) -> dict[str, str]:
         "Content-Type": "application/json",
         **provenance_headers(),
     }
+    token = read_daemon_token()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     if session_id:
         headers["mcp-session-id"] = session_id
     return headers
@@ -144,6 +149,13 @@ def main() -> None:
                             "bounded recovery attempt; "
                             f"see {SESSION_RECOVERY_POSTMORTEM}"
                         )
+                if getattr(response, "status_code", None) == 401:
+                    raise RuntimeError(
+                        "Elefante daemon rejected the local MCP bearer token. "
+                        "Make sure the bridge can read the daemon token file "
+                        "(default ~/.elefante/daemon.token, or "
+                        "ELEFANTE_DAEMON_TOKEN_FILE)."
+                    )
                 response.raise_for_status()
                 session_id = response.headers.get("mcp-session-id", session_id)
                 if request.get("method") == "initialize":

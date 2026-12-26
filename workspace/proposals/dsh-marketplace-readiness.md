@@ -716,12 +716,19 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   Evidence text, tags, deadline, fail-open behavior and deduplication are
   unchanged. Tests **15/15**. README adds a 30-second synthetic acceptance
   check and accurate install/receipt wording.
+- **Released and installed:** PR #75 merged at `2c1b52b79c20b751eec8b95297df8c964ea6e201`;
+  release `dsh-plugin-v0.2.4` asset SHA-256
+  `ae27b2d849ce299e176b97b34bcfeaa5e522f47bdd3619ba1491f0d1fdd87bbd`
+  (918 KB, 12 files) was downloaded, hashed, and installed in the desktop
+  profile from its public URL; installed version is `0.2.4`.
 - **Live 0.2.4 verification:** a fresh delegated prompt (no tools) received a
   context message with source `{kind:'elefante-memory', form:'notice',
   summary:'Recalled 3 local memories · evidence only'}`, 1,318 chars, 3
   evidence entries; the answer used the recalled storage-boundary/applicability
-  policy. Native row rendering was verified from the DSH client code, not a
-  screenshot.
+  policy. After installing the public 0.2.4 tarball, a second prompt received
+  the same native notice summary with 1,499 chars / 3 evidence entries and 0
+  tool calls. Native row rendering was verified from the DSH client code, not
+  a screenshot.
 - **Critical findings remain open, not papered over:** loopback daemon lacks
   caller authentication/origin checks; memory remains a user-role
   prompt-injection channel; `remember` has policy-level but not daemon-enforced
@@ -729,3 +736,59 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   “best-ever,” ROI, dollar-value, injection-proof or full-audit claim is
   supported. Next loop should prioritize daemon auth/origin enforcement,
   write-approval enforcement, and adversarial tests before growth promotion.
+- **Registry update:** open PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  now points the entry at the `0.2.4` tarball; local `check-submission` passes.
+  Upstream CI check was still running at handoff; live site still serves 0.2.2
+  until merged/rebuilt.
+
+### Round 18 — loopback MCP transport authentication (backend + 0.2.5)
+
+- **Closed the red-team’s top critical transport finding.** The daemon now
+  creates/loads a stable per-install random token at
+  `~/.elefante/daemon.token` (mode `0600`, `ELEFANTE_DAEMON_TOKEN_FILE`
+  override), never logs the token, and requires a constant-time bearer match
+  on `/mcp` and `/events/*`. Browser `Origin` headers are rejected (`403`);
+  non-loopback `Host` values are rejected (`403`); missing/wrong bearer gets
+  `401` with `WWW-Authenticate: Bearer`. `/health` stays open; `/control` keeps
+  its own short-lived Home grant/origin policy. `ELEFANTE_DAEMON_AUTH=off` is
+  an explicit insecure local-development opt-out only.
+- **Clients updated:** the stdio bridge reads the same private token file and
+  injects `Authorization: Bearer` without logging it; it reports a clear error
+  on `401`. DSH plugin **0.2.5** reads the token per request (rotation-safe),
+  never sends it anywhere but the configured daemon, and shows the distinct
+  native receipt **“Memory skipped · daemon authentication failed”** instead of
+  misreporting an auth failure as a slow/offline daemon. README documents
+  token path, `daemonTokenFile`, environment overrides, and limits.
+- **Live deployed and verified:** updated `daemon_auth.py`, `daemon.py`, and
+  `stdio_bridge.py` are deployed to `/Users/m4pro/.elefante/app/current` and
+  match the repo files byte-for-byte; launchd daemon restarted healthy
+  (`pid 7386`, `/health` 200, token file `0600`, 43 chars). Live probes:
+  - `/mcp` with no token → **401 + WWW-Authenticate**, no CORS allow header
+  - `/mcp` with wrong bearer → **401**
+  - `/mcp` with valid bearer **and** `Origin: https://evil.example` → **403**
+  - `/mcp` with valid bearer **and** `Host: evil.example:8765` → **403**
+  - `/mcp` with valid bearer, loopback Host → **200**, session id returned
+  - `/events/usage` without token → **401**; `/health` → **200** without token
+  - stdio bridge initialize using shared token → server `elefante`, no error
+  - live DSH plugin 0.2.5 auto recall after restart: no tools; injected source
+    `{kind:'elefante-memory', form:'notice', summary:'Recalled 2 local
+    memories · evidence only'}`, 1,478 chars / 2 evidence entries; no auth
+    notice; answer used recalled workspace-scope and conflict policy.
+- **Tests:** new `tests/test_daemon_auth.py` **7/7** (token create/permissions/
+  symlink/rotation, bearer/Host/Origin policy, health/control exemptions,
+  bridge header, daemon main auth + explicit opt-out). DSH plugin **17/17**
+  (adds bearer rotation + 401 receipt). MCP daemon + session intelligence +
+  host-event suites: **92 passed, 2 deselected, 7 failed**; all 7 reproduce
+  identically on the pre-auth baseline worktree (environment/compliance-gate
+  failures), so no auth regression. Home-control/install suites: **146 passed,
+  4 failed** (host-detection environment fixtures, unrelated to auth).
+  Bridge-restart integration fails at the same pre-auth `SystemStatusGet`
+  assertion on baseline; its authenticated initialize/tools/recovery path
+  passes with the new token bridge.
+- **Still open, not overclaimed:** memory remains user-role prompt-injection
+  surface; `remember` still lacks a daemon-enforced user-approval gate; public
+  pages/npm/Discover and independent value proof remain external. Auth protects
+  against other local processes and browser-origin requests that cannot read
+  the user-owned token; it does not protect against malware running as the same
+  OS user who can read the token file. No “best ever” or ROI claim is supported.

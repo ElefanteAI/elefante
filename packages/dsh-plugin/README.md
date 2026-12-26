@@ -55,6 +55,14 @@ sessions, memories, or account data.
 
 - Automatic recall is read-only and contacts the configured daemon only,
   `http://127.0.0.1:8765/mcp/` by default.
+- The daemon requires its per-install random bearer token. It is stored
+  privately (mode `0600`) at `~/.elefante/daemon.token`, or wherever
+  `ELEFANTE_DAEMON_TOKEN_FILE` points. This plugin reads that token
+  automatically on each request (so rotation needs no reinstall) and never
+  logs or sends it anywhere except the configured daemon. The daemon rejects a
+  missing/wrong token (`401`), any browser `Origin` header (`403`), and
+  non-loopback `Host` names (`403`). The plugin reports this as **“Memory
+  skipped · daemon authentication failed”**, not as a generic outage.
 - It sends at most the first 1,000 characters of the recall question selected
   from the new user- or agent-authored input batch, plus its workspace path.
   Harness-generated runtime context, skills, tool results, assistant messages,
@@ -82,6 +90,11 @@ only the two tools.
 - A running local Elefante daemon, v2.18.1 or later, at the configured URL.
   Use a build that includes the streaming-GET and compound-question Recall
   fixes now on `main`; the published v2.18.1 runtime predates both.
+- Current daemon `main` creates and reads the local MCP token automatically.
+  If the plugin runs under a different `HOME` than the daemon, point
+  `daemonTokenFile` or `ELEFANTE_DAEMON_TOKEN_FILE` at the same file. For an
+  explicitly insecure local-development daemon only, `ELEFANTE_DAEMON_AUTH=off`
+  disables the bearer requirement.
 - The DSH workspace registered as an active project in Elefante Home
   (`http://localhost:8000`). Strict project mode blocks unregistered
   workspaces.
@@ -153,6 +166,10 @@ config, so include every value you want to keep.
 - `autoRecallMaxChars`: integer 100–1000; default 1000. Caps the user text sent
   to Recall after question-focused selection.
 - `daemonUrl`: streamable HTTP endpoint of the local daemon.
+- `daemonTokenFile`: optional path to the daemon's local bearer-token file.
+  Defaults to `~/.elefante/daemon.token`; `ELEFANTE_DAEMON_TOKEN_FILE` changes
+  the default, and `ELEFANTE_DAEMON_TOKEN` overrides it with an explicit token.
+  Set `null` only when the daemon runs with `ELEFANTE_DAEMON_AUTH=off`.
 - `hideRawTools`: `true` by default; hides raw Elefante MCP tools while active.
 
 ## Limits
@@ -166,6 +183,12 @@ config, so include every value you want to keep.
   outcome and supplied count; expanding it shows model-facing evidence, not a
   user-edited memory. This package does not register the workspace, start
   Elefante, or diagnose arbitrary OS failures.
+- The bearer token and Host/Origin checks protect the daemon from other local
+  processes and browser-originated requests that cannot read the user's token
+  file; they do not protect against malware running as the same OS user, which
+  can read the file. Recalled memory is still delivered as user-role evidence
+  and is not a proven prompt-injection boundary; explicit-write approval is not
+  yet a daemon-enforced user UI gate.
 - Question-focused selection is a small English sentence heuristic, not full
   intent parsing. A prompt without a question mark or with a very short
   question falls back to sending the stripped prompt; context carried only in

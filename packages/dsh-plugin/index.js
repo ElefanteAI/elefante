@@ -215,8 +215,12 @@ function autoRecallNotice(reason, summary = 'Elefante memory needs setup') {
 
 export function apply(ctx, config = {}) {
   const daemonUrl = config.daemonUrl ?? process.env.ELEFANTE_DAEMON_URL ?? DEFAULT_DAEMON_URL
+  const daemonTokenFile = config.daemonTokenFile === null
+    ? null
+    : config.daemonTokenFile ?? process.env.ELEFANTE_DAEMON_TOKEN_FILE ?? undefined
   const client = new ElefanteMcpClient({
     url: daemonUrl,
+    tokenFile: daemonTokenFile,
   })
   const autoRecall = config.autoRecall !== false
   const autoRecallTimeoutMs = positiveNumber(
@@ -232,6 +236,7 @@ export function apply(ctx, config = {}) {
   const autoClient = new ElefanteMcpClient({
     url: daemonUrl,
     timeoutMs: autoRecallTimeoutMs,
+    tokenFile: daemonTokenFile,
   })
   const hideRawTools = config.hideRawTools !== false
   const restrictedAgents = new Map()
@@ -341,9 +346,14 @@ export function apply(ctx, config = {}) {
             ctx.logger?.warn?.(`Elefante auto-recall skipped this step: ${warning}`)
           }
           if (autoRecallNotices.get(payload.agent) !== warning) {
+            const authFailure = error?.httpStatus === 401 || error?.cause?.httpStatus === 401
             const notice = autoRecallNotice(
-              `The local Elefante daemon could not be reached at ${daemonUrl}. Start Elefante or correct the daemonUrl setting. (${warning})`,
-              'Memory skipped · local daemon unavailable or slow',
+              authFailure
+                ? `The local Elefante daemon at ${daemonUrl} rejected the plugin's bearer token. Make sure Elefante and this plugin read the same local token file (~/.elefante/daemon.token, or daemonTokenFile). (${warning})`
+                : `The local Elefante daemon could not be reached at ${daemonUrl}. Start Elefante or correct the daemonUrl setting. (${warning})`,
+              authFailure
+                ? 'Memory skipped · daemon authentication failed'
+                : 'Memory skipped · local daemon unavailable or slow',
             )
             if (notice) {
               autoRecallNotices.set(payload.agent, warning)

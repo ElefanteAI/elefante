@@ -20,6 +20,13 @@ from starlette.routing import Mount, Route
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from src.core.home_control import DEFAULT_HOME_ORIGINS, HomeControlError
 from src.mcp.server import ElefanteMCPServer
+from src.mcp.daemon_auth import (
+    bearer_matches,
+    daemon_auth_enabled,
+    daemon_token_path,
+    load_or_create_daemon_token,
+    request_host_allowed,
+)
 from src.integrations.event_adapters import (
     EventAdapterError,
     MAX_SERIALIZED_PAYLOAD_BYTES,
@@ -203,7 +210,74 @@ class BoundedRequestBody:
         await response(scope, receive, send)
 
 
-def create_app(*, elefante: ElefanteMCPServer | None = None) -> Starlette:
+class DaemonAuthMiddleware:
+    """Bearer/Host/Origin boundary for local MCP and event ingress.
+
+    Control routes keep their own short-lived Home grant checks; health stays
+    available for liveness probes. Browser-originated requests are rejected
+    outright because the MCP surface is consumed by native local processes.
+    """
+
+    def __init__(self, app, *, token: str):
+        if not isinstance(token, str) or len(token) < 32:
+            raise RuntimeError("Elefante daemon auth requires a strong bearer token")
+        self.app = app
+        self._token = token
+
+    @staticmethod
+    def _protected(path: str) -> bool:
+        return path.startswith("/mcp") or path.startswith("/events/")
+
+    async def _deny(self, scope, receive, send, status: int, code: str, message: str) -> None:
+        response = JSONResponse(
+            {"error": message, "error_code": code},
+            status_code=status,
+            headers={"WWW-Authenticate": "Bearer"} if status == 401 else None,
+        )
+        await response(scope, receive, send)
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or not self._protected(scope.get("path", "")):
+            await self.app(scope, receive, send)
+            return
+        headers = scope.get("headers", [])
+        host = ""
+        authorization = ""
+        for name, value in headers:
+            key = name.lower()
+            if key == b"origin":
+                await self._deny(
+                    scope, receive, send, 403,
+                    "DAEMON_ORIGIN_REJECTED",
+                    "Cross-origin requests are not allowed on the Elefante daemon.",
+                )
+                return
+            if key == b"host":
+                host = value.decode("latin-1")
+            elif key == b"authorization":
+                authorization = value.decode("latin-1")
+        if not request_host_allowed(host):
+            await self._deny(
+                scope, receive, send, 403,
+                "DAEMON_HOST_REJECTED",
+                "The Elefante daemon accepts only loopback Host headers.",
+            )
+            return
+        if not bearer_matches(authorization, self._token):
+            await self._deny(
+                scope, receive, send, 401,
+                "DAEMON_AUTH_REQUIRED",
+                "The Elefante daemon requires its local bearer token.",
+            )
+            return
+        await self.app(scope, receive, send)
+
+
+def create_app(
+    *,
+    elefante: ElefanteMCPServer | None = None,
+    auth_token: str | None = None,
+) -> Starlette:
     """Create one HTTP application backed by one Elefante MCP server instance."""
     elefante = elefante or ElefanteMCPServer()
     sessions = StreamableHTTPSessionManager(elefante.server, json_response=True)
@@ -1421,6 +1495,8 @@ def create_app(*, elefante: ElefanteMCPServer | None = None) -> Starlette:
         ],
         lifespan=lifespan,
     )
+    if auth_token is not None:
+        return DaemonAuthMiddleware(app, token=auth_token)
     return app
 
 
@@ -1445,7 +1521,21 @@ def main() -> None:
     from src.dashboard.server import serve_dashboard_in_thread
 
     serve_dashboard_in_thread(port=8000)
-    uvicorn.run(create_app(), host=host, port=port, log_level="info")
+    auth_token = None
+    if daemon_auth_enabled():
+        auth_token = load_or_create_daemon_token()
+        logger.info(
+            "elefante_daemon_mcp_auth",
+            enabled=True,
+            mode="bearer",
+            token_file=str(daemon_token_path()),
+        )
+    else:
+        logger.warning(
+            "elefante_daemon_mcp_auth_disabled",
+            token_file=str(daemon_token_path()),
+        )
+    uvicorn.run(create_app(auth_token=auth_token), host=host, port=port, log_level="info")
 
 
 if __name__ == "__main__":

@@ -112,19 +112,25 @@ signal rather than a hard restriction. This confirms the receipt metadata on a
 real recall; the native row rendering was verified from the DSH client code,
 not an independent pixel screenshot of this session.
 
-## Critical findings — NOT fixed by the receipt
+## Critical findings — status after 0.2.4 receipt + 0.2.5 transport auth
 
-These are the six `critical` reviews. They remain open or require product,
-backend, external-surface, or independent-evaluation action; do not ship claims
-that Elefante is “best ever” or immune to prompt injection while they remain.
+These are the six `critical` reviews. The receipt and transport-auth work do
+not make the product “best ever” or immune to prompt injection; open items
+require product, backend, external-surface, or independent-evaluation action.
 
-1. **Cross-origin loopback exposure** (security #3): the daemon is plain HTTP
-   MCP at `127.0.0.1:8765/mcp/`; no described caller authentication, token,
-   non-loopback Host rejection, or cross-site Origin check. A malicious local
-   web page may reach loopback and read memories or write persistent material.
-   Smallest real fix: per-install random bearer token stored `0600`, strict
-   loopback Host + Origin allowlist, reject unauthenticated JSON-RPC before
-   parsing, and surface authentication state. **Not implemented here.**
+1. **Cross-origin loopback exposure** (security #3) — **transport boundary
+   implemented in 0.2.5; residual same-user malware risk remains.** The daemon
+   now creates a random per-install bearer token (`~/.elefante/daemon.token`,
+   `0600`, never logged), requires a constant-time bearer match on `/mcp` and
+   `/events/*`, rejects any browser `Origin` header and non-loopback `Host`,
+   and leaves `/health` open plus `/control` on its existing Home grants.
+   Live verified: no/wrong token →401, valid token + evil Origin/Host →403,
+   valid loopback request →200; stdio bridge and DSH plugin 0.2.5 read the
+   shared token (plugin rereads per request for rotation). Authentication state
+   gets its own native receipt: “Memory skipped · daemon authentication
+   failed.” **Limits:** a process already running as the same OS user can read
+   the token file; this is not endpoint malware protection and is not a
+   substitute for the open product-level boundaries below.
 2. **Poisoned memory is an auto-injected user-role prompt-injection channel**
    (security #9): escaping `</elefante-memory>` prevents tag breakout but not
    natural-language instructions inside user-role content. Tagging as
