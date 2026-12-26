@@ -54,9 +54,19 @@ Set-Location "$env:LOCALAPPDATA\Elefante\app\current"
 
 ## Developer source runtime
 
-Use the checkout virtual environment. If it is activated, `python` below means
-that exact interpreter; otherwise use `./.venv/bin/python` (or
-`.venv\Scripts\python.exe` on Windows).
+From a checkout of the branch you need (for the DSH plugin, `main`), create a
+virtual environment with Python 3.11–3.13 and install the locked dependencies as
+CI does:
+
+```bash
+python3.11 -m venv .venv
+./.venv/bin/python -m pip install --require-hashes -r requirements.lock
+```
+
+If `python3.11` is not on `PATH`, use the `python` command for a supported
+version. On Windows use `.venv\Scripts\python.exe`. From here, `python` below
+means that environment's interpreter; when it is not activated, use
+`./.venv/bin/python`.
 
 Start the daemon in the foreground:
 
