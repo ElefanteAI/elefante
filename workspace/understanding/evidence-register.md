@@ -9,6 +9,15 @@ and limitations are separate. “Independent agent” means one of seven read-on
 subagents run in separate contexts on 2026-12-26; they share a model family and
 are not external auditors.
 
+> **Post-audit remediation (same day):** entries below preserve the pre-fix
+> audit snapshot. Resolved since: release feed now points latest to v2.18.1
+> (plugin releases prerelease), plugin `0.2.14` truthful developer-preview
+> docs/screenshots released/installed, core docs aligned in PR #87
+> (`68880ac…`), website updated to v2.18.1 and deployed in PR #31
+> (`4070dad…`, live identity later `1af921a…`), website production audit 0 and
+> CI green. Still open: Pillow #66, no published daemon with main-only plugin
+> fixes, Home read auth, real-DSH approval/raw-guard E2E, adoption/outcome ROI.
+
 | ID | Class | Claim | Primary type | Conf. | Evidence / provenance | Corroboration, contradiction, or limitation |
 |---|---|---|---|---|---|---|
 | E01 | Essential | Elefante is a local memory system (daemon, MCP tools, Home dashboard, CLI/installers); DSH plugin is a separate tarball and calls the same daemon. | implemented | High | `setup.py`, `src/` layout, `packages/dsh-plugin/package.json`, live PID 15213 on 8765/8000 | Root probe, architect, engineer. Not a hosted service. |
@@ -55,3 +64,13 @@ are not external auditors.
 - **Security:** auth/control fixes are observed/tested; Home reads, injection, raw guard E2E, daemon-level approval remain open.
 - **Value:** answer reuse evidence exists; task lift, retention, willingness-to-pay do not.
 - **Icon:** 0.2.12 title/description/provenance was wrong; 0.2.13 assets corrected, but no real-UI screenshot recapture exists.
+- **Remediation evidence (after the snapshot above):** plugin releases
+  `0.2.0`–`0.2.14` are prerelease; `/releases/latest` API/redirect → `v2.18.1`
+  with three ZIPs + `SHA256SUMS`; `dsh-plugin-v0.2.14` prerelease asset
+  `2d249eb9…` installed (`0.2.14`) with new DSH captures; core PR #87 merge
+  `68880acc…`; website PR #31 merge `4070dad7…`; exact-commit
+  `verify:production` passed at `4070dad…` and docs record `1af921a…`;
+  Production Smoke run `51989732243` success; website `audit` 0 and
+  `audit:all` only moderate dev advisories; live `/docs` now states
+  no-required-host, 2 GB/managed Python, host tiers, Home read warning and
+  developer-preview plugin boundary.
