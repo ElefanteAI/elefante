@@ -839,3 +839,40 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   failed** with all 7 matching the pre-change baseline. No plugin version bump
   is needed; the fix is deployed in the live daemon and repository.
 - **Artifact:** `workspace/proposals/dsh-concurrency-100-burst.json`.
+- **Merged:** PR #77 merged at
+  `bc1b0e0ae7e842b504c623ff625e224802658bf4`; the public `main` now contains
+  the concurrency fix. Remote Python, dashboard, and Ubuntu/macOS/Windows
+  builds pass; only the known external Pillow 13.0.0 audit family fails
+  (#66). Live daemon and `main` `src/mcp/server.py` match the fix.
+
+### Round 20 — user-approved memory writes (DSH plugin 0.2.6)
+
+- **Closed the normal model-tool write-approval gap.** Every
+  `elefante_memory_remember` call now opens a DSH-native user-question approval
+  card **before any daemon search or write**, showing the exact memory content
+  in a dynamically fenced block, kind, target workspace, verification question,
+  and overlap choice when present. Only a single **Approve and save** answer
+  proceeds. Deny, cancellation, a missing answerer, or any other answer fails
+  closed; the tool returns “Nothing was saved.”
+- **Delegated agents cannot approve writes.** The plugin calls DSH
+  `userQuestions.ask({questions, agent: exec.agent, signal})`; DSH rejects
+  subagent-origin agents. Live verification: a fresh delegated agent was asked
+  to call `elefante_memory_remember` with a synthetic canary; it called the
+  tool exactly once and received **“Delegated agents cannot approve Elefante
+  memory writes. Nothing was saved.”** A subsequent authenticated Recall for
+  the canary returned `no_match` with `supplied_count: 0` and no canary in
+  context — no write occurred.
+- **Card contract:** DSH `approval` intent with fixed
+  `Approve and save` / `Deny` labels, subject `Elefante memory`, localized
+  en/zh copy, and `detail` with full content + workspace. Unit tests validate
+  the request shape, options, fenced content/workspace, agent binding, and
+  signal forwarding; actual root-card pixel rendering was not clicked in this
+  round and remains an explicit manual acceptance step.
+- **Tests:** plugin **18/18** (new full approval test plus fail-closed test
+  proving denied/delegated/no-UI paths make **zero** daemon requests).
+- **Honest limit:** the gate is enforced at the DSH plugin-tool boundary, not
+  cryptographically by the daemon. A model with shell/filesystem access could
+  attempt to read the same-user token and call the daemon outside this card;
+  use DSH tool approvals/sandboxing. User-role prompt injection remains a
+  separate open critical finding. No “best ever,” ROI, or injection-proof
+  claim is supported.

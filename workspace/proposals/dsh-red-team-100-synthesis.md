@@ -139,11 +139,18 @@ require product, backend, external-surface, or independent-evaluation action.
    supports one; require user confirmation before consequential tool actions
    justified only by memory. **Not implemented here; needs DSH product work.**
 3. **“Explicit writes only” is policy, not daemon-enforced consent**
-   (security #7): `remember` is callable by the model and the dossier contains
-   no pending-proposal/approval gate at the daemon boundary. Fix direction:
-   model calls create pending proposals; only a user UI action showing exact
-   content, workspace/privacy scope, and provenance commits; agent-inferred or
-   untrusted-turn writes stay pending. **Not implemented here.**
+   (security #7) — **DSH plugin-tool gate added in 0.2.6; daemon-level proof
+   still open.** Every model call to `elefante_memory_remember` now opens a DSH
+   approval card showing exact content/kind/workspace/verification question
+   before any daemon request; only one explicit “Approve and save” proceeds,
+   and deny/cancel/no-UI fail closed. Live delegated test proved a subagent’s
+   write attempt returns “Delegated agents cannot approve Elefante memory
+   writes. Nothing was saved.” with the canary recall `no_match` afterward.
+   **Residual:** the daemon itself does not cryptographically require this
+   user answer for direct token-holding MCP clients; a model with
+   shell/filesystem tools could attempt to bypass the card using the same-user
+   token. Daemon-enforced pending proposals/HOME confirmation and shell
+   containment remain open.
 4. **Stale public storefront is commercially dark** (virality #8): live detail
    pages still serve 0.2.2, omit screenshots, and Discover excludes Elefante
    until npm publication. Fix direction: npm auth/publication by owner, site

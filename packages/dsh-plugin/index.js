@@ -12,6 +12,9 @@ const RELAY_PREFIX = /^(?:Agent \S+ sent a message:|Team message\b.*\bfrom .+:)\
 const RESULT_DELIVERY_GUIDANCE =
   'Your final answer is delivered automatically if your parent is still online.'
 const ELEFANTE_HOME_URL = 'http://localhost:8000'
+const WRITE_APPROVAL_ID = 'elefante-memory-write-approval'
+const WRITE_APPROVE_LABEL = 'Approve and save'
+const WRITE_DENY_LABEL = 'Deny'
 
 // Raw Elefante MCP tools stay registered for advanced callers, but the model
 // sees only this plugin's focused memory tools while it is enabled.
@@ -213,6 +216,115 @@ function autoRecallNotice(reason, summary = 'Elefante memory needs setup') {
   }
 }
 
+function fencedBlock(value) {
+  const text = String(value)
+  const runs = text.match(/`+/g) ?? []
+  const fence = '`'.repeat(Math.max(3, ...runs.map((run) => run.length + 1)))
+  return `${fence}text\n${text}\n${fence}`
+}
+
+function writeApprovalDetail(args, workspace) {
+  return [
+    'Nothing has been written yet. Check the exact content and target before approving.',
+    '',
+    `**Memory content**\n${fencedBlock(args.content.trim())}`,
+    '',
+    `**Kind**: ${args.knowledge_kind}`,
+    '',
+    `**Target workspace**\n${fencedBlock(workspace)}`,
+    '',
+    `**Verification question**\n${fencedBlock(args.verification_question.trim())}`,
+    ...args.overlap_choice === undefined
+      ? []
+      : ['', `**Overlap choice**: ${args.overlap_choice}`],
+    '',
+    'Approval saves this one memory through the overlap-checked, verified write path with rollback on failed verification. Deny writes nothing.',
+  ].join('\n')
+}
+
+function writeApprovalQuestion(args, workspace) {
+  return {
+    id: WRITE_APPROVAL_ID,
+    header: 'Confirm Elefante memory write',
+    question: `Save this ${args.knowledge_kind} to Elefante memory for workspace ${workspace}?`,
+    detail: writeApprovalDetail(args, workspace),
+    options: [
+      {
+        label: WRITE_APPROVE_LABEL,
+        description: 'Write exactly this memory after an overlap search; verify it and roll back on failed verification.',
+      },
+      {
+        label: WRITE_DENY_LABEL,
+        description: 'Do not write anything to Elefante memory.',
+      },
+    ],
+    intent: {
+      kind: 'approval',
+      approve: WRITE_APPROVE_LABEL,
+      reject: WRITE_DENY_LABEL,
+      subject: { name: 'Elefante memory' },
+      display: {
+        question: {
+          en: 'Approve this Elefante memory write?',
+          zh: '批准这次 Elefante 记忆写入吗？',
+        },
+        detail: {
+          en: 'Only the reviewed content is written to this workspace; existing memories are checked for overlap first.',
+          zh: '只会把已核对的内容写入此工区；写入前会先检查是否与已有记忆重叠。',
+        },
+        approve: {
+          en: WRITE_APPROVE_LABEL,
+          zh: '批准并保存',
+        },
+      },
+    },
+  }
+}
+
+async function requireWriteApproval(ctx, exec, args, workspace) {
+  const userQuestions = ctx.get?.('userQuestions') ?? ctx.userQuestions
+  if (typeof userQuestions?.ask !== 'function') {
+    throw new Error(
+      'Elefante memory writes require explicit user approval, but no user-question UI is available in this DSH profile. Nothing was saved. Use read-only recall or ask the user to update memory in Elefante Home.',
+    )
+  }
+  let answer
+  try {
+    answer = await userQuestions.ask({
+      questions: [writeApprovalQuestion(args, workspace)],
+      agent: exec.agent,
+      signal: exec.signal,
+    })
+  } catch (error) {
+    if (error?.code === 'DELEGATED_CALLER') {
+      throw new Error(
+        'Delegated agents cannot approve Elefante memory writes. Nothing was saved. Return the proposed memory to the parent and let the user approve it in the main session.',
+        { cause: error },
+      )
+    }
+    if (error?.code === 'NO_PROVIDER') {
+      throw new Error(
+        'No user-question answerer is available to approve an Elefante memory write. Nothing was saved. Open DSH in a UI that supports user questions, or update memory in Elefante Home.',
+        { cause: error },
+      )
+    }
+    if (error?.code === 'ASK_ABORTED') {
+      throw new Error('Elefante memory write approval was cancelled. Nothing was saved.', { cause: error })
+    }
+    throw new Error(
+      `Elefante memory write was not approved (${error?.code ?? 'user-question failure'}). Nothing was saved.`,
+      { cause: error },
+    )
+  }
+  const item = answer?.answers?.find((entry) => entry?.id === WRITE_APPROVAL_ID)
+  const approved = Array.isArray(item?.selected)
+    && item.selected.length === 1
+    && item.selected[0] === WRITE_APPROVE_LABEL
+  if (!approved) {
+    throw new Error('Elefante memory write was denied. Nothing was saved.')
+  }
+}
+
 export function apply(ctx, config = {}) {
   const daemonUrl = config.daemonUrl ?? process.env.ELEFANTE_DAEMON_URL ?? DEFAULT_DAEMON_URL
   const daemonTokenFile = config.daemonTokenFile === null
@@ -411,7 +523,7 @@ export function apply(ctx, config = {}) {
   ctx.tools.register({
     name: 'elefante_memory_remember',
     description:
-      'Save one durable project memory in Elefante only after the user explicitly asks to remember a decision, constraint, preference, or lesson. Never store secrets, transcripts, or inferred personal facts. This wrapper searches automatically before writing and proves the save. If the result requires an overlap choice, ask the user: use overlap_choice "keep_both" or "cancel" here, or open Elefante Home for edit/replace.',
+      'Save one durable project memory in Elefante only after the user explicitly asks to remember a decision, constraint, preference, or lesson. Every write requires the user to approve the exact content and target workspace in a DSH confirmation card; delegated agents cannot approve writes. Never store secrets, transcripts, or inferred personal facts. This wrapper searches automatically before writing and proves the save. If the result requires an overlap choice, ask the user: use overlap_choice "keep_both" or "cancel" here, or open Elefante Home for edit/replace.',
     parameters: {
       type: 'object',
       properties: {
@@ -461,6 +573,10 @@ export function apply(ctx, config = {}) {
       ) {
         throw new Error('verification_question must contain from 1 to 1000 characters')
       }
+      // Fail closed before any daemon search/write until the human approves
+      // the exact content and workspace. The question service rejects
+      // delegated agents; no raw MCP tool reaches this gate.
+      await requireWriteApproval(ctx, exec, args, workspace)
       // Satisfy Elefante's search-before-write gate in the same MCP session.
       await client.callTool(
         'elefante-Memory',

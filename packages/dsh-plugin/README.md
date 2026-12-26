@@ -47,6 +47,14 @@ sessions, memories, or account data.
   the stored record through its scoped Recall postcondition. A failed
   postcondition triggers Elefante's rollback. It stores only after an explicit
   user request.
+- **User-approved writes.** Before any search or write, the tool opens a DSH
+  approval card showing the exact memory content, kind, target workspace, and
+  verification question. Nothing is sent to the daemon until the user selects
+  **Approve and save**; **Deny**, a closed/cancelled prompt, a missing
+  user-question UI, or a failed approval all leave memory unchanged.
+  Delegated agents cannot approve writes: DSH rejects the question for
+  subagents, and this plugin returns a clear “nothing was saved” result so the
+  parent can ask the user in the main session.
 - **A smaller model surface.** While enabled, it hides Elefante's 18 generic
   `mcp__elefante__*` tools from DSH agents. The existing MCP connection can stay
   installed for other clients or when this bundle is disabled.
@@ -70,7 +78,9 @@ sessions, memories, or account data.
   delegated-result boilerplate are stripped, and non-question instruction
   sentences are omitted when a substantive question is present.
 - It never writes memory automatically. Memory writes go through the explicit
-  tool after a user asks to remember something.
+  tool after a user asks to remember something, and through a visible DSH
+  approval card showing the exact content and workspace before any daemon
+  search or write. Denial, cancellation, or no approval UI fails closed.
 - Auto-recall has a 4,000 ms end-to-end deadline and fails open: if Elefante is
   stopped, slow, blocked, or returns `no_match`, the task still proceeds
   without fabricated memory. A blocked workspace or failed lookup adds one
@@ -99,6 +109,9 @@ only the two tools.
   (`http://localhost:8000`). Strict project mode blocks unregistered
   workspaces.
 - DSH `^0.3.0-rc.4`.
+- A DSH client with user-question/approval UI for memory writes (DSH Desktop
+  and the Web UI provide it). Without an answerer, read-only recall still
+  works and remember fails closed without writing.
 
 The bundle has no install dependencies, native modules, or build step.
 
@@ -131,8 +144,10 @@ productivity or ROI benchmark.
 1. In a new DSH chat in a registered workspace, explicitly ask Elefante to
    remember one harmless project rule, for example: “Remember that demo
    exports must use `.demo` files. Use Elefante memory for this.”
-2. Let the agent call `elefante_memory_remember`. The result should report a
-   verified write (with an overlap plan first if a similar rule exists).
+2. Let the agent call `elefante_memory_remember`. Review the DSH approval card
+   (exact content and workspace) and choose **Approve and save**. The result
+   should report a verified write (with an overlap plan first if a similar
+   rule exists). Choosing **Deny** must report that nothing was saved.
 3. Open a fresh chat in the same workspace and ask a natural question that
    needs that rule, without repeating the rule.
 4. Look for the collapsed context row labelled **`elefante-memory`** with a
@@ -196,6 +211,14 @@ config, so include every value you want to keep.
 - The plugin does not bypass Elefante's project isolation, edit Elefante's
   memory files, or manage backups. Use Elefante Home for corrections, updates,
   supersession, removal, restore, and backups.
+- The approval card is enforced at the DSH plugin-tool boundary for model
+  writes. It is not a cryptographic proof carried by the daemon for arbitrary
+  direct MCP clients: another local client holding the daemon token can still
+  call Elefante's authenticated write tools outside DSH, subject to Elefante's
+  own gates. Likewise, a model given shell/filesystem tools could try to read
+  the same-user token and call the daemon outside this card; contain such tools
+  with DSH approvals/sandboxing. Delegated DSH agents cannot approve or perform
+  these plugin writes.
 - On an overlap plan, the tool offers `keep_both` and `cancel`. Other choices
   stay in Elefante Home.
 - Retrieval is bounded by Elefante v2.18.1's governed selector. It is not a
