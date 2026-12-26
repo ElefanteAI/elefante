@@ -4,73 +4,68 @@
   <img src="docs/assets/Elefante Logo 1024 black 2.png" alt="Elefante" width="256">
 </p>
 
-**A private, persistent second brain for the AI tools you already use.**
+**Private, local memory for the AI agents you already use.**
 
-Elefante stores durable preferences, decisions, facts, constraints, and lessons
-on your machine, then supplies a small governed subset when an agent needs prior
-context. It works beside the AI tools you already use and gives their separate
-sessions one private, inspectable memory.
+Elefante saves durable decisions, preferences, constraints, facts, and lessons
+on your computer and gives your agent a small, relevant set when a task needs
+prior context. It works beside VS Code, Cursor, Claude Code, Codex, and other
+MCP-capable tools. Your agent does the work; Elefante only retrieves context or
+saves what you explicitly ask.
 
 **v2.18.1** — Current published release.
 
-Published v2.18.1: 18 tools · 2 prompts · MCP 1.30.0 · Python 3.11–3.13 if
-present (setup otherwise fetches a private Python 3.12)
-
 ## Install
 
-1. Download the matching installer ZIP from the
+1. Download the macOS, Windows, or Linux installer from the
    [v2.18.1 release](https://github.com/ElefanteAI/elefante/releases/tag/v2.18.1),
-   verify its SHA-256, and extract it.
-2. Open `Install Elefante.command` on macOS. If macOS asks, Control-click it,
-   choose **Open**, then **Open** again. Administrator access and Terminal
-   commands are not required. On Windows, open `Install Elefante.bat`; on Linux,
-   run `chmod +x install.sh && ./install.sh`.
-3. Choose the project folder whose memories must stay isolated, finish the
-   installer checks, and restart your connected agent.
+   verify it against `SHA256SUMS`, and extract it.
+2. On macOS, open `Install Elefante.command` (Control-click → Open if macOS
+   asks). On Windows, open `Install Elefante.bat`. Administrator access and
+   Terminal commands are not required. On Linux, run
+   `chmod +x install.sh && ./install.sh`.
+3. Choose your project folder, select the agents to connect, finish the checks,
+   and restart your agent.
 
-For source installation, checksums, repair, migration, upgrade, and uninstall,
-use the [installation guide](docs/how-to/install.md).
+The installer includes the dashboard; no Git, Node.js, source checkout, or
+browser extension is needed. Python 3.11–3.13 is reused if installed; otherwise
+setup fetches a private Python 3.12.
 
-The dashboard is included. Git, Node.js, a source checkout, and a browser
-extension are not required for a customer installation.
+ZIP installers are the supported download. Signed DMG/EXE packages appear only
+when credential-gated notarization or Authenticode verification succeeds; no
+unsigned substitute is published. See the [installation guide](docs/how-to/install.md)
+for checksums, repair, upgrade, and uninstall.
 
-Signed native packages are published only when credential-gated notarization or Authenticode verification
-succeeds; an unsigned substitute is never presented
-as a release asset.
-
-**If installation fails:** read the paths printed by the installer in this order:
-
-1. `.elefante-install-summary.txt`
-2. `.elefante-install-status.txt`
-3. `.elefante-install.log`
-
-Do not delete the data root or edit host configuration by guesswork.
+**If installation fails:** read `.elefante-install-summary.txt`,
+`.elefante-install-status.txt`, then `.elefante-install.log`. Do not delete the
+data root or edit host configuration by guesswork.
 
 ## Verify the installation
 
-The v2.18.1 installer has a disposable real-MCP acceptance check and a verified
-baseline backup. Installation does not succeed unless that private check passes.
-Readiness proves connection health; useful selection still requires one real
-question.
+The v2.18.1 installer has already checked the MCP connection and created a
+baseline backup. Restart your agent, then:
 
-1. Follow the [five-minute real-memory demo](examples/README.md). It uses one
-   decision that matters to your work—never a preloaded fake conversation.
-2. Open the [customer guide](docs/README.md) for everyday use, every dashboard
-   feature, recovery, and troubleshooting.
+1. Ask it to remember one real project rule.
+2. In a later chat, ask a question that needs that rule and have the agent use
+   Recall. Check that the answer uses it.
+3. Ask your connected agent to open Elefante Home and use the browser window it
+   opens. **Memory Intelligence → Library** shows the record; **Recover → Back
+   up now** creates a verified backup. A bare visit to `localhost:8000` is
+   read-only; action buttons stay disabled.
+
+Ready status proves connection health, not answer quality. The
+[five-minute demo](examples/README.md) walks through the same loop.
 
 ## The product loop
 
 | Action | What you do | What Elefante does |
 |---|---|---|
-| **Remember** | Ask your connected agent to keep one durable decision, preference, constraint, fact, or lesson | Searches before writing and returns an explicit result |
-| **Recall** | Ask a real task question | Supplies a small eligible context bundle, or explicitly abstains |
-| **Correct** | Review outdated or conflicting knowledge | Plans and verifies Edit, Replace, Archive, Restore, Resolve, or permanent deletion |
-| **Understand** | Open the local dashboard | Shows sources, health, topics, explicit relationships, and usage evidence |
-| **Recover** | Check health, back up, restore, or create a support report | Uses verified, rollback-protected local operations |
+| **Remember** | Ask your agent to keep one durable fact, preference, decision, or lesson | Searches first; reports saved, existing, or blocked |
+| **Recall** | Ask a real task question | Returns a small eligible context bundle, or abstains; never edits memory |
+| **Correct** | Review outdated or conflicting knowledge | Plans and verifies edit, replace, archive, restore, resolve, or delete |
 
 The AI tool continues to do the work. Elefante retrieves durable context before
-or during a task and preserves verified outcomes only when the user or workflow
-explicitly asks it to write.
+or during a task and preserves verified outcomes only when you explicitly ask it
+to write.
 
 ```text
 Goal → Perceive → Plan → Act → Observe → Update → Repeat
@@ -79,64 +74,34 @@ Goal → Perceive → Plan → Act → Observe → Update → Repeat
           └──────────── Elefante ────────────┘
 ```
 
-```text
-Connected agent ── Remember / Recall ──► local Elefante daemon
-                                             │
-                              SQLite vectors + Kuzu relationships
-                                             │
-                              local maintenance dashboard
-```
+A selected record does not prove an answer is good; you decide what is true.
 
-Read-only Recall never edits a memory and a selected record does not prove that
-an answer is good. Conflicting or ineligible evidence can be withheld. The user
-remains responsible for deciding what is true and what should be kept.
+## Documentation
+
+| Need | Read |
+|---|---|
+| First steps | [Website guide](https://elefante.ai/docs) · [GitHub user guide](docs/README.md) · [Five-minute demo](examples/README.md) |
+| Setup | [Installation](docs/how-to/install.md) · [Connect an agent](docs/how-to/configure-ide.md) |
+| Dashboard and fixes | [Dashboard guide](docs/README.md#dashboard) · [Offline HTML reference](docs/how-to/view-dashboard.html) (download; GitHub shows source) · [Troubleshooting](docs/README.md#troubleshooting) |
+| Reference | [Tools and prompts](docs/reference/tools.md) · [Architecture](docs/reference/architecture.md) · [Backup and rollback](docs/how-to/rollback.md) |
 
 ## DeepSeek Harness plugin
 
-The [DSH plugin package](packages/dsh-plugin/README.md) is a **developer
-preview** released separately from the installer. It adds automatic read-only
-recall plus explicit recall and verified Remember tools to DeepSeek Harness,
-but it needs streaming-GET and compound-question Recall fixes that are on
-`main` and not in the published v2.18.1 installer. No published daemon supports
-the plugin's full advertised behavior yet; see its requirements before install.
+The [DeepSeek Harness plugin](packages/dsh-plugin/README.md) is a developer
+preview, separate from the installer. It adds automatic recall and verified
+Remember tools, but requires a daemon built from `main`; no published daemon
+supports its full recall behavior yet.
 
-## Documentation map
+## Release details
 
-| If you are… | Start here | Continue with |
-|---|---|---|
-| Trying Elefante for the first time | [Five-minute demo](examples/README.md) | [Complete customer guide](docs/README.md) |
-| Installing or repairing it | [Installation guide](docs/how-to/install.md) | [Host configuration](docs/how-to/configure-ide.md) |
-| Learning the dashboard | [Dashboard guide](docs/README.md#dashboard) | [Detailed offline dashboard reference](docs/how-to/view-dashboard.html) |
-| Operating advanced features | [Advanced guide index](docs/README.md#advanced-reference) | [Tools and prompts](docs/reference/tools.md) · [Architecture](docs/reference/architecture.md) |
-| Integrating an agent | [Advanced agent tutorial](examples/AGENT_TUTORIAL.md) | [System-prompt fallback](examples/system-prompt-template.md) |
-| Developing Elefante | [Developer entrypoint](AGENTS.md) | [Plan](workspace/PLANNING.md) · [Issues](workspace/ISSUES.md) · [Tests](tests/README.md) |
+Published v2.18.1: 18 tools · 2 prompts · MCP 1.30.0. The daemon owns SQLite vectors
+and Kuzu; memory, graph, media, and dashboard data stay local by default, with
+no product telemetry. Developer-only Task Intelligence evaluation is not a
+public product performance claim; see the
+[advanced reference](docs/README.md#advanced-reference).
 
-Customer guidance describes released behavior. Developer plans, experiments,
-postmortems, and Task Intelligence evaluation are separate and do not expand the
-published product contract.
-
-## Published boundary
-
-The v2.18.1 customer profile exposes 18 MCP tools and 2 prompts. The local
-daemon owns embedded SQLite vectors and Kuzu relationships; connected hosts use
-local HTTP or a storage-free stdio bridge. Memory, graph, media, dashboard, and
-consented Session Intelligence data stay local by default. Elefante has no
-product telemetry.
-
-Advanced released capabilities include local media attachments, the foreground
-Session Distiller, signed scope-bound Team Sync bundles, private host-event
-retrieval, and consented metadata-only Session Intelligence. Their exact use,
-limits, and safety boundaries are in the [customer guide](docs/README.md#all-released-features)
-and [technical reference](docs/README.md#advanced-reference).
-
-Task Intelligence evaluation remains developer-only and default-off. It has not
-established representative multi-task outcome lift and is not a public product
-performance claim.
-
-## License
-
-Elefante is licensed under the [Business Source License 1.1](LICENSE), which
-converts to Apache 2.0 on 2029-02-10. During the business-source period, do not
-describe the project as open source.
+Licensed under the [Business Source License 1.1](LICENSE), converting to Apache
+2.0 on 2029-02-10. During the BSL period the project is source-available, not
+open source.
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [GitHub Releases](https://github.com/ElefanteAI/elefante/releases)

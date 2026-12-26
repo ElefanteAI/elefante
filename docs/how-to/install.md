@@ -41,10 +41,10 @@ Get-FileHash .\elefante-installer-Windows.zip -Algorithm SHA256
 
 with the matching line in `SHA256SUMS`.
 
-ZIP installers are the universal release contract. A signed/notarized macOS
-DMG or Authenticode-verified Windows EXE may also appear on the release when the
-platform credential gates succeed. Elefante never publishes an unsigned native
-package as though it were signed.
+ZIP installers are the universal release contract. A signed/notarized macOS DMG
+or Authenticode-verified Windows EXE may also appear when platform credential
+gates succeed. Elefante never publishes an unsigned native package as though it
+were signed.
 
 ## 2. Run the installer
 
@@ -63,114 +63,37 @@ one Elefante-managed backup location:
 | macOS/Linux | `~/.elefante/app/current` | `~/.elefante/data` | `~/.elefante/backups` |
 | Windows | `%LOCALAPPDATA%\Elefante\app\current` | `%USERPROFILE%\.elefante\data` | `%USERPROFILE%\.elefante\backups` |
 
-Setup displays this backup location but does not ask the customer to choose a
-different path. Recover uses the same location for backup, restore, and health
-proof.
+Setup displays this location and uses it for backup, restore, and health proof.
 
 One loopback-only daemon owns SQLite and Kuzu. Hosts that require stdio use a
 storage-free bridge; they do not open either database.
 
-## 3. What installation changes
+## 3. Choose a project and connect agents
 
-The installer:
-
-1. checks Python, disk, paths, and the customer profile;
-2. places the runtime in the stable per-user location;
-3. installs the exact hash-locked runtime dependencies;
-4. initializes SQLite vectors and Kuzu; private media storage is created on the
-   first attachment;
-5. installs the user-level daemon;
-6. connects only the agent hosts you selected, without overwriting a
-   user-managed entry (no host is required);
-7. for Codex, installs a marked, reversible Recall-routing block;
-8. verifies the daemon, the real stdio bridge, every connection you selected,
-   Recall annotations, and one bounded read-only Recall probe;
-9. proves one generated project-scoped memory through the real Recall path,
-   removes it, verifies that it is gone, and creates a verified local backup.
-
-Rerunning the same installer repairs the runtime and preserves the durable data
-root. A host is connected only when you select it, and rerunning the installer
-is how you add another one later.
-
-After installation, open Elefante Home at `http://localhost:8000` for read-only
-inspection. Live controls require a short-lived grant delivered by an
-authenticated launch (for example `elefante-DashboardOpen` from an agent that
-exposes it); a direct bare visit is intentionally read-only because a forged
-Origin is not authentication. With one active project, an authenticated Home
-session selects it automatically; with several, Home asks which project to use
-before project-scoped actions. Home's snapshot APIs are loopback-only and not
-user-authenticated, so use it on a single-user host and never expose either
-local port.
-
-### First-run choices: folders, memories, and privacy
-
-Choose one or more specific, existing folders that represent a body of work—for
-example, a repository or a dedicated project workspace. Do not choose your home
-folder, the `Documents` folder itself, or Elefante's own data folder. If you work
-across several repositories, add each repository separately.
+Choose existing folders that represent a body of work—for example, a repository
+or project workspace. Do not choose your home folder, the `Documents` folder
+itself, or Elefante's own data folder.
 
 The folder is a boundary, not an import source. Elefante does not scan or change
-project files, and it does not automatically import every past session. It keeps
-governed durable knowledge such as decisions, constraints, preferences, facts,
-and lessons. Do not store passwords, API keys, access tokens, hidden reasoning,
-or full transcripts as durable memories. Any optional session or file ingestion
-must be explicitly enabled and remains subject to the same project boundary.
+project files, and it does not automatically import past sessions. Do not store
+passwords, API keys, access tokens, hidden reasoning, or full transcripts as
+durable memories. Optional ingestion is opt-in and stays inside the same
+boundary.
 
-For a large existing history, start small: remember one real decision, ask a
-later project question, verify that Recall selects the right memory, and create
-a verified backup. Add more durable knowledge deliberately as it proves useful.
-The goal is a trusted project context, not a second copy of every conversation.
+No host is required. Setup lists the agent hosts it finds and connects only the
+ones you select; rerun the same installer later to add another. Released
+adapters: VS Code, Cursor, Kiro, Gemini CLI, Claude Code, Codex, OpenClaw, Zed,
+and Continue. Preview: Cline, Hermes Agent, Grok CLI, Pi, DeepSeek Harness,
+IBM Bob, and Antigravity. See
+[Configure a host](configure-ide.md) for tiers, exact behavior, and manual
+fallback.
 
-### Project selection and isolation
-
-On a fresh customer installation, the native macOS installer and the
-cross-platform fallback require at least one real project folder. Each selected
-folder receives an isolated memory scope. There is no shared-across-project
-memory scope. An existing upgrade can remain in compatibility mode until its
-older unassigned memories have been reviewed in Elefante Home. Elefante does not
-scan or modify the project's files.
-
-The headless equivalent is:
-
-```bash
-./.venv/bin/python scripts/setup/install.py \
-  --project "Elefante=/absolute/path/to/elefante" \
-  --project-mode strict
-```
-
-Repeat `--project NAME=ABSOLUTE_PATH` to register more than one folder. Paths
-must already exist, must be absolute, and cannot be the filesystem root or the
-user home directory. Clean customer-scope setup requires at least one project
-and always enables strict isolation; a clean developer setup opts in with
-`--project-mode strict`. Existing runtime upgrades do not accept project changes
-inside the installer: they preserve current registrations and require review in
-Elefante Home.
-
-Strict intent is stored separately from the private Project Registry. Once
-strict mode is chosen, a missing, corrupt, conflicting, or downgraded registry
-fails closed instead of silently returning to unscoped compatibility behavior.
-Installer failure restores the exact pre-install registry, intent marker, and
-Home snapshot.
-
-The package carries the selections into the installer and writes a private,
-content-free acceptance receipt only after project isolation, disposable
-Recall, cleanup, and the initial backup are all verified. The release workflow
-must also prove install, data-preserving uninstall, and reinstall while keeping
-the same project identities.
-
-### Build identity
-
-The archive, installed payload, ownership manifest, and `doctor` report must
-agree on:
-
-- semantic version;
-- exact clean source commit;
-- publication channel (`candidate` or `release`).
-
-A missing, legacy, dirty, development-channel, version-mismatched, or
-commit-mismatched customer runtime is not reported customer-ready. Reinstalling
-a known-good release restores its runtime identity without replacing the data
-root.
+Each selected folder gets an isolated scope; there is no
+shared-across-project Recall. A fresh installation requires at least one
+project; an existing upgrade can remain in compatibility mode until older
+unassigned memories are reviewed in Elefante Home. Once strict mode is chosen,
+missing or invalid isolation evidence fails closed. An installer failure
+restores the previous project registry and Home snapshot.
 
 ## 4. Verify the installation
 
@@ -181,10 +104,15 @@ content. Restart the IDE or agent host, then begin with a real project decision:
 Remember that this project's release owner is the founder.
 ```
 
-In a later session, ask who owns the release. This checks useful continuity
-without turning permanent demo data into part of the product.
+In a later session, ask who owns the release.
 
-Run the read-only doctor if the host does not answer correctly:
+Ask your connected agent to open Elefante Home and use the browser window it
+opens. A bare `localhost:8000` visit is read-only; action buttons stay disabled.
+Use Home only on a single-user host and never expose either local port: its
+snapshot API is loopback-only, not user-authenticated. Live controls require
+the short-lived grant from the authenticated agent launch.
+
+If the host does not answer correctly, run the read-only doctor:
 
 ```bash
 # macOS/Linux
@@ -199,54 +127,12 @@ Run the read-only doctor if the host does not answer correctly:
 ```
 
 A healthy customer candidate reports `ready=true`, `customer_ready=true`, a
-matching build identity, a healthy loopback daemon, at least one verified agent
-connection, and a working Recall path. A detected host you chose not to connect
-is listed but never fails readiness. `doctor` is read-only: it does not start
-services, rewrite host configuration, migrate data, or repair the installation.
+matching build identity, a healthy loopback daemon, a verified agent connection,
+and a working Recall path. An unselected host is listed but never fails
+readiness. `doctor` is read-only: it does not start services, rewrite host
+configuration, migrate data, or repair the installation.
 
-To print the installed package version without relying on a document header:
-
-```bash
-# macOS/Linux
-(
-  cd ~/.elefante/app/current
-  .venv/bin/python -c 'from src import __version__; print(__version__)'
-)
-```
-
-```powershell
-# Windows PowerShell
-Set-Location "$env:LOCALAPPDATA\Elefante\app\current"
-& .\.venv\Scripts\python.exe -c "from src import __version__; print(__version__)"
-```
-
-## 5. Host coverage
-
-The supported installer has ownership-safe, contract-tested adapters for:
-
-- VS Code with Copilot (writes `~/.copilot/mcp-config.json`)
-- Cline in VS Code (writes `~/.cline/data/settings/cline_mcp_settings.json`)
-- Hermes Agent (runs the Hermes CLI bundled in the app)
-- Grok CLI (runs `grok mcp add --scope user`; found in `~/.grok/bin` or on `PATH`)
-- Pi (writes `~/.pi/agent/mcp.json`; detected by that folder or `pi` on `PATH`)
-- DeepSeek Harness (adds one marked row to `$DSH_HOME/profiles/<desktop|web>/cordis.patch.yml`; restart it afterwards)
-- Codex in the ChatGPT app (runs the Codex CLI bundled in the app)
-- Antigravity App, IDE, and CLI (writes `~/.gemini/config/mcp_config.json`)
-- Claude Code
-- Cursor
-- Kiro
-- Continue
-- Zed
-- Gemini CLI
-- OpenClaw
-
-No host is required. The installer lists the hosts it finds on your computer,
-ticks them, and connects only the ones you leave ticked. Adapter coverage says
-nothing about task quality. Cline, Hermes, Grok CLI, Pi, DeepSeek Harness, IBM Bob, and Antigravity remain
-preview integrations. Agent Zero is a documented community path. See
-[Configure a host](configure-ide.md) for exact status and manual fallbacks.
-
-## 6. If installation fails
+## 5. If installation fails
 
 Read the files printed by the installer in this order:
 
@@ -277,27 +163,26 @@ Common blockers:
 
 In Elefante Home, open **Recover → Support report**. Review the complete
 **Included** and **Never included** lists, confirm, and download the verified
-ZIP. Elefante creates the ZIP locally and does not send it anywhere.
+ZIP. Elefante creates it locally and does not send it anywhere.
 
 The report contains product/build identity, OS and Python version, agent and
 Recall readiness, diagnostic codes, backup validity counts, and bounded
 lifecycle receipts. It does not contain memory content, project names or paths,
-prompts, questions, answers, transcripts, credentials, environment values,
-host configuration contents, or logs. Do not substitute an unreviewed log or
+prompts, questions, answers, transcripts, credentials, environment values, host
+configuration contents, or logs. Do not substitute an unreviewed log or
 environment dump. If Home cannot run, preserve the installation and use the
-official-package support fallback once available; do not improvise by copying
-the durable data root.
+official-package support fallback once available; do not copy the durable data
+root.
 
-## 7. Data, upgrade, and uninstall
+## 6. Repair, upgrade, and uninstall
 
-Fresh installations use SQLite vectors plus Kuzu. Explicit paths in
-`config.yaml` remain authoritative. Legacy ChromaDB is support-only and is
-never migrated or deleted silently.
+Rerunning the same installer repairs the runtime and preserves the durable data
+root. A host is connected only when you select it; rerunning is how you add one
+later.
 
-Stop the daemon before copying, importing, or restoring durable data. CSV is an
-analysis export. JSON supports additive memory migration but omits graph
-topology and is not a full backup. Use [Backup and rollback](rollback.md) for
-the checksummed binary path.
+Fresh installations use SQLite vectors plus Kuzu. Explicit paths in `config.yaml`
+remain authoritative. Legacy ChromaDB is support-only and is never migrated or
+deleted silently.
 
 The installer-owned lifecycle uninstaller can detach only unchanged
 installer-owned service definitions, host entries, and Recall guidance. It
@@ -310,22 +195,43 @@ installed app. Use the package that exactly matches the installed build:
 - Windows: open `Uninstall Elefante.bat`;
 - Linux: run `chmod +x uninstall.sh && ./uninstall.sh`.
 
-The package shows the exact impact and requires the customer to type
-`UNINSTALL`. It stops Elefante, creates a new backup and independently verifies
-that the backup can be restored, removes the active app plus only unchanged
-Elefante-owned connections, verifies that managed memory data did not change,
-and writes a private completion receipt. Modified or unverified customer
-configuration is preserved. The durable data root is never deleted by this
-operation.
+The package shows the exact impact and requires you to type `UNINSTALL`. It
+stops Elefante, creates and verifies a restorable backup, removes the app and
+only unchanged Elefante-owned connections, checks that memory data did not
+change, and writes a private receipt. Modified or unverified configuration is
+preserved; the durable data root is never deleted.
 
-If the customer later installs Elefante again, the matching installer
-reattaches the preserved data root and removes the temporary preservation
-pointer only after Doctor and a live Recall check pass. A stale plan, changed
-data, mismatched package, unsafe path, failed backup, or unverified removal
-fails closed or directs the customer to a privacy-safe support report. This
-package flow must pass exact packaged install → uninstall → reinstall acceptance
-before it is treated as a release.
+A later matching install reattaches the preserved data root. Stale plans,
+changed data, mismatched packages, unsafe paths, failed backups, or unverified
+removal fail closed or direct you to a privacy-safe support report.
 
-Developers reproducing or changing Elefante should start at
-[the repository developer entrypoint](../../AGENTS.md), not this customer
-procedure.
+Stop the daemon before copying, importing, or restoring durable data. CSV is an
+analysis export. JSON supports additive memory migration but omits graph
+topology and is not a full backup. Use [Backup and rollback](rollback.md) for the
+checksummed binary path.
+
+<details>
+<summary>For contributors: automation, build identity, and release checks</summary>
+
+For contributors: headless setup can select projects directly:
+
+```bash
+./.venv/bin/python scripts/setup/install.py \
+  --project "Elefante=/absolute/path/to/elefante" \
+  --project-mode strict
+```
+
+Repeat `--project NAME=ABSOLUTE_PATH` for more folders. Paths must be absolute,
+exist, and not be the filesystem root or home directory. Clean customer setups
+require at least one project and strict isolation; clean developer setups opt
+in with `--project-mode strict`. Upgrades do not accept project changes here.
+
+The archive, installed payload, ownership manifest, and `doctor` report must
+agree on semantic version, clean source commit, and channel (`candidate` or
+`release`); missing, legacy, dirty, or mismatched builds are not customer-ready.
+The release workflow proves install, data-preserving uninstall, reinstall, and
+recovery with the same project identities. See
+[`scripts/README.md`](../../scripts/README.md) for installer internals and
+[CONTRIBUTING.md](../../CONTRIBUTING.md) for development rules.
+
+</details>
