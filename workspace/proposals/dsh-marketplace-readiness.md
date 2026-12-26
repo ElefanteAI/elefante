@@ -663,3 +663,69 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
      productivity value; our clean synthetic task trials did not show reliable
      outcome lift (applicability 2/2 vs 1/2, metric and safe-save both 2/2 vs
      2/2), while controlled answer-reuse evidence remains.
+
+### User-driven fix: installed 0.2.3 and removed false timeout notices
+
+- **User report:** “IN[S]TALL IT I DONT SEE IT!” plus repeated
+  `<elefante-memory-notice>` timeout notices while the daemon was healthy.
+- **Installed first:** removed the local link and installed the official
+  `dsh-plugin-v0.2.2` release URL through `plugin_manager`; profile became
+  applied/enabled. Then diagnosed the notices: direct Recall measured
+  **1,402 ms** when warm-to-cold; previous measurements reached **2.34 s**;
+  with MCP handshake, the old **1,800 ms** end-to-end default repeatedly
+  exceeded its deadline after idle and failed open with a setup notice.
+- **Fix released as 0.2.3:** default `autoRecallTimeoutMs` raised from 1,800
+  to **4,000 ms**; added a 1,900 ms slow-cold-recall regression. Plugin tests
+  **15/15** pass. PR #74 merged to public `main` at
+  `0cc6825f2f38b217dc8632ef76e284a71ebd6590`; release
+  `dsh-plugin-v0.2.3` asset SHA-256
+  `057ac3f9df5522e00f697d732511b1e3d6829928c3881670d010f201e6ed29e6`
+  (917 KB, includes screenshots).
+- **Live verification:** live profile now installs the official `0.2.3`
+  release URL, `application: applied`, enabled. A fresh delegated prompt
+  received exactly one `<elefante-memory>` context of **1,503 chars with 3
+  evidence entries, no timeout notice, 0 tool calls**, and its answer used the
+  recalled boundary/applicability policy. Daemon `/health` was `ok`.
+- **Listing update:** new upstream PR
+  [#26690](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/26690)
+  pins the registry entry to `0.2.3`; local `check-submission` passes.
+  Existing catalog entry remains valid on `0.2.2` until merged.
+
+### Red-team loop: 100 reviewers and native recall receipts (0.2.4)
+
+- **100 independent red-team reviewers launched in parallel** (10 lenses × 10
+  adversarial personas) through the workflow fan-out. 88 returned valid
+  structured reports (176 findings: 6 critical, 125 high, 20 medium, 25 viral);
+  12 returned no structured output and are not counted. Reviews were
+  closed-book hypotheses grounded in a verified dossier, not an independent
+  audit. Dataset: `dsh-red-team-100-results.json`; synthesis:
+  `dsh-red-team-100-synthesis.md`.
+- **Dominant highest-leverage finding:** make memory visible. Receipt/status
+  was the top action for dozens of reviewers across every lens; “receipt”
+  appeared in 110 finding titles/fixes. Reviewers converged on a visible
+  per-recall receipt as the one artifact that improves comprehension, trust,
+  and shareability together.
+- **Root cause verified in DSH's shipped client bundle:** non-user context
+  rows recognize `instructions`, `catalog`, `snapshot`, `notice`, `relay`, and
+  `recall`. `recall` is reserved for DSH session references; Elefante's
+  evidence used `form: 'recall'` without references and therefore rendered
+  opaque. `form: 'notice'` with a non-empty `summary` renders a native row.
+- **Implemented in 0.2.4:** evidence now emits `form: 'notice'` with summary
+  `Recalled N local memories · evidence only` (singular/plural) and explicit
+  skip summaries for unregistered workspace and unavailable/slow daemon.
+  Evidence text, tags, deadline, fail-open behavior and deduplication are
+  unchanged. Tests **15/15**. README adds a 30-second synthetic acceptance
+  check and accurate install/receipt wording.
+- **Live 0.2.4 verification:** a fresh delegated prompt (no tools) received a
+  context message with source `{kind:'elefante-memory', form:'notice',
+  summary:'Recalled 3 local memories · evidence only'}`, 1,318 chars, 3
+  evidence entries; the answer used the recalled storage-boundary/applicability
+  policy. Native row rendering was verified from the DSH client code, not a
+  screenshot.
+- **Critical findings remain open, not papered over:** loopback daemon lacks
+  caller authentication/origin checks; memory remains a user-role
+  prompt-injection channel; `remember` has policy-level but not daemon-enforced
+  user confirmation; stale 0.2.2 site/no npm; dead-end Discover CTA. No
+  “best-ever,” ROI, dollar-value, injection-proof or full-audit claim is
+  supported. Next loop should prioritize daemon auth/origin enforcement,
+  write-approval enforcement, and adversarial tests before growth promotion.

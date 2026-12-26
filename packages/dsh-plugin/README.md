@@ -25,6 +25,14 @@ sessions, memories, or account data.
   returns governed evidence, it is added to that same step inside an
   `<elefante-memory>` block marked as evidence, not instructions. If remember
   setup is missing, one visible `<elefante-memory-notice>` says what to fix.
+- **A receipt you can see.** DSH renders automatic recall as a native,
+  collapsed context row in the transcript. It shows the source
+  `elefante-memory` and a plain-language summary such as
+  **“Recalled 3 local memories · evidence only”**. Expand the row to read the
+  exact bounded evidence the model received. When a lookup cannot run, the
+  same row says **“Memory skipped · local daemon unavailable or slow”** or
+  **“Memory skipped · workspace not registered”**. This is DSH's own
+  context-injection row, not a separate panel or toast.
 - **Question-focused lookup.** When the new text contains substantive
   interrogative sentences, only those sentences are sent to Recall, so trailing
   instructions such as “be brief” or “do not edit files” do not dilute the
@@ -90,8 +98,38 @@ dsh plugin --profile desktop add /absolute/path/to/elefante/packages/dsh-plugin
 ```
 
 In DSH Desktop, **Plugins → Add plugin** also accepts the package directory or
-a packed `.tgz`. Restart the DSH profile or start a new session after
-installing. Marketplace installation is available after the package is listed.
+a packed `.tgz` or its public URL. To install the official release directly:
+
+```sh
+dsh plugin --profile desktop add \
+  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.4/elefante-dsh-memory-0.2.4.tgz
+```
+
+Then open **Plugins → Installed plugins** near the bottom of the page; the
+bundle is **Elefante memory for DSH**. It is not in DSH Discover yet (npm
+publication is pending), so a Discover-only search will miss it. Start a new
+session in a registered workspace after installing.
+
+## See it work in 30 seconds
+
+This is a synthetic acceptance check for your own workspace, not a
+productivity or ROI benchmark.
+
+1. In a new DSH chat in a registered workspace, explicitly ask Elefante to
+   remember one harmless project rule, for example: “Remember that demo
+   exports must use `.demo` files. Use Elefante memory for this.”
+2. Let the agent call `elefante_memory_remember`. The result should report a
+   verified write (with an overlap plan first if a similar rule exists).
+3. Open a fresh chat in the same workspace and ask a natural question that
+   needs that rule, without repeating the rule.
+4. Look for the collapsed context row labelled **`elefante-memory`** with a
+   summary like **“Recalled 1 local memory · evidence only”**. Expand it to see
+   the evidence the model received. The answer should use the stored rule.
+
+If no row appears, ask whether the memory lookup was skipped or found no
+match. A “workspace not registered” or “daemon unavailable or slow” summary
+tells you which prerequisite to fix; `no_match` is a healthy lookup with
+nothing to add.
 
 ## Configuration
 
@@ -123,9 +161,11 @@ config, so include every value you want to keep.
   input batch, not a background memory indexer. It does not capture conversations,
   summarize sessions, write memory automatically, or inject memory when the
   user sends only tool output.
-- Setup notices are model-visible context, not a separate toast or settings
-  panel. The model is asked to relay them briefly; this package does not
-  register the workspace, start Elefante, or diagnose arbitrary OS failures.
+- Receipts are native DSH context rows, not a separate toast, settings panel or
+  status dashboard. The row summary is produced from the daemon's recall
+  outcome and supplied count; expanding it shows model-facing evidence, not a
+  user-edited memory. This package does not register the workspace, start
+  Elefante, or diagnose arbitrary OS failures.
 - Question-focused selection is a small English sentence heuristic, not full
   intent parsing. A prompt without a question mark or with a very short
   question falls back to sending the stripped prompt; context carried only in
@@ -148,9 +188,10 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test test/*.test.mjs
 
 The tests use a temporary loopback mock server and do not read or write
 Elefante data. Coverage includes the two tools, automatic recall, delimiter
-escaping, one-time setup notices for blocked and unavailable daemons, recovery
-reset, question-focused selection and fallback, end-to-end deadline, opt-out,
-tool hiding and stale-session reconnection.
+escaping, native receipt summaries for singular and plural recall counts,
+one-time setup notices for blocked and unavailable daemons, recovery reset,
+question-focused selection and fallback, end-to-end deadline, opt-out, tool
+hiding and stale-session reconnection.
 
 ## License
 

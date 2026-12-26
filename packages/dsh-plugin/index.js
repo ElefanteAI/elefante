@@ -151,7 +151,14 @@ function autoRecallQuestion(text) {
   return collapsed
 }
 
-function autoRecallMessage(context) {
+function autoRecallReceiptSummary(count) {
+  const supplied = Number.isInteger(count) && count > 0 ? count : null
+  return supplied === null
+    ? 'Recalled local memories · evidence only'
+    : `Recalled ${supplied} local ${supplied === 1 ? 'memory' : 'memories'} · evidence only`
+}
+
+function autoRecallMessage(context, count) {
   const safe = String(context)
     .replace(/<\/elefante-memory>/gi, '&lt;/elefante-memory>')
     .trim()
@@ -169,11 +176,18 @@ function autoRecallMessage(context) {
           + '</elefante-memory>',
       },
     ],
-    source: { kind: 'elefante-memory', form: 'recall' },
+    // DSH renders non-user context messages natively. Form `notice` with a
+    // non-empty summary gives the collapsed row a plain-language receipt;
+    // form `recall` is reserved for DSH session references and renders opaque.
+    source: {
+      kind: 'elefante-memory',
+      form: 'notice',
+      summary: autoRecallReceiptSummary(count),
+    },
   }
 }
 
-function autoRecallNotice(reason) {
+function autoRecallNotice(reason, summary = 'Elefante memory needs setup') {
   const safe = String(reason)
     .replace(/<\/elefante-memory-notice>/gi, '&lt;/elefante-memory-notice>')
     .trim()
@@ -194,7 +208,7 @@ function autoRecallNotice(reason) {
     source: {
       kind: 'elefante-memory',
       form: 'notice',
-      summary: 'Elefante memory needs setup',
+      summary,
     },
   }
 }
@@ -302,6 +316,7 @@ export function apply(ctx, config = {}) {
             lastAutoRecallWarning = ''
             const notice = autoRecallNotice(
               `This workspace is not registered in Elefante Home. Register this folder at ${ELEFANTE_HOME_URL}, or open a DSH session in a registered project.`,
+              'Memory skipped · workspace not registered',
             )
             if (notice && autoRecallNotices.get(payload.agent) !== 'blocked') {
               autoRecallNotices.set(payload.agent, 'blocked')
@@ -313,7 +328,7 @@ export function apply(ctx, config = {}) {
           }
           return decision
         }
-        const message = autoRecallMessage(result.context)
+        const message = autoRecallMessage(result.context, result.supplied_count)
         if (!message) return decision
         lastAutoRecallWarning = ''
         autoRecallNotices.delete(payload.agent)
@@ -328,6 +343,7 @@ export function apply(ctx, config = {}) {
           if (autoRecallNotices.get(payload.agent) !== warning) {
             const notice = autoRecallNotice(
               `The local Elefante daemon could not be reached at ${daemonUrl}. Start Elefante or correct the daemonUrl setting. (${warning})`,
+              'Memory skipped · local daemon unavailable or slow',
             )
             if (notice) {
               autoRecallNotices.set(payload.agent, warning)
