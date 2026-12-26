@@ -3709,7 +3709,7 @@ def _start_daemon(repo: Path, env: dict[str, str]) -> subprocess.Popen[str]:
     return subprocess.Popen(
         [sys.executable, "-m", "src.mcp.daemon"],
         cwd=repo,
-        env=env,
+        env={**env, "ELEFANTE_DAEMON_WARMUP": "0"},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,

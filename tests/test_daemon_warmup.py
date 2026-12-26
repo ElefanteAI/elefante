@@ -1,0 +1,96 @@
+"""Daemon startup retrieval warmup tests."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from src.mcp import daemon
+
+
+class _Registry:
+    def __init__(self, projects):
+        self._projects = projects
+
+    def list_projects(self, *, include_inactive=True):
+        return list(self._projects)
+
+
+class _Elefante:
+    def __init__(self, projects, *, fail=False):
+        self.registry = _Registry(projects)
+        self.fail = fail
+        self.calls = []
+
+    def _get_project_registry(self):
+        return self.registry
+
+    async def _recall_answer_context(self, question, **kwargs):
+        self.calls.append((question, kwargs))
+        if self.fail:
+            raise RuntimeError("warmup retrieval failed")
+
+
+@pytest.mark.asyncio
+async def test_warmup_runs_one_discarded_read_only_recall_in_first_active_project():
+    projects = [
+        SimpleNamespace(project_id="inactive", root="/tmp/inactive", active=False),
+        SimpleNamespace(project_id="active-a", root="/tmp/active-a", active=True),
+        SimpleNamespace(project_id="active-b", root="/tmp/active-b", active=True),
+    ]
+    server = _Elefante(projects)
+
+    await daemon.warm_retrieval_stack(server)
+
+    assert server.calls == [
+        (
+            "local memory retrieval warmup",
+            {"project": "active-a", "workspace": "/tmp/active-a"},
+        )
+    ]
+
+
+@pytest.mark.asyncio
+async def test_warmup_falls_back_to_unscoped_path_without_active_projects_or_registry():
+    no_projects = _Elefante([])
+    await daemon.warm_retrieval_stack(no_projects)
+    assert no_projects.calls == [("local memory retrieval warmup", {})]
+
+    class NoRegistry(_Elefante):
+        def _get_project_registry(self):
+            raise RuntimeError("registry unavailable")
+
+    no_registry = NoRegistry([])
+    await daemon.warm_retrieval_stack(no_registry)
+    assert no_registry.calls == [("local memory retrieval warmup", {})]
+
+
+@pytest.mark.asyncio
+async def test_warmup_failure_never_stops_the_daemon():
+    server = _Elefante([], fail=True)
+    await daemon.warm_retrieval_stack(server)
+    assert len(server.calls) == 1
+
+
+def test_daemon_main_passes_default_warmup_and_honors_explicit_opt_out(tmp_path, monkeypatch):
+    from src.dashboard import server as dashboard_server
+
+    monkeypatch.setenv("ELEFANTE_DAEMON_TOKEN_FILE", str(tmp_path / "daemon.token"))
+    monkeypatch.delenv("ELEFANTE_DAEMON_AUTH", raising=False)
+    monkeypatch.delenv("ELEFANTE_DAEMON_HOST", raising=False)
+    monkeypatch.setattr(dashboard_server, "serve_dashboard_in_thread", lambda *, port: None)
+    captured = []
+    monkeypatch.setattr(
+        daemon,
+        "create_app",
+        lambda **kwargs: captured.append(kwargs) or object(),
+    )
+    monkeypatch.setattr(daemon.uvicorn, "run", lambda app, **kwargs: None)
+
+    daemon.main()
+    assert captured[-1]["warmup"] is True
+
+    monkeypatch.setenv("ELEFANTE_DAEMON_WARMUP", "0")
+    daemon.main()
+    assert captured[-1]["warmup"] is False

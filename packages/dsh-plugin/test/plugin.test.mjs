@@ -100,7 +100,7 @@ function fakeContext(agents = []) {
 test('registers two focused tools and hides the raw MCP surface per agent', () => {
   const existing = fakeAgent('existing')
   const harness = fakeContext([existing])
-  apply(harness.ctx, { daemonUrl: 'http://127.0.0.1:1/mcp/' })
+  apply(harness.ctx, { daemonUrl: 'http://127.0.0.1:1/mcp/', warmupOnStart: false })
 
   assert.deepEqual([...harness.definitions.keys()], [
     'elefante_memory_recall',
@@ -679,6 +679,130 @@ test('auto-recall default deadline covers a slow cold recall after idle', async 
     })
     assert.match(output.messages[1].content[0].text, /Cold recall supplied after idle/)
     assert.doesNotMatch(output.messages[1].content[0].text, /timed out|notice/)
+    harness.cleanup()
+  })
+})
+
+test('auto-recall grants one explicit cold budget, then uses the warm deadline', async () => {
+  const agent = fakeAgent('auto-cold-grace')
+  const harness = fakeContext([agent])
+  let searches = 0
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-cold-grace' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    searches += 1
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    if (response.destroyed || response.writableEnded) return
+    sendJson(response, {
+      jsonrpc: '2.0',
+      id: message.id,
+      result: {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            success: true,
+            status: 'supplied',
+            context: 'Cold-budget recall supplied.',
+            supplied_count: 1,
+          }),
+        }],
+      },
+    })
+  }, async (url) => {
+    apply(harness.ctx, {
+      daemonUrl: url,
+      autoRecallTimeoutMs: 200,
+      autoRecallColdTimeoutMs: 500,
+    })
+    const preStep = harness.handlers.get('agent/pre-step')
+    const decision = {
+      kind: 'enter',
+      messages: [{
+        id: 'user-cold-grace',
+        role: 'user',
+        content: [{ type: 'text', text: 'What rule applies after a long idle?' }],
+        source: { kind: 'user' },
+      }],
+    }
+    const firstStarted = Date.now()
+    const first = await preStep(
+      { agent, signal: AbortSignal.timeout(5000) },
+      async () => decision,
+    )
+    const firstElapsed = Date.now() - firstStarted
+    assert.ok(firstElapsed >= 300, `cold grace did not apply: ${firstElapsed}ms`)
+    assert.equal(first.messages.length, 2)
+    assert.equal(first.messages[1].source.summary, 'Recalled 1 local memory · evidence only')
+    assert.match(first.messages[1].content[0].text, /Cold-budget recall supplied/)
+
+    // Now that retrieval is warm, the ordinary 200 ms deadline applies and the
+    // same 350 ms server emits a fail-open skip notice instead of injecting.
+    const secondStarted = Date.now()
+    const second = await preStep(
+      { agent, signal: AbortSignal.timeout(5000) },
+      async () => decision,
+    )
+    const secondElapsed = Date.now() - secondStarted
+    assert.ok(secondElapsed < 500, `warm deadline did not apply: ${secondElapsed}ms`)
+    assert.equal(second.messages.length, 2)
+    assert.equal(second.messages[1].source.summary, 'Memory skipped · local daemon unavailable or slow')
+    assert.match(second.messages[1].content[0].text, /timed out after 200 ms|aborted due to timeout/i)
+    assert.equal(searches, 2)
+    harness.cleanup()
+  })
+})
+
+test('agent creation prewarms local retrieval without adding a context notice', async () => {
+  const agent = fakeAgent('auto-prewarm')
+  const harness = fakeContext([agent])
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-prewarm' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    assert.equal(message.params.name, 'elefante-Recall')
+    assert.deepEqual(message.params.arguments, {
+      question: 'local memory retrieval warmup',
+      workspace: '/tmp/auto-prewarm',
+    })
+    sendJson(response, {
+      jsonrpc: '2.0',
+      id: message.id,
+      result: {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({ success: true, status: 'no_match', supplied_count: 0 }),
+        }],
+      },
+    })
+  }, async (url, requests) => {
+    apply(harness.ctx, { daemonUrl: url })
+    harness.handlers.get('agent/created')({ agent })
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (requests.filter((entry) => entry.message?.method === 'tools/call').length > 0) break
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    const calls = requests.filter((entry) => entry.message?.method === 'tools/call')
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].message.params.arguments.question, 'local memory retrieval warmup')
     harness.cleanup()
   })
 })

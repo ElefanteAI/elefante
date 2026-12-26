@@ -1017,3 +1017,46 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   data-channel or equivalent containment, design daemon-level approval
   enforcement, run an independent pilot and adversarial injection matrix, and
   keep dollar-value claims off until measured.
+
+### Continued loop — post-idle cold-recall false timeout (0.2.9 + daemon warmup)
+
+- **Recurrence observed:** after 10 hours idle the user received
+  “Elefante daemon timed out after 4000 ms” while `/health` was `ok` and the
+  token was `0600`. The resumed session had a fresh daemon (PID 872, started
+  10:18) with only a stale 401-logging raw MCP entry remaining.
+- **Measured root cause:** first authenticated Recall after cold start took
+  **3,350.6 ms**; next Recall took **134 ms**. Daemon logs showed the cold
+  work explicitly: orchestrator/graph initialization plus local FastEmbed
+  `thenlper/gte-base` model load (~2.3 s). The 4,000 ms budget plus MCP session
+  setup was too tight for that first call.
+- **Daemon fix:** `create_app(warmup=True)` runs
+  `warm_retrieval_stack()` as a background lifespan task: one discarded,
+  read-only startup Recall scoped to the first active registered project (or
+  unscoped compatibility path). A failed warmup logs a warning and never stops
+  the daemon. `ELEFANTE_DAEMON_WARMUP=0` opts out for tests.
+  New tests `tests/test_daemon_warmup.py` **4/4**; auth **7/7**.
+- **Live deploy/result:** updated daemon deployed byte-match and restarted
+  (PID 3964). Startup warmup completed in **605.4 ms**; first authenticated
+  Recall after restart took **173.5 ms** and the following **126.1 ms**
+  (~19× faster first call than the measured 3,350.6 ms cold baseline).
+- **Plugin fix (0.2.9):** prewarms once on `agent/created` with a discarded
+  `local memory retrieval warmup` query; records a five-minute warm window;
+  the first recall after five quiet minutes gets an **8,000 ms cold budget**
+  (`autoRecallColdTimeoutMs`; explicit `autoRecallTimeoutMs` alone preserves a
+  strict budget); after warm or a failed attempt, the normal 4,000 ms deadline
+  applies (failed cold attempt then keeps normal deadline for 60 s). No warmup
+  output enters context, memory, or notices. `cordis.patch.yml` now lists the
+  defaults explicitly. Plugin tests **23/23** including cold grace→warm
+  deadline transition and agent-created warmup.
+- **Onboarding/auth coherence:** removed the stale raw
+  `mcp-server-elefante` MCP manager block from the desktop `cordis.patch.yml`
+  (backed up at `/tmp/elefante-desktop-cordis.patch.before-mcp-removal.yml`)
+  because it had no Authorization header and generated repeated `401`s after
+  the 0.2.5 auth boundary. README now documents removing or authenticating any
+  legacy raw MCP entry; the focused plugin tools work independently.
+- **Residual:** the 8 s cold grace only covers the first call after quiet
+  time; a first call that fails gives notice after at most 8 s. Warmup adds one
+  local read-only query per daemon start/new agent (never when `warmupOnStart`
+  or `ELEFANTE_DAEMON_WARMUP` is false). The previous critical findings
+  (semantic injection, daemon-level approval proof, external npm/Discover,
+  independent ROI) remain open.
