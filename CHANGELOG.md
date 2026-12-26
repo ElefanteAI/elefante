@@ -39,6 +39,10 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   installed plugin detail page (`v0.2.2`, enabled) and the installed/enabled
   card in the Plugins list. Both were captured on DSH `0.3.0-rc.4` from an
   isolated local web profile with the public tarball; no user data is shown.
+  The package `files` list and a packaging test now keep those screenshots and
+  `screenshots.json` in future packed/npm artifacts, so the README images do
+  not become broken relative links outside GitHub. Existing immutable
+  `0.2.2` tarballs are unchanged.
 
 ### Fixed
 

@@ -581,3 +581,22 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
 - **Distribution blockers still external:** catalog site workflow still stuck
   since 22:53 UTC (live detail page 404); npm catalog package stale at
   `2026.1225.40680`; npm auth absent (`ENEEDAUTH`).
+
+### Round 15: fixed npm packaging of README screenshots
+
+- **Found packaging defect while preparing npm distribution:** README now
+  embeds two screenshots under `assets/screenshots/`, but `package.json.files`
+  included only `assets/*.png`; `npm pack --dry-run` omitted both images, so any
+  future npm package/README would show broken relative images.
+- **Fixed:** added `assets/screenshots/*.png` and `screenshots.json` to
+  `files`; added `test/package.test.mjs` so README image references and declared
+  marketplace screenshots must exist and be included by the packed manifest.
+  Plugin tests now **14/14** pass.
+- **Verified packed artifact:** `npm pack --dry-run` now includes both
+  screenshots and `screenshots.json` (939,184 B packed / 989,018 B unpacked).
+  A real packed tarball (SHA-256 `6d847fbf2c53cfbf106a70ffb8361bc96dcd68ba38beeeb63a9d1d1f2c514514`)
+  installed into a clean isolated DSH profile: version `0.2.2`, bundle
+  selected, screenshot asset present; removal left no package.
+- **Immutable release unchanged:** public `dsh-plugin-v0.2.2` tarball remains
+  the 19 KB artifact already pinned by the merged listing; no version bump or
+  listing change needed. npm is still unpublished because auth is absent.
