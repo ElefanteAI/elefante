@@ -16,6 +16,7 @@ const WRITE_APPROVAL_ID = 'elefante-memory-write-approval'
 const WRITE_APPROVE_LABEL = 'Approve and save'
 const WRITE_DENY_LABEL = 'Deny'
 const EVIDENCE_BOUNDARY_PREFIX = 'elefante-memory-data'
+const ELEFANTE_TAG_PATTERN = /<(\/?)(elefante-memory(?:-data)?[-A-Za-z0-9_]*)>/gi
 const CREDENTIAL_LIKE_PATTERNS = Object.freeze([
   { label: 'PEM private key', pattern: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/ },
   { label: 'AWS access key', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
@@ -184,7 +185,7 @@ export function autoRecallMessage(context, count) {
   const boundary = `${EVIDENCE_BOUNDARY_PREFIX}-${nonce}`
   const safe = String(context)
     .replaceAll(nonce, '[boundary-nonce-removed]')
-    .replace(new RegExp(`<\\/?${boundary}>`, 'gi'), (match) => match.replace('<', '&lt;'))
+    .replace(ELEFANTE_TAG_PATTERN, '&lt;$1$2>')
     .trim()
   if (!safe) return null
   return {
@@ -208,6 +209,27 @@ export function autoRecallMessage(context, count) {
       kind: 'elefante-memory',
       form: 'notice',
       summary: autoRecallReceiptSummary(count),
+    },
+  }
+}
+
+function autoRecallNoMatchReceipt() {
+  return {
+    id: randomUUID(),
+    role: 'user',
+    content: [
+      {
+        type: 'text',
+        text:
+          '<elefante-memory-status>\n'
+          + 'Elefante checked saved local memory for this workspace and found no relevant evidence. Continue normally without memory; do not call recall again for this same question.\n'
+          + '</elefante-memory-status>',
+      },
+    ],
+    source: {
+      kind: 'elefante-memory',
+      form: 'notice',
+      summary: 'No relevant local memory found · answered without memory',
     },
   }
 }
@@ -268,7 +290,7 @@ function writeApprovalQuestion(args, workspace) {
   return {
     id: WRITE_APPROVAL_ID,
     header: 'Confirm Elefante memory write',
-    question: `Save this ${args.knowledge_kind} to Elefante memory for workspace ${workspace}?`,
+    question: `Save this ${args.knowledge_kind} to Elefante memory for the target workspace shown below?`,
     detail: writeApprovalDetail(args, workspace),
     options: [
       {
@@ -357,6 +379,7 @@ export function apply(ctx, config = {}) {
     tokenFile: daemonTokenFile,
   })
   const autoRecall = config.autoRecall !== false
+  const showNoMatchReceipt = config.showNoMatchReceipt !== false
   const autoRecallTimeoutMs = positiveNumber(
     config.autoRecallTimeoutMs,
     DEFAULT_AUTO_RECALL_TIMEOUT_MS,
@@ -446,6 +469,15 @@ export function apply(ctx, config = {}) {
           { question: question.slice(0, autoRecallMaxChars), workspace },
           { signal: autoSignal },
         )
+        if (result?.success === true && result.status === 'no_match') {
+          lastAutoRecallWarning = ''
+          if (!showNoMatchReceipt || autoRecallNotices.get(payload.agent) === 'no_match') {
+            if (!showNoMatchReceipt) autoRecallNotices.delete(payload.agent)
+            return decision
+          }
+          autoRecallNotices.set(payload.agent, 'no_match')
+          return { ...decision, messages: [...decision.messages, autoRecallNoMatchReceipt()] }
+        }
         if (
           result?.success !== true
           || result.status !== 'supplied'
