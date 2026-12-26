@@ -1147,3 +1147,35 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   raw-MCP installer to the authenticated `src.mcp.stdio_bridge` transport (or
   remove automatic raw registration in favor of the focused plugin), document
   the upgrade, and add tests/migration for legacy owned blocks.
+
+### Round 27 — DSH raw-MCP installer now authenticated and migrates legacy entries
+
+- **Fixed the setup path that would have reintroduced 401s.**
+  `scripts/setup/configure_deepseek_harness.py` now emits a **stdio transport**
+  MCP-manager row launching `<runtime python> -m src.mcp.stdio_bridge` with
+  `cwd`, `PYTHONPATH`, `ELEFANTE_CONFIG_PATH`, `ELEFANTE_DAEMON_URL`, and
+  `ELEFANTE_CLIENT_TOOL=deepseek-harness`; no token/Authorization is embedded
+  in the profile. The bridge reads the local `0600` bearer token per request
+  and injects it only toward loopback.
+- **Legacy migration:** an exact unchanged legacy unauthenticated HTTP block is
+  migrated in place to the stdio row, with ownership metadata carried forward
+  so uninstall restores the original bytes. A user-edited legacy block is
+  preserved. New rows are standard YAML; config carries command/args/cwd/env.
+- **Verification:** `tests/test_deepseek_harness_adapter.py` **24/24**
+  (previous 20 + authenticated row contract, no secret in profile, legacy
+  migration with exact uninstall, legacy from empty template, user-edited
+  preservation). Live temp-home legacy migration produced `migrated`; parsed
+  row launched through actual `.venv/bin/python -m src.mcp.stdio_bridge` against
+  live daemon PID 5517: initialize succeeded, **18 tools** listed, and an
+  authenticated `elefante-Recall` call succeeded; no `Authorization`/`Bearer`
+  text in profile.
+- **Docs:** updated `docs/how-to/configure-ide.md`, `scripts/README.md`,
+  `agents/manifests/ide-integration.yaml`, plugin README legacy-entry note, and
+  CHANGELOG. Live desktop profile remains free of raw MCP refs; focused plugin
+  is installed at public0.2.10.
+- **Residual:** legacy block migration matches only the exact old installer
+  bytes; user-modified old blocks still need manual removal/authentication.
+  The generated stdio row was live-tested directly (not inside a fresh full DSH
+  app restart); existing DSH raw-tool users should restart DSH after rerunning
+  setup. Semantic injection/daemon approval/shell containment and external
+  npm/Pages/independent ROI remain open.

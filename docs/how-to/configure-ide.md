@@ -66,11 +66,23 @@ Elefante never needs to reinterpret or rewrite the user's primary YAML file.
 DeepSeek Harness has no JSON MCP file. The installer appends one marked
 `insert` row for the MCP manager to `cordis.patch.yml` in each `desktop` or
 `web` profile that already exists under `$DSH_HOME` (default `~/.dsh`). The row
-connects over Streamable HTTP to `http://127.0.0.1:8765/mcp/`, so tools appear
-as `mcp__elefante__<tool>`. It never creates a profile or file and refuses a
-file it cannot validate. Restart DeepSeek Harness after installing; whether it
-reloads the file without a restart is unverified. Uninstall removes only the
-unchanged block.
+launches the shared authenticated stdio bridge (`<runtime python> -m
+src.mcp.stdio_bridge`, with `PYTHONPATH`, `ELEFANTE_DAEMON_URL`, and
+`ELEFANTE_CLIENT_TOOL=deepseek-harness` in its child environment). The bridge
+reads the local daemon bearer token on each request, so no token is embedded in
+the profile and tools appear as `mcp__elefante__<tool>`. It never creates a
+profile or file and refuses a file it cannot validate. Restart DeepSeek Harness
+after installing; whether it reloads the file without a restart is unverified.
+Uninstall removes only the unchanged block.
+
+Older releases wrote an unauthenticated Streamable-HTTP row to the same
+markers. The installer recognizes the exact unchanged legacy block and migrates
+it in place to the stdio bridge (`migrated`), carrying the prior ownership
+fingerprint so uninstall still restores the original profile. A user-edited
+legacy block is preserved, never rewritten; remove the raw HTTP entry manually
+or give it an `Authorization` header from a private credential. The focused
+`elefante_memory_recall` / `elefante_memory_remember` plugin does not depend on
+this raw MCP registration.
 
 ## Manual fallback
 

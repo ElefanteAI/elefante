@@ -157,13 +157,15 @@ only the two tools.
 - A DSH client with user-question/approval UI for memory writes (DSH Desktop
   and the Web UI provide it). Without an answerer, read-only recall still
   works and remember fails closed without writing.
-- **Legacy raw MCP entries:** after the 0.2.5 authentication boundary, any
-  older DSH-managed `mcp-server-elefante` entry without an `Authorization`
-  header (for example `http://127.0.0.1:8765/mcp/` with only
+- **Legacy raw MCP entries:** after the 0.2.5 authentication boundary, an older
+  DSH-managed `mcp-server-elefante` entry without an `Authorization` header
+  (for example `http://127.0.0.1:8765/mcp/` with only
   `X-Elefante-Client-Tool`) is rejected with `401` and is not used by this
-  plugin. Remove that raw entry from the profile, or configure its
-  `headers.Authorization` with a private credential/token; the focused plugin
-  tools work independently through their authenticated client.
+  plugin. The updated DSH setup installer now writes an authenticated stdio
+  bridge and migrates the exact unchanged legacy block; a user-edited legacy
+  entry is preserved and must be removed or given a private `Authorization`
+  credential manually. The focused plugin tools work independently through
+  their authenticated client.
 
 The bundle has no install dependencies, native modules, or build step.
 

@@ -46,6 +46,23 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Fixed the DSH raw-MCP setup path to match the 0.2.5 authentication boundary.
+  `scripts/setup/configure_deepseek_harness.py` previously wrote an
+  unauthenticated Streamable-HTTP `mcp-server-elefante` block, which would
+  start a fresh `401` loop after install. It now emits a **stdio transport**
+  row launching `<runtime python> -m src.mcp.stdio_bridge` with runtime
+  `PYTHONPATH`, `cwd`, `ELEFANTE_CONFIG_PATH`, `ELEFANTE_DAEMON_URL`, and
+  `ELEFANTE_CLIENT_TOOL=deepseek-harness`; the bridge reads the private daemon
+  bearer token per request, so no credential is stored in the DSH profile.
+  The installer recognizes an exact unchanged legacy HTTP block and migrates it
+  in place (`migrated`), preserving ownership separators for byte-exact
+  uninstall; user-edited legacy blocks are preserved. Tests
+  `tests/test_deepseek_harness_adapter.py` **24/24** including YAML/config
+  contract, legacy migration from populated and template files, exact
+  uninstall, and user-edited preservation. Live temp-home migration launched
+  the generated bridge against the authenticated daemon: initialize succeeded,
+  **18 tools** listed, and an authenticated `elefante-Recall` call succeeded,
+  with no token/Authorization in the profile.
 - Hardened the 0.2.9 warm-start optimization and released DSH plugin
   `0.2.10`: daemon startup warmup now fails closed for project isolation. If
   the project registry is unavailable/invalid, strict mode has no active

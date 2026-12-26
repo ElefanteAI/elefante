@@ -572,10 +572,14 @@ surfaces:
     notes: |
       DeepSeek Harness has no JSON mcpServers file and no `mcp add` command; it
       composes MCP servers from YAML patch rows. The installer appends one marked
-      `insert` row (plugin `@deepseek-ai/dsh-mcp-manager/server`, Streamable HTTP
-      to the local daemon, header X-Elefante-Client-Tool) to the patch file of
-      each existing `desktop` or `web` profile. It never creates a profile or a
-      file, and never edits package.json, cordis.yml or the home-level patch
+      `insert` row (plugin `@deepseek-ai/dsh-mcp-manager/server`, stdio transport
+      launching the shared authenticated `src.mcp.stdio_bridge` with runtime
+      paths and ELEFANTE_CLIENT_TOOL=deepseek-harness) to the patch file of each
+      existing `desktop` or `web` profile. No token is embedded; the bridge reads
+      the local daemon bearer token per request. An exact unchanged legacy
+      unauthenticated Streamable-HTTP block is migrated in place with ownership
+      retained; user-edited blocks are preserved. It never creates a profile or
+      a file, and never edits package.json, cordis.yml or the home-level patch
       file. It refuses CRLF, comment-only, empty, non-list and invalid files and
       anything it cannot validate. Uninstall removes only the unchanged block
       and puts back the `[]` placeholder when nothing else remains. Home is
