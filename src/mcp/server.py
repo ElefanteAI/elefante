@@ -1277,7 +1277,13 @@ class ElefanteMCPServer:
         ensure_baseline: bool = True,
     ) -> AnswerContext:
         """Retrieve and compile one question through the shared answer boundary."""
-        orchestrator = await self._get_orchestrator(ensure_baseline=ensure_baseline)
+        # Keep the historic zero-argument call shape for normal recalls so
+        # existing test doubles and integrations that monkeypatch
+        # _get_orchestrator without parameters remain compatible.
+        if ensure_baseline:
+            orchestrator = await self._get_orchestrator()
+        else:
+            orchestrator = await self._get_orchestrator(ensure_baseline=False)
         filters = (
             SearchFilters(
                 project=project,
