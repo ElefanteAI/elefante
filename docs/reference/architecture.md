@@ -222,6 +222,13 @@ See [`token-intelligence.md`](token-intelligence.md) and
   send the event; Elefante does not silently intercept activity.
 - **Session Distiller:** foreground `--watch` mode processes changed supported
   session files serially and stores nothing unless `--store` is supplied.
+- **Concurrency-safe graph ownership:** the MCP server closes the shared Kuzu
+  graph store only when the last in-flight tool invocation finishes. A single
+  recall completing must never close the store while a peer recall is reading
+  it; sequential calls still release the transaction-scoped lock after each
+  call. Stress evidence: 100 concurrent shared-client recalls failed 82/100
+  and restarted the daemon before the fix; three after-fix runs were 100/100
+  each with a stable daemon PID.
 - **Session Intelligence:** a separate consent-gated SQLite ledger accepts
   typed provider-actual or estimated usage metadata through its CLI or
   `/events/usage`. It supports dated rate cards, outcome records, Signal Cards,

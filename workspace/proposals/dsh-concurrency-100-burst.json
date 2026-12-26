@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-26",
+  "transport": "authenticated Streamable HTTP MCP via DSH plugin ElefanteMcpClient (one shared autoClient)",
+  "workspace": "/Users/m4pro/Documents/deepseek-harness/default-workspace",
+  "query": "How should Elefante treat workspace scope and stored memory authority?",
+  "fix": "ElefanteMCPServer tracks active tool invocations; close_graph_store() runs only when the last in-flight invocation finishes, preserving transaction-scoped Kuzu lock release without racing peers.",
+  "before_fix": {
+    "n": 100,
+    "success": 18,
+    "failures": 82,
+    "error": "Elefante daemon unavailable ... (fetch failed)",
+    "daemon_pid_before": 8164,
+    "daemon_pid_after": 8393,
+    "health_after_launchd_restart": "ok",
+    "log_evidence": "GraphStore is closing / failed_to_initialize_kuzu / many kuzu_connection_closed at 2026-12-26T04:49:17Z; daemon relaunched 04:49:18Z"
+  },
+  "after_fix": {
+    "runs": [
+      {
+        "n": 100,
+        "wall_ms": 3371.2,
+        "success": 100,
+        "p50_ms": 2103.5,
+        "p95_ms": 3317.1,
+        "max_ms": 3349.1,
+        "errors": []
+      },
+      {
+        "n": 100,
+        "wall_ms": 3362.4,
+        "success": 100,
+        "p50_ms": 2061,
+        "p95_ms": 3337.7,
+        "max_ms": 3338.7,
+        "errors": []
+      },
+      {
+        "n": 100,
+        "wall_ms": 3388.4,
+        "success": 100,
+        "p50_ms": 2336,
+        "p95_ms": 3363.8,
+        "max_ms": 3365.3,
+        "errors": []
+      }
+    ],
+    "success": "300/300 across three runs",
+    "daemon_pid": "8566 unchanged through all runs",
+    "health": "ok after each run; graph-close errors absent after restart"
+  },
+  "limitations": [
+    "Load probe exercises the shared plugin MCP client and live daemon, not 100 simultaneous LLM agents.",
+    "100 concurrent recalls are a stress case; p95 3.32-3.36 s leaves ~0.64 s below the plugin's 4 s auto-recall deadline.",
+    "Daemon was restarted once after deploying the fix; PID stability is evidence of no crash during these runs.",
+    "The invocation counter covers MCP tool calls; mixed concurrent Elefante Home control graph operations were not load-tested here."
+  ]
+}

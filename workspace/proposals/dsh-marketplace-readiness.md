@@ -808,3 +808,34 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   now points at the `0.2.5` tarball; local `check-submission` passes. The
   live site still serves 0.2.2 until upstream merges/rebuilds; npm publication
   and independent value proof remain external blockers.
+
+### Round 19 — 100-way concurrent recall crash fixed (backend)
+
+- **Discovered a real crash by stress-probing the 100-agent fan-out.** With one
+  shared plugin MCP client issuing 100 concurrent authenticated recalls, the
+  daemon closed its shared Kuzu graph store from each call’s `finally` block
+  while peer calls were still using it. Controlled before-fix observation:
+  **18/100 succeeded**, 82 failed with `fetch failed`; daemon PID changed
+  `8164 → 8393` (launchd restart); logs showed `GraphStore is closing`,
+  `failed_to_initialize_kuzu`, and repeated `kuzu_connection_closed` around
+  `2026-12-26T04:49:17Z`. Earlier 10/25-call batches passed, so ordinary small
+  fan-out did not reveal it.
+- **Fix:** `ElefanteMCPServer` now tracks active tool invocations and calls
+  `close_graph_store()` only when the last in-flight invocation completes;
+  sequential calls still release the transaction-scoped Kuzu lock immediately
+  after each call. New tests `tests/test_mcp_concurrency.py` **2/2** prove
+  concurrent calls close once after all finish and sequential calls close
+  after each.
+- **After-fix live evidence:** **three 100-call runs, 300/300 successful**,
+  zero errors; wall ~3.36–3.39 s; p50 2.06–2.34 s; p95 3.32–3.36 s; max
+  ≤3.37 s; daemon PID **8566 unchanged** across all runs and health `ok`;
+  graph-close errors absent after restart. A fresh post-burst auto-recall
+  still produced the native receipt `Recalled 2 local memories · evidence
+  only` (969 chars, 2 evidence entries, 0 tools).
+- **Limits:** stress probe exercises the shared MCP client and live daemon,
+  not 100 reasoning agents. At 100 concurrent recalls, p95 leaves ~0.64 s
+  under the plugin’s 4,000 ms deadline; healthy ordinary fan-out is far
+  faster. Backend MCP regression suite remains **92 passed, 2 deselected, 7
+  failed** with all 7 matching the pre-change baseline. No plugin version bump
+  is needed; the fix is deployed in the live daemon and repository.
+- **Artifact:** `workspace/proposals/dsh-concurrency-100-burst.json`.
