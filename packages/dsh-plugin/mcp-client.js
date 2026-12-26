@@ -5,8 +5,16 @@
  * synchronous tool call and keeps the plugin independent of Harness packages.
  */
 
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 const DEFAULT_TIMEOUT_MS = 75_000
 const PROTOCOL_VERSION = '2025-06-18'
+
+function defaultDaemonTokenFile() {
+  return join(homedir(), '.elefante', 'daemon.token')
+}
 
 function abortReason(signal) {
   return signal?.reason instanceof Error
@@ -42,6 +50,8 @@ export class ElefanteMcpClient {
     url = 'http://127.0.0.1:8765/mcp/',
     timeoutMs = DEFAULT_TIMEOUT_MS,
     fetchImpl = fetch,
+    token = '',
+    tokenFile,
   } = {}) {
     if (typeof url !== 'string' || !url.trim()) {
       throw new Error('Elefante daemon URL must be a non-empty string')
@@ -49,9 +59,28 @@ export class ElefanteMcpClient {
     this.url = url
     this.timeoutMs = timeoutMs
     this.fetchImpl = fetchImpl
+    this.token = typeof token === 'string' ? token.trim() : ''
+    // null explicitly disables token-file lookup (useful for isolated tests).
+    this.tokenFile = tokenFile === undefined ? defaultDaemonTokenFile() : tokenFile
     this.sessionId = null
     this.connecting = null
     this.nextId = 1
+  }
+
+  _authorization() {
+    if (this.token) return this.token
+    const environmentToken = (process.env.ELEFANTE_DAEMON_TOKEN ?? '').trim()
+    if (environmentToken) return environmentToken
+    if (!this.tokenFile) return ''
+    try {
+      return readFileSync(this.tokenFile, 'utf8').trim()
+    } catch (error) {
+      if (error?.code === 'ENOENT') return ''
+      throw new Error(
+        `Elefante daemon token file could not be read at ${this.tokenFile}.`,
+        { cause: error },
+      )
+    }
   }
 
   async _post(message, { sessionId, signal } = {}) {
@@ -63,6 +92,8 @@ export class ElefanteMcpClient {
       accept: 'application/json, text/event-stream',
       'x-elefante-client-tool': 'deepseek-harness',
     }
+    const authorization = this._authorization()
+    if (authorization) headers.authorization = `Bearer ${authorization}`
     if (sessionId) headers['mcp-session-id'] = sessionId
 
     let response
@@ -97,7 +128,9 @@ export class ElefanteMcpClient {
 
     if (!response.ok) {
       const failure = new Error(
-        `Elefante daemon rejected the request (HTTP ${response.status})`,
+        response.status === 401
+          ? 'Elefante daemon rejected the request (HTTP 401). The plugin must read the same local bearer token as the daemon (~/.elefante/daemon.token, or the configured daemonTokenFile).'
+          : `Elefante daemon rejected the request (HTTP ${response.status})`,
       )
       failure.httpStatus = response.status
       failure.responseBody = text.slice(0, 500)
@@ -202,10 +235,12 @@ export class ElefanteMcpClient {
           continue
         }
         if (error?.httpStatus !== undefined) {
-          throw new Error(
+          const wrapped = new Error(
             `Elefante daemon rejected ${name} (HTTP ${error.httpStatus})`,
             { cause: error },
           )
+          wrapped.httpStatus = error.httpStatus
+          throw wrapped
         }
         throw error
       }

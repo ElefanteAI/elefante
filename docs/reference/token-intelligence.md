@@ -85,7 +85,8 @@ systems.
 The current release includes a separate, consent-gated, metadata-only SQLite
 ledger, introduced in v2.13.0 and operated by
 `scripts/pipeline/session_intelligence.py` or the loopback `/events/usage`
-endpoint. It can retain provider-actual or estimated usage provenance, bounded
+endpoint (which, like `/mcp`, requires the daemon bearer token from
+`~/.elefante/daemon.token` or `ELEFANTE_DAEMON_TOKEN`). It can retain provider-actual or estimated usage provenance, bounded
 outcome records, dated rate cards, Signal Cards, and aggregate training
 hypotheses. It rejects prompts, transcripts, responses, hidden reasoning, and
 credentials.
@@ -115,8 +116,8 @@ fingerprint is added to the usage event. Capture does not depend on an IDE or a
 project. A transport session is not necessarily a chat. HTTP header/client
 metadata and the existing stdio host identity supply provenance; unknown hosts
 remain unknown. This source does **not** automatically collect provider/model
-usage. Actual usage still needs a verified adapter sending metadata to
-`/events/usage`; current-host actual coverage is unverified.
+usage. Actual usage still needs a verified adapter sending metadata with the
+daemon's bearer token to `/events/usage`; current-host actual coverage is unverified.
 
 The writer queues at most 64 pending events per process, serializes persistence
 off the MCP response path, rechecks consent on each write, and drains for at most

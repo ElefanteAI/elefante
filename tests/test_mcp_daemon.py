@@ -1941,12 +1941,13 @@ def test_daemon_rejects_non_loopback_bind(monkeypatch):
         daemon.main()
 
 
-def test_daemon_main_owns_the_direct_home_service(monkeypatch):
+def test_daemon_main_owns_the_direct_home_service(monkeypatch, tmp_path):
     from src.dashboard import server as dashboard_server
     from src.mcp import daemon
 
     calls: dict[str, object] = {}
     monkeypatch.delenv("ELEFANTE_DAEMON_HOST", raising=False)
+    monkeypatch.setenv("ELEFANTE_DAEMON_TOKEN_FILE", str(tmp_path / "daemon.token"))
     monkeypatch.setattr(
         dashboard_server,
         "serve_dashboard_in_thread",

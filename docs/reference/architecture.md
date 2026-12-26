@@ -23,8 +23,18 @@ MCP-capable host
   is required: the customer connects the detected hosts they choose, and
   readiness needs one verified connection. Every connected host is a
   compatible or preview adapter, never vendor-certified.
-- The daemon is loopback-only. Remote binding is rejected by default.
+- The daemon is loopback-only and the transport is authenticated even on
+  loopback. `src/mcp/daemon_auth.py` creates/loads one random bearer token at
+  `~/.elefante/daemon.token` (mode `0600`, `ELEFANTE_DAEMON_TOKEN_FILE`
+  override; the token is never logged). `/mcp` and `/events/*` require
+  `Authorization: Bearer <token>`, reject any browser `Origin` header and
+  non-loopback `Host` names. `/health` stays open for liveness probes;
+  `/control` keeps its own short-lived Home grants. Remote binding is rejected
+  by default; `ELEFANTE_DAEMON_AUTH=off` is only an explicit local-development
+  opt-out.
 - The stdio bridge forwards MCP JSON-RPC and does not open databases.
+- The stdio bridge reads the same private token file automatically and injects
+  the bearer header; it never writes the token to logs, stdout, or errors.
 - A long-lived bridge survives daemon
   replacement: only an HTTP 404 for its prior MCP session triggers one fresh
   initialization, one initialized-notification replay, and one retry of the
@@ -205,7 +215,8 @@ See [`token-intelligence.md`](token-intelligence.md) and
   not identify one. New customer repair flows use
   `elefante-Memory(action="correct", correction="resolve")`; the direct Resolve
   verb remains a compatibility path.
-- **Host event ingress:** `/events/surface` accepts bounded, privacy-scrubbed
+- **Host event ingress:** `/events/surface` requires the daemon bearer token,
+  accepts bounded, privacy-scrubbed
   file, terminal-error, and conversation envelopes, runs the same read-only
   governed selector, and does not persist the event body. Hosts must opt in and
   send the event; Elefante does not silently intercept activity.

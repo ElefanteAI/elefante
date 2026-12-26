@@ -46,6 +46,22 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Released backend auth hardening and DSH plugin `0.2.5`, closing the
+  red-team’s top critical transport finding. The daemon now creates/loads a
+  per-install random MCP bearer token at `~/.elefante/daemon.token` (mode
+  `0600`, `ELEFANTE_DAEMON_TOKEN_FILE` override; never logged), requires it on
+  `/mcp` **and** `/events/*`, rejects any browser `Origin` header and
+  non-loopback `Host` names, and leaves `/health` open plus `/control` on its
+  existing short-lived Home grants. `/mcp` and event requests without a valid
+  token get `401` with `WWW-Authenticate: Bearer`; cross-origin requests get
+  `403`. `ELEFANTE_DAEMON_AUTH=off` is an explicit local-development opt-out.
+  The stdio bridge reads the shared token and gives an actionable error on
+  `401`; the DSH plugin reads the token per request (rotation-safe), sends it
+  only to the configured daemon, and shows the distinct native receipt
+  “Memory skipped · daemon authentication failed” instead of calling an auth
+  failure an outage. New tests: 7 daemon-auth tests, plugin 17/17. This does
+  **not** close the separate critical findings for user-role prompt injection
+  or daemon-enforced write approval; those remain documented.
 - Released the DSH plugin `0.2.4` with **visible, native recall receipts**.
   After 100 independent red-team reviews (88 structured reports, 176 findings;
   receipt visibility was the dominant highest-leverage recommendation),

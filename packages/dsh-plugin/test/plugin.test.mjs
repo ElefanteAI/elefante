@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { apply, RAW_ELEFANTE_TOOL_NAMES } from '../index.js'
 import { ElefanteMcpClient } from '../mcp-client.js'
@@ -558,6 +561,52 @@ test('auto-recall never blocks the user step when Elefante is unavailable', asyn
   harness.cleanup()
 })
 
+test('auto-recall reports a rejected local bearer token distinctly from outage', async () => {
+  const agent = fakeAgent('auto-auth')
+  const warnings = []
+  const harness = fakeContext([agent])
+  harness.ctx.logger.warn = (message) => warnings.push(message)
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-auto-auth' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    response.writeHead(401, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ error: 'The Elefante daemon requires its local bearer token.' }))
+  }, async (url) => {
+    apply(harness.ctx, { daemonUrl: url, autoRecallTimeoutMs: 500, daemonTokenFile: null })
+    const preStep = harness.handlers.get('agent/pre-step')
+    const decision = {
+      kind: 'enter',
+      messages: [{
+        id: 'user-auth',
+        role: 'user',
+        content: [{ type: 'text', text: 'What did we decide about memory writes?' }],
+        source: { kind: 'user' },
+      }],
+    }
+    const output = await preStep(
+      { agent, signal: AbortSignal.timeout(5000) },
+      async () => decision,
+    )
+    assert.equal(output.messages.length, 2)
+    assert.equal(output.messages[1].source.summary, 'Memory skipped · daemon authentication failed')
+    assert.match(output.messages[1].content[0].text, /rejected the plugin's bearer token/)
+    assert.match(output.messages[1].content[0].text, /daemonTokenFile/)
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /HTTP 401/)
+    harness.cleanup()
+  })
+})
+
 test('auto-recall gives one visible setup notice for a blocked workspace and resets after recovery', async () => {
   const agent = fakeAgent('auto-blocked')
   const harness = fakeContext([agent])
@@ -742,4 +791,52 @@ test('client reconnects once after a stale MCP session', async () => {
     assert.equal(initializes, 2)
     assert.equal(calls, 2)
   })
+})
+
+test('client sends the shared local bearer token and rereads it after rotation', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'elefante-mcp-token-'))
+  const tokenFile = join(directory, 'daemon.token')
+  const firstToken = 'first-local-token-' + 'a'.repeat(32)
+  const secondToken = 'second-local-token-' + 'b'.repeat(32)
+  writeFileSync(tokenFile, `${firstToken}\n`, { mode: 0o600 })
+  try {
+    await withMockElefante(async (_request, response, message) => {
+      if (message.method === 'initialize') {
+        sendJson(
+          response,
+          { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+          { 'mcp-session-id': 'session-auth' },
+        )
+        return
+      }
+      if (message.method === 'notifications/initialized') {
+        response.writeHead(202).end()
+        return
+      }
+      sendJson(response, {
+        jsonrpc: '2.0',
+        id: message.id,
+        result: { content: [{ type: 'text', text: JSON.stringify({ ok: true }) }] },
+      })
+    }, async (url, requests) => {
+      const client = new ElefanteMcpClient({ url, tokenFile })
+      assert.deepEqual(await client.callTool('demo'), { ok: true })
+      assert.equal(requests[0].headers.authorization, `Bearer ${firstToken}`)
+      assert.equal(requests.at(-1).headers.authorization, `Bearer ${firstToken}`)
+
+      writeFileSync(tokenFile, `${secondToken}\n`, { mode: 0o600 })
+      assert.deepEqual(await client.callTool('demo'), { ok: true })
+      assert.equal(requests.at(-1).headers.authorization, `Bearer ${secondToken}`)
+
+      const explicit = new ElefanteMcpClient({ url, tokenFile, token: 'explicit-token-' + 'c'.repeat(32) })
+      assert.deepEqual(await explicit.callTool('demo'), { ok: true })
+      assert.equal(requests.at(-1).headers.authorization, `Bearer ${'explicit-token-' + 'c'.repeat(32)}`)
+
+      const absent = new ElefanteMcpClient({ url, tokenFile: join(directory, 'missing.token') })
+      assert.deepEqual(await absent.callTool('demo'), { ok: true })
+      assert.equal(requests.at(-1).headers.authorization, undefined)
+    })
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })
