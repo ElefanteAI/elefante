@@ -449,6 +449,67 @@ test('auto-recall skips non-user context steps and can be disabled', async () =>
   })
 })
 
+test('auto-recall default deadline covers a slow cold recall after idle', async () => {
+  const agent = fakeAgent('auto-cold')
+  const harness = fakeContext([agent])
+  await withMockElefante(async (_request, response, message) => {
+    if (message.method === 'initialize') {
+      sendJson(
+        response,
+        { jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+        { 'mcp-session-id': 'session-auto-cold' },
+      )
+      return
+    }
+    if (message.method === 'notifications/initialized') {
+      response.writeHead(202).end()
+      return
+    }
+    // Exceed the old 1,800 ms default; this is within measured cold latency.
+    await new Promise((resolve) => setTimeout(resolve, 1900))
+    sendJson(response, {
+      jsonrpc: '2.0',
+      id: message.id,
+      result: {
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            success: true,
+            status: 'supplied',
+            context: 'Cold recall supplied after idle.',
+            supplied_count: 1,
+          }),
+        }],
+      },
+    })
+  }, async (url) => {
+    apply(harness.ctx, { daemonUrl: url })
+    const preStep = harness.handlers.get('agent/pre-step')
+    const decision = {
+      kind: 'enter',
+      messages: [{
+        id: 'user-cold',
+        role: 'user',
+        content: [{ type: 'text', text: 'What should I remember after idle?' }],
+        source: { kind: 'user' },
+      }],
+    }
+    const started = Date.now()
+    const output = await preStep(
+      { agent, signal: AbortSignal.timeout(10000) },
+      async () => decision,
+    )
+    const elapsed = Date.now() - started
+    assert.ok(elapsed >= 1800, `slow mock returned too early: ${elapsed}ms`)
+    assert.ok(elapsed < 3500, `default deadline did not cover cold recall: ${elapsed}ms`)
+    assert.equal(output.messages.length, 2)
+    assert.equal(output.messages[1].source.form, 'recall')
+    assert.match(output.messages[1].content[0].text, /Cold recall supplied after idle/)
+    assert.doesNotMatch(output.messages[1].content[0].text, /timed out|notice/)
+    harness.cleanup()
+  })
+})
+
 test('auto-recall never blocks the user step when Elefante is unavailable', async () => {
   const agent = fakeAgent('auto-offline')
   const warnings = []

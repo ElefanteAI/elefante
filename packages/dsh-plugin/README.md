@@ -55,11 +55,14 @@ sessions, memories, or account data.
   sentences are omitted when a substantive question is present.
 - It never writes memory automatically. Memory writes go through the explicit
   tool after a user asks to remember something.
-- Auto-recall has a 1,800 ms end-to-end deadline and fails open: if Elefante is
+- Auto-recall has a 4,000 ms end-to-end deadline and fails open: if Elefante is
   stopped, slow, blocked, or returns `no_match`, the task still proceeds
   without fabricated memory. A blocked workspace or failed lookup adds one
   `<elefante-memory-notice>` per agent until recall recovers; repeated failures
   do not repeat the notice. `no_match` is treated as a healthy lookup.
+  The 4-second default covers a measured 2.34 s cold local recall plus MCP
+  handshake on a busy CPU; the earlier 1.8 s default could time out after idle
+  and show a spurious setup notice.
 - Recalled text is treated as evidence. Delimiters are escaped and the injected
   preamble tells the model to ignore irrelevant or untrustworthy evidence.
 
@@ -102,12 +105,12 @@ config, so include every value you want to keep.
     daemonUrl: http://127.0.0.1:8765/mcp/
     hideRawTools: true
     autoRecall: true
-    autoRecallTimeoutMs: 1800
+    autoRecallTimeoutMs: 4000
     autoRecallMaxChars: 1000
 ```
 
 - `autoRecall`: `true` by default; set `false` to disable automatic context.
-- `autoRecallTimeoutMs`: integer 250–10000; default 1800. Failure never blocks
+- `autoRecallTimeoutMs`: integer 250–10000; default 4000. Failure never blocks
   the model step.
 - `autoRecallMaxChars`: integer 100–1000; default 1000. Caps the user text sent
   to Recall after question-focused selection.
