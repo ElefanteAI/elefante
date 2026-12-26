@@ -5,7 +5,7 @@ export const name = 'elefante-dsh-memory'
 export const inject = ['tools', 'agents', 'workingDirectory']
 
 const DEFAULT_DAEMON_URL = 'http://127.0.0.1:8765/mcp/'
-const DEFAULT_AUTO_RECALL_TIMEOUT_MS = 1_800
+const DEFAULT_AUTO_RECALL_TIMEOUT_MS = 4_000
 const DEFAULT_AUTO_RECALL_MAX_CHARS = 1_000
 const AUTO_RECALL_SOURCE_KINDS = new Set(['user', 'agent-message', 'team-message'])
 const RELAY_PREFIX = /^(?:Agent \S+ sent a message:|Team message\b.*\bfrom .+:)\s*$/

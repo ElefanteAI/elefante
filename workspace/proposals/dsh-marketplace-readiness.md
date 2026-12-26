@@ -600,3 +600,66 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
 - **Immutable release unchanged:** public `dsh-plugin-v0.2.2` tarball remains
   the 19 KB artifact already pinned by the merged listing; no version bump or
   listing change needed. npm is still unpublished because auth is absent.
+- **Listing packaging fix merged:** PR #73 merged at
+  `1ef55b7ccd311a08f11f43ac5248a0cfdc423469`; public `main` manifest now lists
+  `assets/screenshots/*.png` and `screenshots.json` in `files`. CI Python and
+  dashboard passed; only tracked external Pillow audit fails (#66).
+
+### Round 15 live storefront verification
+
+- **Catalog site finally deployed.** The stalled build completed successfully
+  at `2026-12-26T00:07:01Z`. Both live detail pages now return HTTP 200:
+  - `https://awesome-dsh-plugin.com/p/ElefanteAI/elefante--packages-dsh-plugin/`
+    — 28,726 bytes, title “ElefanteAI/elefante#dsh-plugin — dsh plugin · Memory”.
+  - `https://dshmarket.com/p/ElefanteAI/elefante--packages-dsh-plugin/` — 200.
+  Both show the merged `0.2.2` tarball URL and updated description; the tarball
+  and declaration are publicly reachable.
+- **Screenshots not on that deployed page yet.** That build checked out upstream
+  `6d28dac5` at 22:53 UTC, before Elefante's screenshot commit reached `main`.
+  The build log reports 4,219 entries declaring their own screenshots, but this
+  entry was not among them at that snapshot. `data/screenshots-declared.json`
+  is build-generated/cached, not committed upstream. A subsequent site rebuild
+  is needed to pick up `screenshots.json`; no further registry PR is required.
+- **npm catalog still stale; Discover still omits Elefante.** The successful
+  workflow **skipped** both `publish the catalog to npm` and
+  `publish the update notes to npm` steps. `dsh-plugin-catalog` remains
+  `2026.1225.40680` (modified 07:22 UTC), and the jsDelivr `index.json`
+  (9,140 entries) still has zero Elefante matches. Therefore one-click
+  Discover/dsh-market index installation is **not yet available**, even though
+  the website detail pages and upstream READMEs now list the plugin.
+- **npm auth remains absent locally (`ENEEDAUTH`).** Publishing the package or
+  triggering the catalog npm publish needs credentials/maintainer-side release
+  action outside this environment.
+
+### Round 16: publication handoff and concrete external blocker
+
+- **Staged an npm-ready artifact** at
+  `/Users/m4pro/Documents/deepseek-harness/default-workspace/artifacts/elefante-dsh-memory-0.2.2.tgz`
+  (917 KB, 12 files, SHA-256
+  `6d847fbf2c53cfbf106a70ffb8361bc96dcd68ba38beeeb63a9d1d1f2c514514`),
+  including both screenshots, `screenshots.json`, README, manifest and code.
+  `npm publish --dry-run` succeeds and lists all 12 entries.
+- **Why it is not published:** `npm whoami` returns `ENEEDAUTH`; neither
+  `NPM_TOKEN` nor `NODE_AUTH_TOKEN` is present. Creating an npm account,
+  credential, or token is a user action; no package owner/trusted-publisher
+  configuration exists for this repository in the current environment.
+- **Upstream publication mechanics inspected (read-only):**
+  `.github/workflows/build-site.yml` gates both `publish the catalog to npm`
+  and `publish the update notes to npm` on `schedule` or `workflow_dispatch`
+  only (not push). Next scheduled run is `23 2 * * *` (02:23 UTC, ~2 h after
+  this check). Even after that catalog refresh, the Discover/index feed is
+  documented to include npm-published plugins with a known version; Elefante
+  is GitHub-release-only, so it remains a command-install entry until
+  `elefante-dsh-memory` is published to npm.
+- **Storefront:** website detail pages remain HTTP 200. The just-completed
+  Pages build predates the screenshot merge; a subsequent push/scheduled build
+  is required to render the two declared images. No listing change is needed.
+- **Concrete blocker:** further marketplace distribution and independent-user
+  value validation require actions unavailable here:
+  1. npm authentication/publication of the staged `0.2.2` tarball (or a new
+     `0.2.3`), followed by catalog npm publication/index refresh.
+  2. A fresh upstream Pages build so the declared screenshots render.
+  3. Independent external users/adoption to establish task-level or
+     productivity value; our clean synthetic task trials did not show reliable
+     outcome lift (applicability 2/2 vs 1/2, metric and safe-save both 2/2 vs
+     2/2), while controlled answer-reuse evidence remains.

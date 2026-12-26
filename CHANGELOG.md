@@ -46,6 +46,15 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Updated the DSH plugin to `0.2.3`: raised the default automatic-recall
+  end-to-end deadline from 1,800 ms to **4,000 ms**. After idle, a measured
+  cold local recall could take about 1.4–2.34 s plus MCP handshake, so the old
+  default repeatedly produced spurious “daemon could not be reached / timed
+  out” notices even while the daemon was healthy. The fix covers that cold
+  path; recalled evidence then injects normally. The lookup remains read-only
+  and fail-open, with a one-time notice on genuine failure and full 250–10,000
+  ms config override. Bundle tests: 15/15 including a slow-cold-recall
+  regression above the old deadline.
 - Natural paraphrases of saved lessons no longer lose a relevant answer to an
   overly strict saved-cue focus veto or role-boosted generic guidance. A
   direct-answer candidate with dense independent evidence can survive a
