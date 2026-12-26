@@ -254,3 +254,38 @@ Clean session ids: memory-on `e241987c-c223-4f04-8a4e-43bec8136036`,
 `73c2e5ac-a09e-44ef-a6ad-4662c11665e8`. Daemon restored afterward: `ok`,
 PID 67611, 20 memories intact. Temporary task fixtures and evaluator file were
 removed.
+
+## Round 13 clean metrics task — null result (all four arms passed)
+
+A second clean task tested the stored intelligence-metric preference:
+*accepted task quality and mistakes/repeated explanations prevented per total
+token, not memory count, retrieval count, or injected context.* Fresh agents
+were asked “How should this service measure whether its memory is intelligent?”
+and implemented `intelligence_report(stats)` in isolated copies. The visible
+tests checked only report shape; hidden checks (authored only after all four
+agents finished) tested outcome sensitivity, per-token efficiency, and
+invariance to storage/retrieval/context activity.
+
+| Arm | Runs | First-step auto-recall | Tool calls | Visible + self-added tests | Hidden metric tests |
+|---|---:|---|---:|---:|---:|
+| Memory-on (daemon running) | 2 | 2/2 `<elefante-memory>` (970 chars; metric lesson Evidence 1) | 16, 11 | 9/9, 13/13 | 4/4, 4/4 |
+| Memory-off (daemon stopped) | 2 | 0/2 recalls; 2/2 474-char setup notices | 14, 37 | 16/16, 14/14 | 4/4, 4/4 |
+
+All four independently chose the same core formula:
+`1000 × (accepted_tasks + mistakes_prevented + repeated_explanations_prevented)
+/ total_tokens`, and all explicitly excluded the activity/vanity counters. They
+also wrote their own behavioral tests. The metric lesson was injected on both
+memory-on runs, but the memory-off agents reached the same design from the
+prompt, field names, and general priors.
+
+**Conclusion:** clean **null result** — no task-quality difference from memory
+on this preference task (2/2 vs 2/2 complete hidden passes). Together with the
+clean applicability replication (2/2 vs 1/2), the evidence does **not** show a
+reliable or general task-outcome lift. The strongest surviving evidence remains
+controlled answer reuse in the six-judgment and 27-paraphrase checks; task-level
+value and productivity claims remain unproven. Session ids: memory-on
+`5bb1e7be-05cb-4921-bca2-55f31fd6de9b`,
+`4c57c350-e090-469a-b52f-dc00209b7a65`; memory-off
+`085f4a50-a9ea-40e9-97ee-1d89a17fc109`,
+`14c2d340-d5d4-419a-a284-35b672608390`. Daemon restored afterward: `ok`,
+PID 68796, 20 memories intact; temporary fixtures and evaluator removed.

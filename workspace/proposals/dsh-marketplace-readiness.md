@@ -532,3 +532,28 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
   stuck in progress since 22:53 UTC (live `/p/...` 404), and the npm catalog
   package remains the earlier `2026.1225.40680` build (07:22 UTC), so index
   discovery is still absent. npm auth remains `ENEEDAUTH`.
+
+### Round 13: clean metric-preference task was a null result
+
+- **Clean design:** fresh isolated copies with no evaluator/hidden-test files on
+  disk during any run; the four hidden metric checks were authored after all
+  four agents finished. Prompt: “How should this service measure whether its
+  memory is intelligent?” Visible starter tests checked only report shape.
+- **All four agents passed every check.** Memory-on got the metric lesson
+  automatically on 2/2 runs (970 chars, Evidence 1); memory-off got only setup
+  notices on 2/2 runs. Both arms independently chose
+  `1000 × (accepted_tasks + mistakes_prevented + repeated_explanations_prevented)
+  / total_tokens`, excluded memory/retrieval/context activity, and passed
+  **4/4 hidden tests each** plus all visible and self-added tests. Tool calls:
+  16/11 memory-on, 14/37 memory-off.
+- **Meaning:** clean null result for task-quality lift on a saved metric
+  preference; model priors were already aligned. Combined with the clean
+  applicability replication (2/2 vs 1/2), task-level evidence is mixed/absent.
+  Only controlled answer-reuse evidence remains; do not claim productivity or
+  general task-value improvement.
+- **State:** daemon restored after off arm (`ok`, PID 68796, 20 memories
+  intact); temporary task fixtures and evaluator removed. Selector remains
+  public/deployed `114797bb…`.
+- **External blockers unchanged:** catalog site workflow has been stuck
+  “in progress” since 22:53 UTC (now >1 hour) with live detail page 404; npm
+  catalog package remains stale at `2026.1225.40680`, and npm auth is absent.
