@@ -518,7 +518,16 @@ export function apply(ctx, config = {}) {
           { question: question.slice(0, autoRecallMaxChars), workspace },
           { signal: autoSignal },
         )
-        if (result) autoRecallWarmUntil = Date.now() + RECALL_WARM_WINDOW_MS
+        if (
+          result?.success === true
+          || result?.status === 'supplied'
+          || result?.status === 'no_match'
+        ) {
+          // Only a lookup that actually reached retrieval marks the stack
+          // warm. A blocked setup response must not remove cold grace from the
+          // first recall after the user registers the workspace.
+          autoRecallWarmUntil = Date.now() + RECALL_WARM_WINDOW_MS
+        }
         if (result?.success === true && result.status === 'no_match') {
           lastAutoRecallWarning = ''
           if (!showNoMatchReceipt || autoRecallNotices.get(payload.agent) === 'no_match') {

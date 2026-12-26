@@ -1090,3 +1090,25 @@ see Round 12 correction below. Treat this as an exploratory pilot only.
 - **Residual unchanged:** semantic prompt injection, daemon-level approval and
   shell containment, independent value/ROI, launch screenshots/recording,
   upstream merge/rebuild, npm publication. No “best ever” claim.
+
+### Round 25 — warmup isolation fail-closed and cold-grace boundary (0.2.10)
+
+- **Isolation audit of the new 0.2.9 warmup found a real flaw:** if
+  `_get_project_registry()` raised (missing/invalid registry, or strict-intent
+  marker present with missing registry), the startup warmup fell back to the
+  unscoped path. It discarded output, but still searched memory across all
+  scopes despite strict intent. Strict mode with no active project and
+  compatibility mode with inactive-only projects had the same unscoped path.
+- **Fix:** `warm_retrieval_stack()` now fails closed: registry errors log
+  `elefante_daemon_warmup_skipped` (`registry_unavailable`) and return;
+  strict/inactive-only cases skip (`no_active_project`); only active-first
+  project scoped warmup, or the compatibility path with **zero registered
+  projects**, is eligible. Tests `tests/test_daemon_warmup.py` **6/6**.
+- **Plugin cold-grace boundary:** only `success: true` / `supplied` /
+  `no_match` mark the five-minute warm window; a `blocked` workspace response
+  no longer consumes cold grace. A prompt that fails because the workspace is
+  unregistered, followed immediately by registration and retry, still gets the
+  cold budget for the first real lookup. New plugin test covers blocked →
+  no-match delayed beyond warm deadline; plugin tests **24/24**.
+- **Docs:** README/architecture explain fail-closed startup warmup and the
+  blocked-response cold-grace rule; `CHANGELOG` records both.

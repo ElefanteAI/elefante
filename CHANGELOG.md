@@ -46,6 +46,17 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Hardened the 0.2.9 warm-start optimization and released DSH plugin
+  `0.2.10`: daemon startup warmup now fails closed for project isolation. If
+  the project registry is unavailable/invalid, strict mode has no active
+  project, or compatibility mode has only inactive projects, warmup is skipped
+  rather than issuing an unscoped Recall (which could have read across projects
+  or ignored strict-intent state). Active-project warmup remains one discarded
+  project-scoped read-only call. The plugin also no longer marks retrieval
+  warm on a `blocked` setup response, so a workspace registration immediately
+  after a blocked prompt still gets the first-recall cold grace instead of
+  the 4,000 ms warm deadline. Tests: plugin **24/24**, daemon warmup **6/6**,
+  auth **7/7**, concurrency **2/2**.
 - Released DSH plugin `0.2.9` and daemon startup warmup for **post-idle cold
   recall timeouts**. After 10 hours idle the user still saw a false
   “daemon timed out after 4000 ms” notice while `/health` and the token were
