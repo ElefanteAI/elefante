@@ -33,7 +33,7 @@ extensions are identified separately where applicable.
 | ----------------- | ---------- | ---------------------------------------------- | -------------- |
 | `concepts`        | `string[]` | 3-5 key terms used by concept-overlap retrieval | Yes            |
 | `surfaces_when`   | `string[]` | Literal hints for explicitly triggered delivery; not a current ranking signal | Yes |
-| `recall_cues`     | `string[]` | Up to five customer-supplied likely future questions used by exact project-scoped Recall | Verified customer writes only |
+| `recall_cues`     | `string[]` | Up to five customer-supplied likely future questions used by exact Recall and bounded paraphrase matching (strict-scoped by default; meaning mode can use them across projects) | Verified customer writes only |
 | `authority_score` | `float`    | Stored compatibility/dashboard field; the current retriever derives authority from vitality and access count | Yes |
 
 - `score`: integer `0–100`; defaults to 100 and is system-managed
@@ -41,11 +41,14 @@ extensions are identified separately where applicable.
 - `tags`, `keywords`, `entities`
 
 Recall cues are canonicalized, bounded to 1,000 characters each, deduplicated,
-and never treated as a broad trigger or similarity override. A cue matches only
-the complete normalized question, and only when both project and workspace are
-resolved through the strict registry. The candidate must still pass lifecycle,
-scope, reliability, current-source, conflict, and privacy gates. Home Remember
-creates the first cue; verified Edit, Replace, and Restore maintain the cue on
+and never treated as a broad trigger or similarity override. In strict mode a
+cue matches only the complete normalized question, and both project and
+workspace must be resolved through the strict registry. In meaning mode
+(explicitly requested by the DSH plugin) exact cues and bounded, high-confidence
+paraphrases can come from another project; local cues rank first, and
+cross-project evidence is marked `scope=cross-project`. Candidates must still
+pass lifecycle, scope, reliability, current-source, conflict, and privacy gates.
+Home Remember creates the first cue; verified Edit, Replace, and Restore maintain the cue on
 the resulting current record.
 
 `compute_authority_score()` returns `1.0` for specification/directive types.

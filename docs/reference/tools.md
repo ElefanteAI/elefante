@@ -58,7 +58,7 @@ the verified `elefante-Recover` surface documented below. Memory operations use 
   `read_only`. Internal protocol, directive, entrypoint, and `TOKEN_STATS`
   wrappers are not sent to the answering model; Elefante still records its
   token accounting locally. Recall does not echo the current question in its
-  response. Its governed context remains capped at 450 heuristic tokens, and
+  response. Its governed context remains capped at 500 heuristic tokens, and
   the complete pretty Unicode response is capped at 1,000 heuristic tokens; an
   encoded response that cannot fit fails closed without a memory body.
 - Other tool responses include `TOKEN_STATS`. Normal memory, graph, context,
@@ -106,13 +106,19 @@ one question without exposing the broad search or mutation interface.
   folder the agent is working in. Pass it on every call. The host-provided
   working directory is used only when it is omitted, and hosts often start their
   MCP server in the filesystem root `/` or the home folder, which can never be a
-  project, so the call is blocked.
+  project, so a strict call is blocked. In `meaning` mode the workspace is a
+  relevance clue and does not need to resolve to a registered project.
 - `project_id` (optional, UUID): Exact registered project ID used only to
   cross-check the workspace resolution; it never replaces workspace context.
+  A supplied ID that disagrees with the resolved workspace is rejected.
+- `applicability` (optional, string, default `strict`): `strict` preserves the
+  hard project boundary. `meaning` judges stored memory by meaning and the
+  current task, using project/workspace only as ranking clues. The DSH
+  developer-preview plugin sends `meaning`; other callers may opt in.
 
 **Result**:
 
-- `status="supplied"`: One to three memories were supplied within a 450-token
+- `status="supplied"`: One to three memories were supplied within a 500-token
   context budget.
 - `status="no_match"`: No memory passed the relevance and governance gates.
 - `status="blocked"`: Governed context could not be delivered safely within a
@@ -143,6 +149,19 @@ resolved project ID and root; semantic similarity cannot widen that boundary.
 Its MCP annotations declare `readOnlyHint=true`, `destructiveHint=false`,
 `idempotentHint=true`, and `openWorldHint=false`, so compatible hosts do not ask
 for mutation approval.
+
+**Meaning mode (`applicability="meaning"`).** With explicit opt-in, Recall
+searches across the user's local projects instead of blocking an unregistered
+workspace or filtering to one project. Meaning and the current task decide
+whether stored memory applies; the registered project and workspace are ranking
+clues. When local evidence already covers the same claim, a redundant
+other-project record is omitted (`local-evidence-preferred`) so two projects'
+opposite decisions are not injected together. Cross-project evidence is marked
+`scope=cross-project` in the returned context. User-locked `always` and
+`triggered` policies, custom task scopes, lifecycle, source-trust, current-source,
+conflict, and privacy gates still apply; opt-in policies stay scoped to their
+own project. Recall remains read-only, and meaning mode accepts up to 24
+candidates while still delivering at most three within the 500-token cap.
 
 The customer installer also adds a marked Recall-routing block to Codex's active
 global guidance file (`AGENTS.override.md` when it is non-empty, otherwise
@@ -184,6 +203,15 @@ developer evaluation profile; it is not a normal customer operation.
   project, so the call is blocked.
 - `project_id` (optional, UUID): Exact registered ID used only as a strict-mode
   cross-check. A supplied ID that disagrees with workspace mapping is rejected.
+- `workspace_registration` (optional, string, default `manual`): `manual`
+  keeps the explicit Home registration requirement. `auto` is for the DSH
+  Remember flow: after the user approves the write, the supplied unregistered
+  workspace is added to the Project Registry inside the write lock, with a
+  Home snapshot update and rollback if the snapshot cannot be written. It is
+  honored only on a user-directed search preflight or verified Remember
+  (`knowledge_kind` plus `verification_question`); ordinary automation cannot
+  create projects. Registration may persist if the later save fails or needs
+  an overlap choice.
 
 ##### `action="add"` — store a new memory
 
@@ -874,8 +902,9 @@ Prompts are not tools. They inject memory-aware instructions or pre-fetched cont
 - This prompt performs a live hybrid memory search before returning content.
 - It is a focused, read-only answer path, not a replacement for explicit tool
   calls when the caller needs broad structured results or mutations.
-- It fetches up to 12 candidates, then injects at most 3 active,
-  non-conflicting memories within a 450-token prompt budget. Selection requires
+- It fetches up to 12 candidates in strict mode (up to 24 in meaning mode), then
+  injects at most 3 active, non-conflicting memories within a 500-token prompt
+  budget. Selection requires
   an action-relevant question-term match plus independent semantic, concept, or
   graph support; one weak signal is not enough.
 - Deprecated, archived, superseded, contradictory, secret-bearing, and

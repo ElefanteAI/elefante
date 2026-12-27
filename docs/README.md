@@ -33,8 +33,11 @@ connects only what you select. See [Configure a host](how-to/configure-ide.md).
 
 A **project** is a memory-isolation boundary, not a scan or import. Registering
 a folder does not scan its files or import conversations. Browse memories
-across projects; Recall and edits need one active project. This release has no
-shared-across-project Recall scope.
+across projects. Search, edits, and default Recall need one active project.
+The DSH developer-preview plugin explicitly opts into meaning-first Recall,
+where project/workspace is a relevance clue rather than a hard boundary, and
+can transparently register an approved Remember's workspace. Other clients keep
+the default strict boundary unless they explicitly request meaning mode.
 
 ### 2. Remember one real decision
 
@@ -188,7 +191,7 @@ exist.
 |---|---|
 | **Remember and Recall** | Searches before writing; stores attributable records; returns a bounded bundle or an explicit no-match, blocked, or unavailable result |
 | **Correction and safety** | Verifies Edit, Replace, Archive, Restore, Resolve, and deletion; unsafe conflicts can be withheld |
-| **Project isolation** | Keeps new memory and Recall inside one active project; never scans or imports the folder |
+| **Project isolation** | Keeps new memory, Search, and default Recall inside one active project; never scans or imports the folder. DSH preview Recall opts into meaning-first selection and approved workspace auto-registration |
 | **Recovery and inspection** | Health checks, verified backup and restore, support report, Library, Topics, Vitality, Decision Graph |
 | **Session Intelligence and Distiller** | Opt-in metadata-only usage evidence; foreground Distiller processes supported session files and stores nothing unless enabled |
 | **Advanced operations** | Team Sync (signed, scope-bound, explicit allowlist, no cloud transport), local media (no OCR, transcription, analysis, or upload), private host events, Context and Sessions, task graph, ETL, directives |
@@ -204,7 +207,7 @@ contracts, and limits.
 | The local page will not open | Confirm the install and ask your agent to open Home; use the [installation checks](how-to/install.md#4-verify-the-installation) if it still fails |
 | Action buttons are disabled | Open Home through your agent; a bare `localhost:8000` visit is read-only. If controls expired, use **Reconnect Home** and retry; a read-only snapshot is not a reason to reinstall |
 | The agent does not list Elefante tools | Restart the agent; confirm the host uses `src.mcp.stdio_bridge`, not `src.mcp.server`; rerun the installer if needed. Restart DeepSeek Harness after installing |
-| Recall misses a known memory, or the agent reports a missing, unregistered, or ambiguous workspace | Check Library, active project, archive or supersession, conflicts, and the question; retry with the registered absolute project folder. A text-search match does not guarantee Recall eligibility |
+| Recall misses a known memory, or the agent reports a missing, unregistered, or ambiguous workspace | Check Library, active project, archive or supersession, conflicts, and the question; retry with the registered absolute project folder (or opt into `applicability="meaning"` for cross-project Recall). DSH preview auto-recall and Remember handle an unregistered workspace without manual setup. A text-search match does not guarantee Recall eligibility |
 | Snapshot is old after Reload | Reload rereads the same file; ask your agent to open Home again. Do not delete storage or remove locks |
 | Usage cost or task result is unavailable | Check **Usage details**; do not substitute an estimate for a measured result |
 

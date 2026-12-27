@@ -9,6 +9,18 @@ runtime: DSH 0.3.0-rc.4 desktop; elefante-dsh-memory 0.2.2; 20 live memories
 > **Historical pass.** The headline below is the pre-Round-9 result (22/27);
 > the later deployed rerun reached 24/27 (later rounds in this file). Do not cite
 > 22/27 as current. This benchmark is answer selection, not task-outcome proof.
+>
+> **2026-12-27 meaning-mode update on `main`:** an isolated patched-daemon rerun
+> (same questions, strict default preserved, DSH plugin sends
+> `applicability=meaning`, 500-token answer cap) reached **26/27**. Question 13
+> now supplies its third intended lesson within 500 tokens; question 18 is
+> supplied through a bounded open-property cue paraphrase; question 4 remains
+> a pure paraphrase miss (semantic 0.853, no lexical match). A read-only
+> cross-project check (Cline evidence from the DSH workspace) found all three
+> ranked targets; the two remaining questions target opt-in triggered policies
+> with no matching trigger literal and stay gated by design. This is still
+> answer selection, not task-outcome proof; see `CHANGELOG.md` and
+> `tests/test_meaning_first_recall.py`.
 
 ## What was measured
 

@@ -88,12 +88,16 @@ IBM Bob, and Antigravity. See
 [Configure a host](configure-ide.md) for tiers, exact behavior, and manual
 fallback.
 
-Each selected folder gets an isolated scope; there is no
-shared-across-project Recall. A fresh installation requires at least one
-project; an existing upgrade can remain in compatibility mode until older
+Each selected folder gets an isolated scope. Search, edits, and default Recall
+stay inside it. The DSH developer-preview plugin explicitly opts into
+meaning-first Recall, so a relevant memory from another project or an
+unregistered workspace can still be recalled there; approved DSH Remember
+transparently registers its workspace. A fresh installation requires at least
+one project; an existing upgrade can remain in compatibility mode until older
 unassigned memories are reviewed in Elefante Home. Once strict mode is chosen,
-missing or invalid isolation evidence fails closed. An installer failure
-restores the previous project registry and Home snapshot.
+missing or invalid isolation evidence fails closed for writes and default
+Recall. An installer failure restores the previous project registry and Home
+snapshot.
 
 ## 4. Verify the installation
 

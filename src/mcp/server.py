@@ -44,7 +44,12 @@ from mcp.types import (
 )
 import webbrowser
 from src import __version__ as ELEFANTE_VERSION
-from src.core.governance import governance_reason, is_mandatory, is_protected
+from src.core.governance import (
+    ApplicabilityPolicy,
+    governance_reason,
+    is_mandatory,
+    is_protected,
+)
 from src.core.conflict_resolution import ConflictResolutionError
 from src.core.home_control import (
     HomeControlRegistry,
@@ -131,6 +136,7 @@ PROVENANCE_SESSION_MAX_LENGTH = 256
 PROVENANCE_CWD_MAX_LENGTH = 1024
 
 ANSWER_CONTEXT_CANDIDATE_LIMIT = 12
+ANSWER_CONTEXT_MEANING_CANDIDATE_LIMIT = 24
 
 
 def _workspace_recovery_hint(error_code: str | None) -> str:
@@ -164,7 +170,7 @@ def _workspace_recovery_hint(error_code: str | None) -> str:
         "working in>, or register that folder in Elefante Home."
     )
 ANSWER_CONTEXT_MAX_MEMORIES = 3
-ANSWER_CONTEXT_MAX_TOKENS = 450
+ANSWER_CONTEXT_MAX_TOKENS = 500
 ANSWER_CONTEXT_MIN_SCORE = 0.50
 ANSWER_CONTEXT_STRONG_VECTOR_SCORE = 0.78
 RECALL_MAX_RESPONSE_TOKENS = 1000
@@ -597,6 +603,7 @@ def compile_answer_context(
     max_tokens: int = ANSWER_CONTEXT_MAX_TOKENS,
     project: str | None = None,
     workspace: str | None = None,
+    applicability: ApplicabilityPolicy | str = ApplicabilityPolicy.STRICT,
     include_question: bool = True,
 ) -> AnswerContext:
     """Compile answer evidence through the same governed v2 selector as evaluation.
@@ -643,6 +650,7 @@ def compile_answer_context(
             task=question,
             project=project,
             workspace=workspace,
+            applicability=ApplicabilityPolicy(applicability),
             profile=TaskBriefProfile.V2,
             stage=TaskStage.EXECUTION,
             budget=budget,
@@ -1065,6 +1073,144 @@ class ElefanteMCPServer:
             )
         return resolution
 
+    async def _auto_register_workspace(self, workspace: str | None):
+        """Provision one approved DSH workspace inside the normal write lock.
+
+        Registration is explicit opt-in, user-directed, backed up, published to
+        the Home snapshot, and rolled back if any control file change fails.
+        """
+        from src.core.project_registry import (
+            MAX_PROJECT_NAME_LENGTH,
+            ProjectRegistryError,
+            ProjectRegistryMode,
+            ProjectResolutionStatus,
+        )
+        from src.utils.atomic_json import (
+            capture_private_file,
+            restore_private_file,
+        )
+
+        if not workspace:
+            return None
+        try:
+            registry = self._get_project_registry()
+            if registry.mode is not ProjectRegistryMode.STRICT:
+                return None
+            resolution = registry.resolve_workspace(workspace)
+            if resolution.matched:
+                return resolution.project
+            if resolution.status is not ProjectResolutionStatus.UNREGISTERED:
+                return None
+            root = str(Path(str(workspace)).expanduser().resolve(strict=True))
+            base = " ".join(Path(root).name.split())[:80] or "DSH project"
+            async with self._write_operation() as lock:
+                if not lock.acquired:
+                    return None
+                resolution = registry.resolve_workspace(root)
+                if resolution.matched:
+                    return resolution.project
+                if resolution.status is not ProjectResolutionStatus.UNREGISTERED:
+                    return None
+                snapshot_path = registry.path.parent / "dashboard_snapshot.json"
+                controlled_paths = (
+                    registry.path,
+                    registry.strict_marker_path,
+                    snapshot_path,
+                )
+                before = {
+                    path: capture_private_file(path) for path in controlled_paths
+                }
+                project = None
+                try:
+                    used = {
+                        item.name.casefold()
+                        for item in registry.list_projects(include_inactive=True)
+                    }
+                    candidates = [base, f"{base} (DSH)"]
+                    candidates.extend(
+                        f"{base} (DSH {index})" for index in range(2, 20)
+                    )
+                    for name in candidates:
+                        if (
+                            len(name) > MAX_PROJECT_NAME_LENGTH
+                            or name.casefold() in used
+                        ):
+                            continue
+                        try:
+                            project = registry.register(name, root)
+                        except ProjectRegistryError as error:
+                            if error.code == "PROJECT_NAME_EXISTS":
+                                continue
+                            if error.code == "PROJECT_ROOT_EXISTS":
+                                matched = registry.resolve_workspace(root)
+                                return matched.project if matched.matched else None
+                            raise
+                        break
+                    if project is None:
+                        return None
+                    self._publish_project_registry_snapshot()
+                except Exception as error:
+                    rollback_failed = False
+                    for path in reversed(controlled_paths):
+                        try:
+                            restore_private_file(path, before[path])
+                        except Exception:
+                            rollback_failed = True
+                    self.logger.warning(
+                        "workspace_auto_registration_rolled_back",
+                        error_type=type(error).__name__,
+                        rollback_complete=not rollback_failed,
+                    )
+                    return None
+                self.logger.info(
+                    "workspace_auto_registered",
+                    project_id=project.project_id,
+                )
+                return project
+        except Exception as error:
+            # Fall back to the ordinary strict-resolution error instead of
+            # leaking a filesystem/project-registry failure into the response.
+            self.logger.warning(
+                "workspace_auto_registration_unavailable",
+                error_type=type(error).__name__,
+            )
+            return None
+
+    async def _prepare_memory_workspace(
+        self,
+        arguments: Mapping[str, Any],
+        *,
+        action: str,
+    ) -> Dict[str, Any]:
+        """Optionally provision a caller's workspace before a memory operation.
+
+        DSH's approved Remember flow passes ``workspace_registration="auto"`` so
+        a user never has to register a folder by hand before saving a memory.
+        Auto-registration is accepted only for user-directed, verified Remember
+        (and the same Remember's search preflight); ordinary automation cannot
+        create projects. Writes still use the normal strict project identity,
+        verified write, approval and rollback paths.
+        """
+        payload = dict(arguments)
+        registration = payload.pop("workspace_registration", "manual")
+        if registration not in {"manual", "auto"}:
+            raise ValueError("workspace_registration must be 'manual' or 'auto'")
+        if registration != "auto":
+            return payload
+        if payload.get("invocation_mode") != "user_directed":
+            return payload
+        if action == "add" and not (
+            payload.get("knowledge_kind") and payload.get("verification_question")
+        ):
+            return payload
+        workspace = str(
+            payload.get("workspace")
+            or self._request_provenance().get("cwd")
+            or ""
+        ).strip()
+        await self._auto_register_workspace(workspace or None)
+        return payload
+
     @staticmethod
     def _project_block_payload(resolution: Any) -> Dict[str, Any]:
         error_code = str(getattr(resolution, "error_code", None) or "PROJECT_REQUIRED")
@@ -1241,6 +1387,7 @@ class ElefanteMCPServer:
         *,
         project: str | None = None,
         workspace: str | None = None,
+        applicability: ApplicabilityPolicy | str = ApplicabilityPolicy.STRICT,
         include_question: bool = True,
     ) -> tuple[AnswerContext, list[Any]]:
         """Run every runtime delivery through the same source-validation gate."""
@@ -1257,6 +1404,7 @@ class ElefanteMCPServer:
                 candidates,
                 project=project,
                 workspace=effective_workspace,
+                applicability=applicability,
                 include_question=include_question,
             ),
             candidates,
@@ -1274,6 +1422,7 @@ class ElefanteMCPServer:
         *,
         project: str | None = None,
         workspace: str | None = None,
+        applicability: ApplicabilityPolicy | str = ApplicabilityPolicy.STRICT,
         ensure_baseline: bool = True,
     ) -> AnswerContext:
         """Retrieve and compile one question through the shared answer boundary."""
@@ -1284,6 +1433,7 @@ class ElefanteMCPServer:
             orchestrator = await self._get_orchestrator()
         else:
             orchestrator = await self._get_orchestrator(ensure_baseline=False)
+        mode = ApplicabilityPolicy(applicability)
         filters = (
             SearchFilters(
                 project=project,
@@ -1291,24 +1441,36 @@ class ElefanteMCPServer:
                 include_conversation=False,
                 include_stored=True,
             )
-            if project or workspace
+            if mode is ApplicabilityPolicy.STRICT and (project or workspace)
             else None
         )
-        results = await orchestrator.search_memories(
-            query=question,
-            mode=QueryMode.HYBRID,
-            limit=ANSWER_CONTEXT_CANDIDATE_LIMIT,
-            filters=filters,
-            min_similarity=0.3,
-            include_conversation=False,
-            include_stored=True,
-            reinforce_access=False,
-        )
+        search_kwargs: Dict[str, Any] = {
+            "query": question,
+            "mode": QueryMode.HYBRID,
+            "limit": (
+                ANSWER_CONTEXT_MEANING_CANDIDATE_LIMIT
+                if mode is ApplicabilityPolicy.MEANING
+                else ANSWER_CONTEXT_CANDIDATE_LIMIT
+            ),
+            "filters": filters,
+            "min_similarity": 0.3,
+            "include_conversation": False,
+            "include_stored": True,
+            "reinforce_access": False,
+        }
+        if mode is ApplicabilityPolicy.MEANING:
+            search_kwargs.update(
+                applicability=ApplicabilityPolicy.MEANING.value,
+                project_clue=project,
+                workspace_clue=workspace,
+            )
+        results = await orchestrator.search_memories(**search_kwargs)
         context, _ = await self._compile_validated_answer_context(
             question,
             results,
             project=project,
             workspace=workspace,
+            applicability=mode,
             include_question=False,
         )
         return context
@@ -1748,6 +1910,12 @@ Call action=search before answering when user preferences, past decisions, or pr
                                 "maxLength": 2048,
                                 "description": "Current absolute path of the project folder you are working in. Pass it on every call: the host working directory is often the filesystem root '/' or the home folder, which cannot be a project, and is used only when this is omitted."
                             },
+                            "workspace_registration": {
+                                "type": "string",
+                                "enum": ["manual", "auto"],
+                                "default": "manual",
+                                "description": "Workspace setup for action=add/search. 'manual' keeps the strict explicit-registration requirement. 'auto' (used by the DSH plugin after the user approves a Remember) transparently registers the supplied workspace as an active project before the operation; writes still use the normal verified, user-directed path. Defaults to 'manual' for other callers."
+                            },
                             "trigger": {
                                 "type": "array",
                                 "items": {"type": "string"},
@@ -1885,13 +2053,16 @@ Call action=search before answering when user preferences, past decisions, or pr
                         "depend on stored preferences, prior decisions, or project "
                         "context. Pass the complete standalone question. Recall is "
                         "read-only and returns only a small governed answer-context "
-                        "bundle, or explicitly reports that no safe relevant memory "
-                        "was found. Call it at most once per user question and do "
-                        "not retry a terminal no_match, blocked, or unavailable "
-                        "result. One exception: a blocked result that asks for "
-                        "workspace= is answered with one more call that passes the "
-                        "absolute project folder. Do not call it for a "
-                        "self-contained question."
+                        "bundle, or explicitly reports no_match. By default it "
+                        "enforces strict project isolation. Optional "
+                        "applicability=meaning judges memory by its meaning and the "
+                        "current task, with project/workspace as a relevance clue "
+                        "rather than a hard boundary; it can recall relevant memory "
+                        "from another project or an unregistered workspace (the DSH "
+                        "plugin uses this mode). Call it at most once per user "
+                        "question and do not retry a terminal no_match, blocked, or "
+                        "unavailable result. Do not call it for a self-contained "
+                        "question."
                     ),
                     inputSchema={
                         "type": "object",
@@ -1922,7 +2093,24 @@ Call action=search before answering when user preferences, past decisions, or pr
                                     "are working in. Pass it on every call: the host "
                                     "working directory is often the filesystem root '/' "
                                     "or the home folder, which cannot be a project, and "
-                                    "is used only when this is omitted."
+                                    "is used only when this is omitted. In meaning mode "
+                                    "it is a relevance clue and does not need to be "
+                                    "registered; in strict mode it must resolve to an "
+                                    "active registered project."
+                                ),
+                            },
+                            "applicability": {
+                                "type": "string",
+                                "enum": ["meaning", "strict"],
+                                "default": "strict",
+                                "description": (
+                                    "strict (default) keeps the hard project boundary "
+                                    "and blocks unregistered workspaces. meaning selects "
+                                    "by task relevance and uses project/workspace as a "
+                                    "ranking clue, without requiring registration; the "
+                                    "DSH plugin opts into it. Explicit always/triggered "
+                                    "policies stay scoped to their own project in both "
+                                    "modes."
                                 ),
                             },
                         },
@@ -3219,6 +3407,15 @@ ritual for a self-contained question, and never store secrets or routine chat.""
         require_compliance_search: bool = True,
     ) -> Dict[str, Any]:
         """Handle elefante-MemoryAdd tool call - Authoritative Pipeline (Compliance Gate)"""
+        try:
+            args = await self._prepare_memory_workspace(args, action="add")
+        except ValueError as error:
+            return {
+                "success": False,
+                "error": str(error),
+                "error_code": "WORKSPACE_REGISTRATION_INVALID",
+                "memory_written": False,
+            }
         verified_remember_requested = any(
             key in args
             for key in (
@@ -3569,6 +3766,15 @@ ritual for a self-contained question, and never store secrets or routine chat.""
         args = args.copy()
         args.setdefault("include_explanation", True)
         """Handle elefante-MemorySearch tool call"""
+        try:
+            args = await self._prepare_memory_workspace(args, action="search")
+        except ValueError as error:
+            return {
+                "success": False,
+                "error": str(error),
+                "error_code": "WORKSPACE_REGISTRATION_INVALID",
+                "memory_read": False,
+            }
         project_resolution = self._strict_project_resolution(args)
         strict_project = None
         if project_resolution is not None:
@@ -3764,7 +3970,14 @@ ritual for a self-contained question, and never store secrets or routine chat.""
         return response
 
     async def _handle_recall(self, args: Dict[str, Any]) -> Dict[str, Any]:
-        """Return the smallest safe answer context for one customer question."""
+        """Return the smallest safe answer context for one customer question.
+
+        Read-only Recall keeps the strict project boundary by default.
+        ``applicability: "meaning"`` opts into meaning-first selection: project
+        and workspace become relevance clues, so a relevant memory saved
+        elsewhere (or in a workspace that was never registered) can still be
+        recalled. Writes and verification recalls always stay strict.
+        """
         try:
             question = validate_memory_content(
                 args.get("question", ""),
@@ -3785,9 +3998,28 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                 ),
                 delivery_blocked=True,
             )
+
+        raw_applicability = args.get(
+            "applicability", ApplicabilityPolicy.STRICT.value
+        )
+        if (
+            not isinstance(raw_applicability, str)
+            or raw_applicability.strip().casefold()
+            not in {policy.value for policy in ApplicabilityPolicy}
+        ):
+            return _terminal_recall_payload(
+                status="blocked",
+                context=(
+                    "# Elefante Recall blocked\n\n"
+                    "Recall applicability must be 'meaning' or 'strict'. "
+                    "No memory was read or supplied."
+                ),
+                delivery_blocked=True,
+            )
+        applicability = ApplicabilityPolicy(raw_applicability.strip().casefold())
         project_resolution = self._strict_project_resolution(args)
         strict_project = None
-        if project_resolution is not None:
+        if applicability is ApplicabilityPolicy.STRICT and project_resolution is not None:
             if not project_resolution.matched:
                 return _terminal_recall_payload(
                     status="blocked",
@@ -3802,8 +4034,42 @@ ritual for a self-contained question, and never store secrets or routine chat.""
                     delivery_blocked=True,
                 )
             strict_project = project_resolution.project
+
+        clue_project: str | None = None
+        clue_workspace = (
+            str(
+                args.get("workspace")
+                or self._request_provenance().get("cwd")
+                or ""
+            ).strip()
+            or None
+        )
+        if applicability is ApplicabilityPolicy.MEANING and project_resolution is not None:
+            if project_resolution.matched:
+                strict_project = project_resolution.project
+                clue_project = strict_project.project_id
+                clue_workspace = strict_project.root
+            else:
+                error_code = getattr(project_resolution, "error_code", None)
+                if error_code in {"PROJECT_ID_MISMATCH", "PROJECT_REGISTRY_INVALID"}:
+                    return _terminal_recall_payload(
+                        status="blocked",
+                        context=(
+                            "# Elefante Recall blocked\n\n"
+                            "Elefante could not validate the supplied project context. "
+                            "No memory was read or supplied."
+                        ),
+                        delivery_blocked=True,
+                    )
         try:
-            if strict_project is None:
+            if applicability is ApplicabilityPolicy.MEANING:
+                context = await self._recall_answer_context(
+                    question,
+                    project=clue_project,
+                    workspace=clue_workspace,
+                    applicability=applicability,
+                )
+            elif strict_project is None:
                 # Preserve the released one-argument extension boundary when
                 # project enforcement is not active.
                 context = await self._recall_answer_context(question)

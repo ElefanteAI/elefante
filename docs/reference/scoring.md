@@ -190,7 +190,7 @@ exact installed build are separate from this source contract; see
 [BUG-047](../../workspace/ISSUES.md).
 
 Recall compiles one answer bundle, using the execution stage and its existing
-450-token, three-memory cap. Splitting this small budget across planning,
+500-token, three-memory cap. Splitting this small budget across planning,
 execution and validation incorrectly dropped a second eligible memory even
 when the whole bundle fit. The local repair shares the answer budget; Task
 Intelligence's separate multi-stage allocation is unchanged. This budget fix
