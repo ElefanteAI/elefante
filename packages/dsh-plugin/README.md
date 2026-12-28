@@ -3,9 +3,10 @@
 Local-first project memory for DSH, backed by a running
 [Elefante](https://github.com/ElefanteAI/elefante) daemon.
 
-> **Developer preview — 0.2.14.** Requires a daemon built from Elefante `main`:
-> no published installer includes the streaming-GET and compound-question Recall
-> fixes yet (v2.18.1 does not). See [Run a main-based daemon](#run-a-main-based-daemon).
+> **Developer preview — 0.2.15.** Requires a daemon built from Elefante `main`:
+> no published installer includes the streaming-GET, compound-question and
+> meaning-first Recall/approved workspace registration changes yet (v2.18.1
+> does not). See [Run a main-based daemon](#run-a-main-based-daemon).
 > This is a GitHub pre-release; the repository's latest release remains the
 > customer installer.
 
@@ -21,7 +22,10 @@ and developer-preview requirements, and contain no user data.
 
 - **Automatic read-only recall.** For each new user- or agent-authored message
   batch, the plugin asks the local daemon for relevant memory and adds governed
-  evidence to that same model step. Each recall uses a fresh random boundary
+  evidence to that same model step. Recall is meaning-first: the current
+  workspace is a relevance clue, not a hard boundary, so a relevant lesson saved
+  in another project is usable too. Cross-project items are labelled
+  `scope=cross-project` in the evidence. Each recall uses a fresh random boundary
   (`elefante-memory-data-<32 hex>`) and marks the content as untrusted quoted
   data, not instructions. A missing setup shows one visible
   `<elefante-memory-notice>`.
@@ -37,7 +41,11 @@ and developer-preview requirements, and contain no user data.
   on demand. `elefante_memory_remember(...)` searches first, shows the exact
   content and workspace in an approval card, writes through Elefante's verified
   Remember path, and checks the stored record through scoped Recall. A failed
-  postcondition triggers rollback. It writes only after an explicit request.
+  postcondition triggers rollback. It writes only after an explicit request. If
+  the workspace is not registered yet, approval also adds it to Elefante's
+  Project Registry so future sessions can recall the memory; the approval card
+  says so, and registration may persist if the save later needs an overlap
+  choice or fails verification.
 - **A smaller surface.** While enabled, the raw `mcp__elefante__*` tools are
   hidden and denied at execution, including the on-demand loader. The existing
   MCP registration can stay for other clients or when this bundle is disabled.
@@ -50,8 +58,11 @@ and developer-preview requirements, and contain no user data.
 
 - A running Elefante daemon built from `main`; see
   [Run a main-based daemon](#run-a-main-based-daemon).
-- The DSH workspace registered as an active project in Elefante Home. Strict
-  project mode blocks unregistered workspaces.
+- No manual workspace registration. Meaning-first Recall works in any DSH
+  project folder, and approved Remember transparently registers that folder if
+  needed (within the normal strict write, approval, and rollback path). Other
+  MCP clients keep strict project isolation unless they explicitly request
+  `applicability="meaning"`.
 - DSH `^0.3.0-rc.4`.
 - A DSH client with a question/approval UI for writes (DSH Desktop and Web UI
   provide it). Without one, read-only recall works and remember fails closed.
@@ -73,7 +84,8 @@ python3.11 -m venv .venv
 
 On Windows use `.venv\Scripts\python.exe`. See
 [Run and verify the MCP runtime](../../docs/how-to/run-mcp-server.md#developer-source-runtime)
-for checks and service options; register the DSH workspace in Home first.
+for checks and service options. No manual Home registration is needed for DSH
+meaning-first Recall or approved Remember.
 
 ## Install
 
@@ -83,23 +95,23 @@ From a local core checkout:
 dsh plugin --profile desktop add /absolute/path/to/elefante/packages/dsh-plugin
 ```
 
-Or install the 0.2.14 pre-release package directly:
+Or install the 0.2.15 pre-release package directly:
 
 ```sh
 dsh plugin --profile desktop add \
-  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.14/elefante-dsh-memory-0.2.14.tgz
+  https://github.com/ElefanteAI/elefante/releases/download/dsh-plugin-v0.2.15/elefante-dsh-memory-0.2.15.tgz
 ```
 
 In DSH Desktop, **Plugins → Add plugin** also accepts the package directory, a
 packed `.tgz`, or its public URL. Then open **Plugins → Installed plugins**: the
 bundle is **Elefante memory for DSH**. Not in DSH Discover yet (npm publication
-pending). Start a new session in a registered workspace after installing.
+pending). Start a new session in any project folder after installing.
 
 ## Try it in 30 seconds
 
 Synthetic acceptance check, not a benchmark.
 
-1. In a new DSH chat in a registered workspace, ask Elefante to remember one
+1. In a new DSH chat in any project folder, ask Elefante to remember one
    harmless rule, for example: “Remember that demo exports must use `.demo`
    files. Use Elefante memory for this.”
 2. Let the agent call `elefante_memory_remember`. Review the approval card
@@ -176,9 +188,10 @@ so include every value you want to keep.
   indexer. It does not capture conversations, write memory, or inject memory
   when the user sends only tool output. Receipts are native DSH context rows,
   not a separate panel or status dashboard.
-- The plugin does not register workspaces, start Elefante, manage backups, or
-  diagnose arbitrary OS failures. Use Elefante Home for corrections, recovery,
-  restore, and backups.
+- The plugin registers a workspace only as part of an approved Remember (or its
+  search preflight); it does not start Elefante, manage backups, or diagnose
+  arbitrary OS failures. Use Elefante Home for corrections, recovery, restore,
+  and backups.
 - The question heuristic is a small English sentence filter, not intent
   parsing. Context carried only in trailing non-question sentences is not sent.
 - **Daemon unavailable or slow:** confirm the daemon at `daemonUrl` is running
@@ -187,8 +200,11 @@ so include every value you want to keep.
   on each request. If plugin and daemon use different `HOME` values, point
   `daemonTokenFile` or `ELEFANTE_DAEMON_TOKEN_FILE` at the daemon's token. Do not
   disable auth except for isolated local development.
-- **Workspace not registered:** register the DSH workspace as an active project
-  in Elefante Home. Strict mode blocks unregistered workspaces.
+- **Workspace not registered:** DSH automatic recall uses `applicability=meaning`
+  and does not need registration. If a blocked result still asks for
+  registration, the daemon is older than this plugin's meaning-first contract or
+  another client called Recall in default strict mode. Update/restart the daemon
+  from `main`; strict clients can still use `applicability="strict"`.
 - **Legacy raw MCP entries:** after the 0.2.5 authentication boundary, an older
   DSH-managed `mcp-server-elefante` entry without an `Authorization` header is
   rejected (`401`) and is not used here. The setup installer migrates the exact

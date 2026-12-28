@@ -49,11 +49,15 @@ MCP-capable host
   fresh installations use SQLite.
 
 The runtime resolves the host working directory through one private versioned
-Project Registry before a strict-mode Remember, Search, or
-Recall opens the stores. The unique deepest active registered root wins. A
+Project Registry before a strict-mode Remember, Search, or Recall opens the
+stores. The unique deepest active registered root wins. A
 separate mode-0600 intent marker makes a missing, corrupt, conflicting, or
 downgraded registry fail closed instead of reverting to global compatibility.
-There is no shared-across-project scope in this contract.
+Strict mode remains the default Recall boundary. Explicit `applicability=meaning`
+(used by the DSH developer-preview plugin) judges memory by meaning and task,
+uses project/workspace as ranking clues, and does not require a registered
+workspace for read-only Recall. Writes, corrections, and verification recalls
+remain strict.
 
 ## Storage responsibilities
 
@@ -81,10 +85,16 @@ not recursively inject them.
 
 The registry stores stable opaque project IDs, customer-visible names, canonical
 roots, and active state. New strict-mode memories carry the resolved project ID,
-root, and exact project scope. Search and Recall force that same pair after
-retrieval so graph, semantic, triggered, or merged candidates cannot cross the
-project boundary. Removing a registration does not delete project files or
-memory records.
+root, and exact project scope. Search and strict-mode Recall force that same
+pair after retrieval so graph, semantic, triggered, or merged candidates cannot
+cross the project boundary. Meaning-mode Recall is an explicit read-only
+opt-in: it searches all local projects, orders current-project evidence first,
+omits redundant other-project claims when local evidence already covers them,
+and tags delivered cross-project evidence `scope=cross-project`; opt-in
+`always`/`triggered` policies and custom task scopes remain gated. An approved
+DSH Remember may auto-register its workspace under the normal write lock before
+the verified strict write. Removing a registration does not delete project
+files or memory records.
 
 ## Write path
 
@@ -170,7 +180,8 @@ that a memory improved the downstream task.
 - Every normal non-Recall tool response includes heuristic `TOKEN_STATS`.
 - `elefante-Recall` intentionally returns a minimal customer payload and keeps
   its token accounting internal. Its shared selector admits at most 12
-  candidates, three memories, and 450 heuristic context tokens; the complete
+  candidates in strict mode or 24 in meaning mode, delivers at most three
+  memories within a 500 heuristic context-token budget; the complete
   pretty Unicode response is capped at 1,000 heuristic tokens and fails closed
   instead of truncating evidence. Success, abstention, invalid input,
   operator-disabled, and retrieval-failure paths keep the same seven fields.

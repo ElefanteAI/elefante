@@ -39,7 +39,11 @@ from src.core.graph_store import GraphStore, get_graph_store
 from src.core.embeddings import EmbeddingService, get_embedding_service
 from src.core.retrieval import CognitiveRetriever, MemoryCandidate
 from src.core.conflict_detection import ConflictOutcome, assess_conflict
-from src.core.governance import governance_reason, matching_triggers
+from src.core.governance import (
+    ApplicabilityPolicy,
+    governance_reason,
+    matching_triggers,
+)
 from src.utils.logger import get_logger
 from src.utils.config import get_config
 from src.utils.validators import validate_memory_content, validate_uuid
@@ -873,6 +877,9 @@ class MemoryOrchestrator:
         reinforce_access: bool = False,
         recent_memory_ids: Optional[list[str]] = None,
         surface_context: Optional[str] = None,
+        applicability: str = "strict",
+        project_clue: Optional[str] = None,
+        workspace_clue: Optional[str] = None,
     ) -> List[SearchResult]:
         """
         Search memories using semantic, structured, and/or conversation context with temporal decay
@@ -902,6 +909,11 @@ class MemoryOrchestrator:
                 used for explicit literal-trigger surfacing. When omitted, the query
                 itself is used. This path is read-only and only considers memories
                 explicitly marked ``injection_policy=triggered``.
+            applicability: ``strict`` (default) keeps the hard project/workspace
+                boundary. ``meaning`` judges candidates by meaning and uses the
+                optional project/workspace clues only for cue routing and ranking.
+            project_clue: Current project identity used as a clue in meaning mode.
+            workspace_clue: Current workspace path used as a clue in meaning mode.
             
         Returns:
             List[SearchResult]: Ranked search results
@@ -980,6 +992,9 @@ class MemoryOrchestrator:
                     surface_context or query,
                     filters=filters,
                     limit=min(limit, SURFACE_MAX_MEMORIES),
+                    applicability=applicability,
+                    project_clue=project_clue,
+                    workspace_clue=workspace_clue,
                 )
                 by_memory_id = {str(result.memory.id): result for result in results}
                 for triggered in triggered_results:
@@ -1001,6 +1016,9 @@ class MemoryOrchestrator:
                     query,
                     filters=filters,
                     limit=min(limit, SURFACE_MAX_MEMORIES),
+                    applicability=applicability,
+                    project_clue=project_clue,
+                    workspace_clue=workspace_clue,
                 )
                 for cue_result in cue_results:
                     existing = by_memory_id.get(str(cue_result.memory.id))
@@ -1021,7 +1039,14 @@ class MemoryOrchestrator:
                 ]
 
             if include_stored:
-                await self._match_recall_cue_paraphrases(query, results, filters=filters)
+                await self._match_recall_cue_paraphrases(
+                    query,
+                    results,
+                    filters=filters,
+                    applicability=applicability,
+                    project_clue=project_clue,
+                    workspace_clue=workspace_clue,
+                )
             
             # =============================================================
             # COGNITIVE SCORING - Multi-signal re-ranking
@@ -1068,6 +1093,9 @@ class MemoryOrchestrator:
         *,
         filters: Optional[SearchFilters] = None,
         limit: int = SURFACE_MAX_MEMORIES,
+        applicability: ApplicabilityPolicy | str = ApplicabilityPolicy.STRICT,
+        project_clue: Optional[str] = None,
+        workspace_clue: Optional[str] = None,
     ) -> List[SearchResult]:
         """Find explicitly opted-in literal-trigger memories without mutation.
 
@@ -1082,6 +1110,9 @@ class MemoryOrchestrator:
 
         from src.modules.distiller.privacy import PrivacyFilter
 
+        mode = ApplicabilityPolicy(applicability)
+        effective_project = filters.project if filters else project_clue
+        effective_workspace = filters.workspace if filters else workspace_clue
         matches: list[SearchResult] = []
         try:
             # The supported stores already implement bounded ``get_all``. One
@@ -1133,7 +1164,7 @@ class MemoryOrchestrator:
                 if getattr(metadata, "source_reliability", 0.0) < 0.5:
                     continue
                 candidate = memory
-                if filters and filters.workspace:
+                if effective_workspace:
                     # Current-source validation mutates the inspected model
                     # with an ephemeral annotation. Keep the store-backed
                     # object untouched and share the Task Brief validator.
@@ -1143,7 +1174,7 @@ class MemoryOrchestrator:
                     await asyncio.to_thread(
                         TaskBriefService._annotate_current_source,
                         candidate,
-                        filters.workspace,
+                        effective_workspace,
                     )
                     candidate_state = str(
                         (candidate.metadata.custom_metadata or {}).get(
@@ -1156,8 +1187,9 @@ class MemoryOrchestrator:
                 if governance_reason(
                     metadata,
                     context,
-                    project=filters.project if filters else None,
-                    workspace=filters.workspace if filters else None,
+                    project=effective_project,
+                    workspace=effective_workspace,
+                    applicability=mode,
                 ):
                     continue
                 _, redactions, _ = PrivacyFilter().scrub_payload(
@@ -1196,20 +1228,29 @@ class MemoryOrchestrator:
         *,
         filters: Optional[SearchFilters] = None,
         limit: int = SURFACE_MAX_MEMORIES,
+        applicability: ApplicabilityPolicy | str = ApplicabilityPolicy.STRICT,
+        project_clue: Optional[str] = None,
+        workspace_clue: Optional[str] = None,
     ) -> List[SearchResult]:
-        """Find an exact customer-authored Recall cue inside one project.
+        """Find an exact customer-authored Recall cue.
 
-        This path is intentionally narrower than semantic or proactive
-        retrieval: both project and workspace must be explicit, the complete
-        normalized question must match, and all lifecycle, governance,
-        current-source, trust, and privacy gates remain active.
+        Strict mode keeps this path narrower than semantic or proactive
+        retrieval: both project and workspace must be explicit and the
+        complete normalized question must match. Meaning mode scans all
+        projects with the same lifecycle, governance, current-source, trust,
+        and privacy gates, using project/workspace only as ordering clues.
         """
+        mode = ApplicabilityPolicy(applicability)
+        meaning = mode is ApplicabilityPolicy.MEANING
+        effective_project = filters.project if filters else project_clue
+        effective_workspace = filters.workspace if filters else workspace_clue
         if (
             not question
             or limit <= 0
-            or filters is None
-            or not filters.project
-            or not filters.workspace
+            or (
+                not meaning
+                and (filters is None or not filters.project or not filters.workspace)
+            )
         ):
             return []
 
@@ -1222,10 +1263,10 @@ class MemoryOrchestrator:
             memories = await self.vector_store.get_all(
                 limit=SURFACE_SCAN_MAX_MEMORIES,
                 offset=0,
-                filters=filters,
+                filters=None if meaning else filters,
             )
             for stored in memories[:SURFACE_SCAN_MAX_MEMORIES]:
-                if not self._matches_explicit_scope(stored, filters):
+                if not meaning and not self._matches_explicit_scope(stored, filters):
                     continue
                 metadata = stored.metadata
                 if not matching_recall_cue(metadata.recall_cues, question):
@@ -1255,7 +1296,7 @@ class MemoryOrchestrator:
                 await asyncio.to_thread(
                     TaskBriefService._annotate_current_source,
                     candidate,
-                    filters.workspace,
+                    effective_workspace,
                 )
                 if str(
                     (candidate.metadata.custom_metadata or {}).get(
@@ -1266,8 +1307,9 @@ class MemoryOrchestrator:
                 if governance_reason(
                     candidate.metadata,
                     question,
-                    project=filters.project,
-                    workspace=filters.workspace,
+                    project=effective_project,
+                    workspace=effective_workspace,
+                    applicability=mode,
                 ):
                     continue
                 _, redactions, _ = PrivacyFilter().scrub_payload(
@@ -1291,8 +1333,24 @@ class MemoryOrchestrator:
             self.logger.warning("Recall cue surfacing unavailable: %s", error)
             return []
 
+        def is_local(result: SearchResult) -> int:
+            metadata = result.memory.metadata
+            return int(
+                bool(
+                    (
+                        effective_project
+                        and str(metadata.project or "") == str(effective_project)
+                    )
+                    or (
+                        effective_workspace
+                        and str(metadata.workspace or "") == str(effective_workspace)
+                    )
+                )
+            )
+
         matches.sort(
             key=lambda result: (
+                -is_local(result),
                 -result.memory.metadata.source_reliability,
                 -int(result.memory.metadata.verified),
                 str(result.memory.id),
@@ -1306,6 +1364,9 @@ class MemoryOrchestrator:
         candidates: List[SearchResult],
         *,
         filters: Optional[SearchFilters] = None,
+        applicability: ApplicabilityPolicy | str = ApplicabilityPolicy.STRICT,
+        project_clue: Optional[str] = None,
+        workspace_clue: Optional[str] = None,
     ) -> None:
         """Mark one clear paraphrase of an existing scoped Recall cue, read-only.
 
@@ -1316,8 +1377,16 @@ class MemoryOrchestrator:
         for candidate in candidates:
             candidate.recall_cue_similarity = None
             candidate.recall_focus_similarity = None
+        mode = ApplicabilityPolicy(applicability)
+        meaning = mode is ApplicabilityPolicy.MEANING
+        effective_project = filters.project if filters else project_clue
+        effective_workspace = filters.workspace if filters else workspace_clue
         if (
-            not question or not filters or not filters.project or not filters.workspace
+            not question
+            or (
+                not meaning
+                and (not filters or not filters.project or not filters.workspace)
+            )
             or any(item.recall_cue_match for item in candidates)
         ):
             return
@@ -1329,15 +1398,24 @@ class MemoryOrchestrator:
 
         compiler = TaskBriefCompiler()
         request = TaskBriefRequest(
-            task=question, project=filters.project, workspace=filters.workspace,
+            task=question,
+            project=effective_project,
+            workspace=effective_workspace,
             profile=TaskBriefProfile.V2,
+            applicability=mode,
         )
         cue_owners: list[SearchResult] = []
         texts = [question]
-        for result in candidates[:RECALL_CUE_MAX_CANDIDATES]:
+        cue_candidate_limit = (
+            len(candidates) if meaning else RECALL_CUE_MAX_CANDIDATES
+        )
+        for result in candidates[:cue_candidate_limit]:
             metadata = result.memory.metadata
             if (
-                not self._matches_explicit_scope(result.memory, filters)
+                (
+                    not meaning
+                    and not self._matches_explicit_scope(result.memory, filters)
+                )
                 or str(metadata.injection_policy).casefold() != InjectionPolicy.RANKED.value
                 or compiler._exclusion_reason(request, result)
                 or compiler._conflict(result.memory) is not None
@@ -1402,6 +1480,29 @@ class MemoryOrchestrator:
                 )
                 else compiler.MIN_RECALL_CUE_SIMILARITY
             )
+            # A high-confidence paraphrase of an open saved cue may qualify an
+            # explicit property question even when the saved wording used a
+            # different open focus ("why" vs "at what layer"). The compiler
+            # still requires high semantic similarity, an open saved focus,
+            # and a clear margin before this can become actionable.
+            if (
+                target
+                and target.startswith("property:")
+                and compiler._recall_cue_focus(question, result.memory) == "different"
+                and best >= compiler.MIN_FOCUSED_CUE_SIMILARITY
+                and best - runner_up >= RECALL_CUE_MIN_MARGIN
+            ):
+                saved_focuses = [
+                    compiler._question_focus(cue)
+                    for cue in canonicalize_recall_cues(
+                        result.memory.metadata.recall_cues
+                    )
+                ]
+                if all(
+                    focus is None or focus in {"method", "mechanism", "reason"}
+                    for focus in saved_focuses
+                ):
+                    result.recall_cue_similarity = min(1.0, best)
             if best >= floor and best - runner_up >= RECALL_CUE_MIN_MARGIN:
                 result.recall_cue_similarity = min(1.0, best)
         except Exception:

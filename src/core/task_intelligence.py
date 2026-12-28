@@ -14,11 +14,20 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
-from src.core.governance import governance_reason, is_mandatory
+from src.core.governance import (
+    ApplicabilityPolicy,
+    governance_reason,
+    is_mandatory,
+)
 from src.core.retrieval import CognitiveRetriever
 from src.models.memory import InjectionPolicy, Memory, MemoryStatus, MemoryType
 from src.models.query import QueryMode, SearchFilters, SearchResult
 from src.utils.token_counter import estimate_tokens
+
+
+def _normalized_location(value: object) -> str:
+    """Compare workspace paths as coarse ranking clues, never as authority."""
+    return str(value or "").strip().rstrip("/\\").casefold()
 
 
 class TaskStage(str, Enum):
@@ -81,6 +90,7 @@ class TaskBriefRequest(BaseModel):
     )
     project: str | None = Field(default=None, max_length=240)
     workspace: str | None = Field(default=None, max_length=1000)
+    applicability: ApplicabilityPolicy = ApplicabilityPolicy.STRICT
     profile: TaskBriefProfile = TaskBriefProfile.V1
     stage: TaskStage | None = None
     budget: TaskBriefBudget = Field(default_factory=TaskBriefBudget)
@@ -277,6 +287,52 @@ class TaskBriefCompiler:
             metadata.file_path or metadata.source_detail or str(item.result.memory.id)
         )
 
+    @staticmethod
+    def _is_local_evidence(item: _RankedEvidence, request: TaskBriefRequest) -> bool:
+        """Whether the memory comes from the task's own project/workspace clue."""
+        signals = item.retrieval_signals or {}
+        return bool(
+            float(signals.get("workspace_affinity", 0.0)) > 0.0
+            or float(signals.get("project_affinity", 0.0)) > 0.0
+        )
+
+    def _shadowed_by_local_evidence(
+        self,
+        item: _RankedEvidence,
+        local_items: Sequence[_RankedEvidence],
+    ) -> bool:
+        """Keep local evidence authoritative when a remote record is redundant.
+
+        Cross-project memory remains eligible when it adds a distinct lesson.
+        When current-work evidence already covers the same proposition, a
+        near-duplicate remote record is treated as a local-precedence shadow
+        so two projects' opposite choices cannot both be injected.
+        """
+
+        def terms(entry: _RankedEvidence) -> set[str]:
+            metadata = entry.result.memory.metadata
+            return self._canonical_terms(
+                " ".join(
+                    [
+                        entry.result.memory.content,
+                        metadata.summary or "",
+                    ]
+                )
+            )
+
+        remote_terms = terms(item)
+        if not remote_terms:
+            return False
+        for local in local_items:
+            local_terms = terms(local)
+            if not local_terms:
+                continue
+            shared = remote_terms & local_terms
+            overlap = len(shared) / min(len(remote_terms), len(local_terms))
+            if overlap >= 0.60:
+                return True
+        return False
+
     def _diversify_sources(
         self, items: Sequence[_RankedEvidence]
     ) -> list[_RankedEvidence]:
@@ -421,6 +477,27 @@ class TaskBriefCompiler:
                 )
                 continue
             eligible.append(item)
+
+        if request.applicability is ApplicabilityPolicy.MEANING:
+            local_items = [
+                item for item in eligible if self._is_local_evidence(item, request)
+            ]
+            if local_items:
+                preferred: list[_RankedEvidence] = []
+                for item in eligible:
+                    if (
+                        not self._is_local_evidence(item, request)
+                        and self._shadowed_by_local_evidence(item, local_items)
+                    ):
+                        omissions.append(
+                            TaskBriefOmission(
+                                memory_id=str(item.result.memory.id),
+                                reason="local-evidence-preferred",
+                            )
+                        )
+                        continue
+                    preferred.append(item)
+                eligible = preferred
 
         eligible = self._prioritize_query_intents(request, eligible)
         if mandatory_governance_failures:
@@ -948,6 +1025,30 @@ class TaskBriefCompiler:
                 query_text,
                 project=request.project,
                 workspace=request.workspace,
+                applicability=request.applicability,
+            )
+            project_affinity = float(
+                bool(
+                    request.project
+                    and memory.metadata.project
+                    and str(memory.metadata.project).strip().casefold()
+                    == str(request.project).strip().casefold()
+                )
+            )
+            workspace_affinity = float(
+                bool(
+                    request.workspace
+                    and memory.metadata.workspace
+                    and _normalized_location(memory.metadata.workspace)
+                    == _normalized_location(request.workspace)
+                )
+            )
+            cross_scope = float(
+                request.applicability is ApplicabilityPolicy.MEANING
+                and bool(request.project or request.workspace)
+                and not project_affinity
+                and not workspace_affinity
+                and bool(memory.metadata.project or memory.metadata.workspace)
             )
             role_value = 1.0 if role != EvidenceRole.CONTEXT else 0.0
             raw_actionability = (
@@ -1016,6 +1117,9 @@ class TaskBriefCompiler:
                 "inflection_coverage": round(inflection_coverage, 6),
                 "direct_matched_terms": direct_matched_terms,
                 "direct_query_coverage": round(direct_coverage, 6),
+                "project_affinity": project_affinity,
+                "workspace_affinity": workspace_affinity,
+                "cross_scope": cross_scope,
             }
             signals["direct_answer"] = float(
                 semantic >= 0.78
@@ -1076,6 +1180,12 @@ class TaskBriefCompiler:
             key=lambda item: (
                 -int(item.mandatory),
                 -int(
+                    bool(
+                        (item.retrieval_signals or {}).get("recall_cue_match", 0.0)
+                        or (item.retrieval_signals or {}).get("surface_match", 0.0)
+                    )
+                ),
+                -int(
                     float(
                         (item.retrieval_signals or {}).get("direct_answer", 0.0)
                     )
@@ -1089,11 +1199,34 @@ class TaskBriefCompiler:
                         ),
                     )
                 ),
+                -float(
+                    (item.retrieval_signals or {}).get("workspace_affinity", 0.0)
+                ),
+                -float(
+                    (item.retrieval_signals or {}).get("project_affinity", 0.0)
+                ),
                 -item.actionability_score,
                 -item.result.memory.metadata.source_reliability,
                 -int(item.result.memory.metadata.verified),
                 str(item.result.memory.id),
             ),
+        )
+
+    def _high_cue_property_paraphrase(self, signals: dict[str, Any]) -> bool:
+        """Allow one high-confidence cue paraphrase for an open property ask.
+
+        This is deliberately narrow: the asked target must be an explicit
+        ``property:`` value, the saved cue must be an open method/reason
+        question, the semantic match must be high, and the question-to-cue
+        paraphrase must already be strong and clearly ahead of runners-up.
+        """
+        return (
+            str(signals.get("question_focus", "")).startswith("property:")
+            and bool(signals.get("saved_cue_open_focus"))
+            and float(signals.get("recall_cue_similarity", 0.0))
+            >= self.MIN_FOCUSED_CUE_SIMILARITY
+            and float(signals.get("semantic", 0.0))
+            >= self.MIN_FOCUS_OVERRIDE_DIRECT_SEMANTIC
         )
 
     def _is_actionable(self, item: _RankedEvidence) -> bool:
@@ -1128,6 +1261,7 @@ class TaskBriefCompiler:
         effective_coverage = float(
             signals.get("effective_query_coverage", signals.get("query_coverage", 0.0))
         )
+        open_property_paraphrase = self._high_cue_property_paraphrase(signals)
         strong_focus_override = (
             signals.get("recall_cue_focus") == "different"
             and (
@@ -1152,6 +1286,7 @@ class TaskBriefCompiler:
                     and effective_coverage
                     >= self.MIN_FOCUS_OVERRIDE_DIRECT_COVERAGE
                 )
+                or open_property_paraphrase
             )
         )
         # Topic overlap cannot override a known mismatch between the fact
@@ -1188,6 +1323,7 @@ class TaskBriefCompiler:
             and float(signals.get("dependency", 0.0)) == 0.0
             and not strong_location_match
             and not governing_directive
+            and not open_property_paraphrase
         ):
             return False
         # The orchestrator compares complete saved questions, requires a clear
@@ -1210,6 +1346,7 @@ class TaskBriefCompiler:
             and float(signals.get("dependency", 0.0)) == 0.0
             and not strong_location_match
             and not governing_directive
+            and not open_property_paraphrase
         ):
             return False
         independent = sum(
@@ -1221,6 +1358,7 @@ class TaskBriefCompiler:
                 float(signals.get("symbol", 0.0)) > 0.0,
                 float(signals.get("dependency", 0.0)) > 0.0,
                 governing_directive,
+                open_property_paraphrase,
             )
         )
         decision_bearing_role = item.role in {
@@ -1242,6 +1380,7 @@ class TaskBriefCompiler:
             float(signals.get("specificity", 0.0)) == 0.0
             and float(signals.get("direct_answer", 0.0)) == 0.0
             and not role_text_anchor
+            and not open_property_paraphrase
         ):
             anchor_count = int(signals.get("query_anchors", 0))
             minimum_anchors = min(2, anchor_count)
@@ -1260,6 +1399,7 @@ class TaskBriefCompiler:
             or role_text_anchor
             or float(signals.get("surface_match", 0.0)) > 0.0
             or float(signals.get("recall_cue_match", 0.0)) > 0.0
+            or open_property_paraphrase
         )
         # A candidate already classified as a direct answer has strong semantic
         # similarity plus bounded lexical coverage. Do not reject that evidence
@@ -1269,7 +1409,11 @@ class TaskBriefCompiler:
         return (
             independent >= 2
             and action_anchor
-            and (direct_answer or item.actionability_score >= 0.3)
+            and (
+                direct_answer
+                or open_property_paraphrase
+                or item.actionability_score >= 0.3
+            )
         )
 
     @staticmethod
@@ -1293,6 +1437,17 @@ class TaskBriefCompiler:
             return None
         word, rest = match[1], text[match.end():].strip()
         if word in {"where", "when", "who", "why"}:
+            # "When debugging, should I ...?" asks what to do in a situation,
+            # not for a clock time/date. Do not let a conditional clause
+            # masquerade as a requested time value and veto a directly
+            # matched answer.
+            if word == "when" and re.match(
+                r"when\s+[^,?]+,\s*(?:should|shall|do|does|did|can|could|"
+                r"would|will|must|have|has|is|are|was|were|what|which|who|"
+                r"whom|whose|how|where|why)\b",
+                text,
+            ):
+                return None
             return {"where": "location", "when": "time", "who": "person", "why": "reason"}[word]
         if word == "how":
             measure = re.match(r"(many|much|long|often|old)\b(.*)", rest)
@@ -1614,20 +1769,22 @@ class TaskBriefCompiler:
         )
         if privacy_redactions:
             return "privacy-redaction"
-        if request.project and metadata.project and metadata.project != request.project:
-            return "cross-project"
-        if (
-            request.workspace
-            and metadata.workspace
-            and metadata.workspace != request.workspace
-        ):
-            return "cross-workspace"
+        if request.applicability is not ApplicabilityPolicy.MEANING:
+            if request.project and metadata.project and metadata.project != request.project:
+                return "cross-project"
+            if (
+                request.workspace
+                and metadata.workspace
+                and metadata.workspace != request.workspace
+            ):
+                return "cross-workspace"
         context = " ".join([request.task, *request.success_criteria])
         governance = governance_reason(
             metadata,
             context,
             project=request.project,
             workspace=request.workspace,
+            applicability=request.applicability,
         )
         if governance:
             return governance
@@ -1636,6 +1793,7 @@ class TaskBriefCompiler:
             context,
             project=request.project,
             workspace=request.workspace,
+            applicability=request.applicability,
         )
         if not mandatory and metadata.source_reliability < self.MIN_RELIABILITY:
             return "low-source-reliability"
@@ -1802,6 +1960,12 @@ class TaskBriefCompiler:
             role = item.role.value if item.role else EvidenceRole.CONTEXT.value
             reason = item.reason_selected or "legacy score ordering"
             prefix = f"- [{memory.id}] role={role}; why={reason} :: "
+            if float((item.retrieval_signals or {}).get("cross_scope", 0.0)) > 0.0:
+                prefix = prefix.replace(
+                    " :: ",
+                    "; scope=cross-project :: ",
+                    1,
+                )
         suffix = f" | {provenance}; score={item.result.score:.3f}"
 
         def render(content: str) -> str:

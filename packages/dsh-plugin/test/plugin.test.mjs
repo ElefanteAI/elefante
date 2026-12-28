@@ -170,6 +170,7 @@ test('recall uses only POST, passes DSH workspace automatically, and returns com
     assert.deepEqual(message.params.arguments, {
       question: 'Which package manager should I use?',
       workspace: '/tmp/recall-test',
+      applicability: 'meaning',
     })
     toolReply(response, {
       success: true,
@@ -229,6 +230,8 @@ test('remember searches first in one MCP session, then sends a verified user-dir
       assert.equal(args.query, 'Use pnpm for dependency installation')
       assert.equal(args.workspace, '/tmp/remember-test')
       assert.equal(args.include_conversation, false)
+      assert.equal(args.invocation_mode, 'user_directed')
+      assert.equal(args.workspace_registration, 'auto')
       toolReply(response, { success: true, results: [] })
       return
     }
@@ -239,6 +242,7 @@ test('remember searches first in one MCP session, then sends a verified user-dir
       verification_question: 'Which package manager should I use to install dependencies?',
       invocation_mode: 'user_directed',
       workspace: '/tmp/remember-test',
+      workspace_registration: 'auto',
     })
     toolReply(response, {
       success: true,
@@ -278,6 +282,7 @@ test('remember searches first in one MCP session, then sends a verified user-dir
     assert.match(question.detail, /Use pnpm for dependency installation/)
     assert.match(question.detail, /\/tmp\/remember-test/)
     assert.match(question.detail, /Which package manager should I use to install dependencies\?/)
+    assert.match(question.detail, /adds this folder to Elefante's Project Registry/)
     assert.deepEqual(JSON.parse(output), {
       success: true,
       status: 'VERIFIED_COMPLETE',
@@ -490,6 +495,7 @@ test('auto-recall appends bounded evidence to a user step and escapes closing de
     assert.deepEqual(message.params.arguments, {
       question: 'Which package manager should I use?',
       workspace: '/tmp/auto-test',
+      applicability: 'meaning',
     })
     sendJson(response, {
       jsonrpc: '2.0',
@@ -873,6 +879,7 @@ test('agent creation prewarms local retrieval without adding a context notice', 
     assert.deepEqual(message.params.arguments, {
       question: 'local memory retrieval warmup',
       workspace: '/tmp/auto-prewarm',
+      applicability: 'meaning',
     })
     sendJson(response, {
       jsonrpc: '2.0',

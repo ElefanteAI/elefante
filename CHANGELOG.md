@@ -12,13 +12,46 @@ Project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 > **Status:** Published DSH plugin releases `0.2.0`–`0.2.14` are recorded in this
-> section because they shipped without a daemon version bump (latest:
-> `dsh-plugin-v0.2.14`). Other entries here are pending daemon changes, are
+> section because they shipped without a daemon version bump (latest published:
+> `dsh-plugin-v0.2.14`; `0.2.15` is staged on `main` and not yet released). Other entries here are pending daemon changes, are
 > **not** in published v2.18.1, and await a daemon release. `[Unreleased]` is
 > not a plugin version. Plugin releases are marked GitHub pre-releases so
 > `releases/latest` stays the customer installer.
 
 ### Added
+
+- DSH plugin `0.2.15` + daemon `main` — **meaning-first Recall and transparent
+  approved workspace registration.** Why: the stored product decision says a
+  memory's applicability comes from its meaning and the current task;
+  repository/workspace is a relevance clue, not a hard boundary, and DSH users
+  should not have to register folders by hand. What: `elefante-Recall` accepts
+  explicit `applicability="meaning"` (strict remains the default for all other
+  callers); the DSH plugin sends it for warmup, automatic and on-demand Recall;
+  meaning mode searches all local projects, ranks current-project evidence
+  first, omits redundant other-project claims when local evidence already
+  covers them, labels cross-project evidence `scope=cross-project`, and keeps
+  `always`/`triggered` policies and custom task scopes scoped. Approved DSH
+  Remember passes `workspace_registration="auto"` and the daemon provisions
+  the workspace under the normal write lock, Home snapshot publication, and
+  rollback path; only user-directed verified Remember/search can use it.
+  Inside the workflow: read-only strict Recall and writes keep their existing
+  privacy/authority boundaries. Impact: a DSH user can save one decision and
+  have it recalled later from another project or an unregistered workspace
+  without manual setup; the public `elefante-Recall` default is unchanged.
+- Recall answer bundle cap is now **500 heuristic context tokens** (still at
+  most three memories; strict mode still fetches 12 candidates, meaning mode
+  up to 24). Why/impact: the 450-token cap dropped a third relevant lesson in
+  the duplicate-memory natural-question check; with 500 tokens the independently
+  authored 27-question natural-recall set improves from 24/27 to **26/27** with
+  no change to the cold-domain wrong-property negatives. Complete response cap
+  remains 1,000 tokens and fails closed.
+- Recall quality: conditional “When debugging, should I…?” questions no longer
+  misclassify as temporal; exact saved Recall cues outrank generic direct
+  answers; and a narrow high-confidence paraphrase of an open saved cue may
+  qualify an explicit `property:` question (requires high semantic similarity,
+  an open method/reason cue, and clear margin). Impact: natural-question
+  recall improves on the live lesson set without relaxing named-property
+  precision tests.
 
 - DSH plugin `0.2.14` — **developer-preview truth and refreshed storefront UI,
   no runtime behavior change.** The published customer installer remains

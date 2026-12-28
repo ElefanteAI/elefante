@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from src.core.governance import ApplicabilityPolicy
 from src.core.task_intelligence import (
     CurrentSourceState,
     EvidenceRole,
@@ -2084,6 +2085,271 @@ def test_v2_dense_direct_answer_survives_a_different_saved_cue_focus(
         _bounded_answer_context_request(question), [candidate],
     )
     assert brief.selected_memory_ids == [str(candidate.memory.id)]
+
+
+def _meaning_request(
+    task: str,
+    *,
+    project: str | None = "alpha",
+    workspace: str | None = "/work/alpha",
+    total_tokens: int = 500,
+) -> TaskBriefRequest:
+    return TaskBriefRequest(
+        task=task,
+        project=project,
+        workspace=workspace,
+        applicability=ApplicabilityPolicy.MEANING,
+        profile=TaskBriefProfile.V2,
+        stage=TaskStage.EXECUTION,
+        budget=TaskBriefBudget(
+            total_tokens=total_tokens,
+            planning_tokens=1,
+            execution_tokens=total_tokens - 2,
+            validation_tokens=1,
+            max_evidence_items=3,
+        ),
+    )
+
+
+def test_meaning_mode_admits_a_relevant_cross_project_lesson() -> None:
+    remote = _result(
+        "When debugging, reproduce the failure first, fix the root cause, and "
+        "rerun the failing test.",
+        project="beta",
+        workspace="/work/beta",
+        score=0.86,
+        vector_score=0.9,
+    )
+    unrelated_local = _result(
+        "Dashboard cards use a cream palette.",
+        project="alpha",
+        workspace="/work/alpha",
+        score=0.4,
+        vector_score=0.3,
+    )
+    question = "When debugging, should I reproduce the failure before changing code?"
+
+    meaning = TaskBriefCompiler().compile(
+        _meaning_request(question), [unrelated_local, remote],
+    )
+    strict = TaskBriefCompiler().compile(
+        TaskBriefRequest(
+            task=question,
+            project="alpha",
+            workspace="/work/alpha",
+            applicability=ApplicabilityPolicy.STRICT,
+            profile=TaskBriefProfile.V2,
+        ),
+        [unrelated_local, remote],
+    )
+
+    assert meaning.selected_memory_ids == [str(remote.memory.id)]
+    assert strict.selected_memory_ids == []
+    assert any(
+        omission.memory_id == str(remote.memory.id)
+        and omission.reason == "cross-project"
+        for omission in strict.omissions
+    )
+
+
+def test_meaning_mode_keeps_a_distinct_remote_lesson_alongside_local_evidence() -> None:
+    local = _result(
+        "Validate changes with an isolated real-daemon test.",
+        project="alpha",
+        workspace="/work/alpha",
+        memory_type=MemoryType.INSIGHT,
+        score=0.8,
+        vector_score=0.84,
+    )
+    remote = _result(
+        "When debugging, reproduce the failure first and fix the root cause.",
+        project="beta",
+        workspace="/work/beta",
+        score=0.82,
+        vector_score=0.86,
+    )
+    brief = TaskBriefCompiler().compile(
+        _meaning_request(
+            "When debugging a failure, should I reproduce it and validate changes "
+            "with a real-daemon test?"
+        ),
+        [local, remote],
+    )
+    assert str(local.memory.id) in brief.selected_memory_ids
+    assert str(remote.memory.id) in brief.selected_memory_ids
+
+
+def test_open_property_paraphrase_qualifies_only_with_strong_cue_and_open_saved_focus() -> None:
+    def candidate(cue: str, similarity: float) -> SearchResult:
+        result = _result(
+            "In Elefante, enforce project or privacy boundaries at the storage "
+            "and query boundary, not only in individual MCP handlers.",
+            project="beta",
+            workspace="/work/beta",
+            score=0.62,
+            vector_score=0.881,
+        )
+        result.memory.metadata.recall_cues = [cue]
+        result.recall_cue_similarity = similarity
+        return result
+
+    question = "At what layer should access control be enforced?"
+    open_cue = candidate(
+        "Why must Elefante enforce access boundaries below individual MCP handlers?",
+        0.8523,
+    )
+    weak_open = candidate(
+        "Why must Elefante enforce access boundaries below individual MCP handlers?",
+        0.82,
+    )
+    property_cue = candidate(
+        "Which layer must enforce access boundaries?", 0.9523,
+    )
+
+    compiler = TaskBriefCompiler()
+    selected = compiler.compile(_meaning_request(question), [open_cue])
+    assert selected.selected_memory_ids == [str(open_cue.memory.id)]
+
+    weak = compiler.compile(_meaning_request(question), [weak_open])
+    assert weak.selected_memory_ids == []
+    closed = compiler.compile(_meaning_request(question), [property_cue])
+    assert closed.selected_memory_ids == [str(property_cue.memory.id)]
+
+
+def test_meaning_mode_prefers_local_evidence_over_a_redundant_remote_claim() -> None:
+    local = _result(
+        "Alpha payment retries allow exactly three attempts.",
+        project="alpha",
+        workspace="/work/alpha",
+        memory_type=MemoryType.DECISION,
+        score=0.7,
+        vector_score=0.7,
+    )
+    remote = _result(
+        "Beta payment retries allow no retry attempts.",
+        project="beta",
+        workspace="/work/beta",
+        memory_type=MemoryType.DECISION,
+        score=0.7,
+        vector_score=0.7,
+    )
+    brief = TaskBriefCompiler().compile(
+        _meaning_request("How many payment retry attempts are allowed?"),
+        [local, remote],
+    )
+
+    assert brief.selected_memory_ids == [str(local.memory.id)]
+    assert any(
+        omission.memory_id == str(remote.memory.id)
+        and omission.reason == "local-evidence-preferred"
+        for omission in brief.omissions
+    )
+
+
+def test_meaning_mode_keeps_opt_in_policies_and_custom_scopes_gated() -> None:
+    compiler = TaskBriefCompiler()
+    request = _meaning_request("What payment rule applies when deploying the release?")
+
+    remote_always = _result(
+        "Always enforce payment idempotency.",
+        project="beta",
+        workspace="/work/beta",
+        score=0.9,
+        vector_score=0.9,
+    )
+    remote_always.memory.metadata.injection_policy = "always"
+    remote_always.memory.metadata.user_locked = True
+
+    remote_triggered = _result(
+        "Use the canary checklist for releases.",
+        project="beta",
+        workspace="/work/beta",
+        score=0.9,
+        vector_score=0.9,
+    )
+    remote_triggered.memory.metadata.injection_policy = "triggered"
+    remote_triggered.memory.metadata.trigger = ["canary"]
+
+    custom_in_scope = _result(
+        "Use canary deployments for release rollouts.",
+        project="beta",
+        workspace="/work/beta",
+        score=0.86,
+        vector_score=0.82,
+    )
+    custom_in_scope.memory.metadata.scope = "release"
+
+    brief = compiler.compile(
+        request, [remote_always, remote_triggered, custom_in_scope],
+    )
+    reasons = {item.memory_id: item.reason for item in brief.omissions}
+    assert reasons[str(remote_always.memory.id)] == "governance-scope"
+    assert reasons[str(remote_triggered.memory.id)] == "governance-scope"
+    assert str(custom_in_scope.memory.id) in brief.selected_memory_ids
+
+    out_of_scope = compiler.compile(
+        _meaning_request("How should database migrations be deployed?"),
+        [custom_in_scope],
+    )
+    assert out_of_scope.selected_memory_ids == []
+    assert any(
+        omission.memory_id == str(custom_in_scope.memory.id)
+        and omission.reason == "governance-scope"
+        for omission in out_of_scope.omissions
+    )
+
+    local_always = _result(
+        "Release constraint: use signed installers.",
+        project="alpha",
+        workspace="/work/alpha",
+        score=0.1,
+        vector_score=0.1,
+    )
+    local_always.memory.metadata.injection_policy = "always"
+    local_always.memory.metadata.user_locked = True
+    mandatory = compiler.compile(
+        _meaning_request("Should the release use signed installers?"),
+        [local_always],
+    )
+    assert mandatory.selected_memory_ids == [str(local_always.memory.id)]
+
+
+def test_conditional_when_question_is_not_treated_as_a_time_request() -> None:
+    assert TaskBriefCompiler._question_focus(
+        "When debugging, should I reproduce the failure first?"
+    ) is None
+    assert TaskBriefCompiler._question_focus(
+        "When should the release start?"
+    ) == "time"
+    assert TaskBriefCompiler._question_focus(
+        "How long does a laundry cycle take?"
+    ) == "duration"
+
+
+def test_exact_recall_cue_evidence_outranks_generic_direct_answers() -> None:
+    cue = _result(
+        "Fix by reproducing the failure first and rerun the failing case.",
+        project="beta",
+        workspace="/work/beta",
+        score=1.0,
+        vector_score=None,
+    )
+    cue.recall_cue_match = True
+    generic = _result(
+        "Debugging should reproduce the failure first and fix the root cause.",
+        project="alpha",
+        workspace="/work/alpha",
+        score=0.9,
+        vector_score=0.92,
+    )
+    brief = TaskBriefCompiler().compile(
+        _meaning_request(
+            "When debugging, should I reproduce the failure first?"
+        ),
+        [generic, cue],
+    )
+    assert str(cue.memory.id) in brief.selected_memory_ids
+    assert brief.selected_memory_ids[0] == str(cue.memory.id)
 
 
 @pytest.mark.parametrize(

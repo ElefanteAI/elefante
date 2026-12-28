@@ -244,7 +244,7 @@ function autoRecallNoMatchReceipt() {
         type: 'text',
         text:
           '<elefante-memory-status>\n'
-          + 'Elefante checked saved local memory for this workspace and found no relevant evidence. Continue normally without memory; do not call recall again for this same question.\n'
+          + 'Elefante checked saved local memory for this task and found no relevant evidence. Continue normally without memory; do not call recall again for this same question.\n'
           + '</elefante-memory-status>',
       },
     ],
@@ -305,6 +305,8 @@ function writeApprovalDetail(args, workspace) {
       : ['', `**Overlap choice**: ${args.overlap_choice}`],
     '',
     'Approval saves this one memory through the overlap-checked, verified write path with rollback on failed verification. Deny writes nothing.',
+    '',
+    '**Project registration:** If this workspace is not registered yet, approval also adds this folder to Elefante\'s Project Registry so future sessions can recall the memory. Registration may remain if the save later needs an overlap choice or fails verification.',
   ].join('\n')
 }
 
@@ -317,7 +319,7 @@ function writeApprovalQuestion(args, workspace) {
     options: [
       {
         label: WRITE_APPROVE_LABEL,
-        description: 'Write exactly this memory after an overlap search; verify it and roll back on failed verification.',
+        description: 'Write exactly this memory after an overlap search; verify it and roll back on failed verification. If unregistered, approval also adds this workspace to the Project Registry.',
       },
       {
         label: WRITE_DENY_LABEL,
@@ -448,7 +450,7 @@ export function apply(ctx, config = {}) {
       try {
         const result = await autoClient.callTool(
           'elefante-Recall',
-          { question: WARMUP_QUESTION, workspace },
+          { question: WARMUP_QUESTION, workspace, applicability: 'meaning' },
           { signal: AbortSignal.timeout(30_000) },
         )
         if (result?.success === true) {
@@ -573,7 +575,7 @@ export function apply(ctx, config = {}) {
           : deadline
         const result = await autoClient.callTool(
           'elefante-Recall',
-          { question: question.slice(0, autoRecallMaxChars), workspace },
+          { question: question.slice(0, autoRecallMaxChars), workspace, applicability: 'meaning' },
           { signal: autoSignal },
         )
         if (
@@ -583,7 +585,7 @@ export function apply(ctx, config = {}) {
         ) {
           // Only a lookup that actually reached retrieval marks the stack
           // warm. A blocked setup response must not remove cold grace from the
-          // first recall after the user registers the workspace.
+          // first recall after the daemon becomes available again.
           autoRecallWarmUntil = Date.now() + RECALL_WARM_WINDOW_MS
         }
         if (result?.success === true && result.status === 'no_match') {
@@ -701,7 +703,7 @@ export function apply(ctx, config = {}) {
       }
       const result = await client.callTool(
         'elefante-Recall',
-        { question: args.question.trim(), workspace },
+        { question: args.question.trim(), workspace, applicability: 'meaning' },
         { signal: exec.signal },
       )
       return compactRecall(result)
@@ -781,6 +783,8 @@ export function apply(ctx, config = {}) {
           action: 'search',
           query: args.content.trim(),
           workspace,
+          workspace_registration: 'auto',
+          invocation_mode: 'user_directed',
           limit: 1,
           include_conversation: false,
           include_stored: true,
@@ -795,6 +799,7 @@ export function apply(ctx, config = {}) {
         verification_question: args.verification_question.trim(),
         invocation_mode: 'user_directed',
         workspace,
+        workspace_registration: 'auto',
       }
       if (args.overlap_choice !== undefined) request.overlap_choice = args.overlap_choice
       if (args.expected_overlap_sha256 !== undefined) {

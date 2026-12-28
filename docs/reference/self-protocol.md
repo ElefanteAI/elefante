@@ -106,7 +106,7 @@ The authoritative harness verifies these phases in order:
 2. **Answer context and prompt retrieval**
    `elefante-Recall` returns its seven-field bounded read-only payload without
    an echoed question, internal IDs, or generic protocol wrappers. The governed
-   context stays within 450 heuristic tokens and the complete response within
+   context stays within 500 heuristic tokens and the complete response within
    1,000;
    `elefante-grounding` and `elefante-context` return usable prompt content.
 3. **Routing and directives**

@@ -1013,7 +1013,7 @@ def test_recall_cost_and_release_contract_is_synced_across_loaded_surfaces() -> 
         assert "self-contained question" in document, name
 
     assert "RECALL_MAX_RESPONSE_TOKENS = 1000" in server
-    assert "450-token" in tools_doc
+    assert "500-token" in tools_doc
     assert "1,000" in tools_doc
     assert "does not echo" in tools_doc
     assert "pretty Unicode" in token_doc

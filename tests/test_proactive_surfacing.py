@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 
-from src.core.governance import matching_triggers
+from src.core.governance import ApplicabilityPolicy, matching_triggers
 from src.core.orchestrator import MemoryOrchestrator
 from src.core.task_intelligence import TaskBriefCompiler, TaskBriefProfile, TaskBriefRequest
 from src.mcp.server import ElefanteMCPServer
@@ -334,6 +334,70 @@ async def test_recall_cue_is_exact_project_scoped_and_not_a_generic_trigger():
         question,
         filters=None,
     ) == []
+
+
+@pytest.mark.asyncio
+async def test_meaning_mode_recall_cue_can_come_from_another_project_and_prefers_local():
+    question = "How should a failing system be debugged without regressions?"
+    local = _memory(
+        "Reproduce the failure first in the local project.",
+        project="alpha",
+        workspace="/work/alpha",
+        recall_cues=[question],
+    )
+    remote = _memory(
+        "Fix by reproducing the failure first, then rerun the failing case.",
+        project="beta",
+        workspace="/work/beta",
+        recall_cues=[question],
+    )
+    orchestrator = MemoryOrchestrator(
+        vector_store=_VectorStore([remote, local]),
+        graph_store=object(),
+        embedding_service=object(),
+    )
+
+    results = await orchestrator._surface_recall_cue_memories(
+        question,
+        filters=None,
+        applicability=ApplicabilityPolicy.MEANING,
+        project_clue="alpha",
+        workspace_clue="/work/alpha",
+    )
+
+    assert [result.memory.id for result in results] == [local.id, remote.id]
+    assert all(result.recall_cue_match for result in results)
+    assert await orchestrator._surface_recall_cue_memories(
+        question,
+        filters=None,
+        applicability=ApplicabilityPolicy.STRICT,
+    ) == []
+
+
+@pytest.mark.asyncio
+async def test_meaning_mode_recall_cue_keeps_triggered_policy_scoped():
+    question = "What evidence should an agent have before reporting success?"
+    triggered = _memory(
+        "Tag claims as verified, inferred, or unknown before reporting success.",
+        project="beta",
+        workspace="/work/beta",
+        policy="triggered",
+        recall_cues=[question],
+    )
+    orchestrator = MemoryOrchestrator(
+        vector_store=_VectorStore([triggered]),
+        graph_store=object(),
+        embedding_service=object(),
+    )
+
+    results = await orchestrator._surface_recall_cue_memories(
+        question,
+        filters=None,
+        applicability=ApplicabilityPolicy.MEANING,
+        project_clue="alpha",
+        workspace_clue="/work/alpha",
+    )
+    assert results == []
 
 
 @pytest.mark.asyncio

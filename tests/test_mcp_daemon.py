@@ -95,7 +95,7 @@ def test_answer_context_shares_its_budget_across_matching_memories():
         question, results, project="test", workspace="/work/test", include_question=False,
     )
     assert set(context.selected_memory_ids) == {str(item.memory.id) for item in results}
-    assert estimate_tokens(context.text) <= 450
+    assert estimate_tokens(context.text) <= 500
     limited = compile_answer_context(
         question, results, project="test", workspace="/work/test", max_memories=1,
     )
@@ -130,7 +130,7 @@ def test_answer_context_selects_answer_bearing_memory_and_rejects_related_noise(
     assert "signals=lexical" in context.selection_reasons[0]
     assert str(relevant.memory.id) not in context.text
     assert "[Evidence 1]" in context.text
-    assert estimate_tokens(context.text) <= 450
+    assert estimate_tokens(context.text) <= 500
     metadata = answer_context_metadata(
         "What did we decide about global installation across IDEs?",
         [noise, relevant],
@@ -248,7 +248,7 @@ def test_answer_context_hard_caps_complete_rendered_prompt():
         ],
     )
 
-    assert estimate_tokens(context.text) <= 450
+    assert estimate_tokens(context.text) <= 500
 
 
 def test_answer_context_fails_closed_when_locked_context_cannot_fit() -> None:
@@ -1336,7 +1336,7 @@ async def test_recall_returns_only_bounded_governed_context_without_internal_ids
     assert "one global runtime" in response["context"]
     assert question not in response["context"]
     assert "Cognitive retrieval" not in response["context"]
-    assert estimate_tokens(response["context"]) <= 450
+    assert estimate_tokens(response["context"]) <= 500
     rendered = json.dumps(response)
     assert str(relevant.memory.id) not in rendered
     assert str(noise.memory.id) not in rendered

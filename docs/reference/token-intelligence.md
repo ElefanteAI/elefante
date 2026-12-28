@@ -32,7 +32,7 @@ token accounting internal rather than exposing `TOKEN_STATS` in that response.
 For Recall, the ledger measures the input arguments, exact pretty Unicode
 payload shown to the model, and returned `context` separately. Failed,
 unavailable, and blocked calls still count as spend. The response does not echo
-the question, keeps governed context within 450 heuristic tokens, and fails
+the question, keeps governed context within 500 heuristic tokens, and fails
 closed if the complete response would exceed 1,000 heuristic tokens.
 Any explicitly enabled tool-response context is measured separately in the
 in-memory session ledger and is not counted as static protocol overhead. The

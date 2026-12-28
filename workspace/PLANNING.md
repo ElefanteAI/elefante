@@ -117,6 +117,26 @@ does not claim representative Task Intelligence lift.
 Task Intelligence remains developer-only, default-off, and excluded from the
 18-tool customer profile because representative multi-task lift is not proven.
 
+> **Unreleased on `main` (2026-12-27): meaning-first DSH Recall + approved
+> workspace auto-registration.** The table above describes published v2.18.1
+> and remains historical for that release. On `main`, `elefante-Recall` keeps
+> strict as its default but accepts explicit `applicability="meaning"`; the DSH
+> plugin uses it for warmup, automatic, and on-demand Recall. Meaning mode
+> judges applicability by memory + task, uses project/workspace as ranking
+> clues, prefers local evidence over a redundant remote claim, labels
+> cross-project evidence `scope=cross-project`, and keeps `always`/`triggered`
+> policies and custom task scopes scoped. Approved DSH Remember passes
+> `workspace_registration="auto"`; only user-directed verified Remember/search
+> may provision a workspace, under the write lock with Home snapshot rollback.
+> Recall answer context is capped at 500 heuristic tokens (still ≤3 memories).
+> Evidence: 27-question natural recall **26/27** (was 24/27), cross-project
+> DSH→Cline questions 3/3 for ranked targets, cold-domain precision suite
+> 87/87, full local suite 1,388 passed with the same 13 environment-fixture
+> failures as unmodified `main`, and real isolated-daemon approval/registration
+> checks. No published installer, daemon release, or Home Recall Check
+> semantics changed; `elefante-context`, Search, writes, and Home verification
+> stay strict.
+
 ### §2.3 Current release state
 
 As of 2026-12-20, **v2.18.1 is published and is the Latest release** (tag at
